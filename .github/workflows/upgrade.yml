@@ -72,11 +72,20 @@ jobs:
 
           launch_and_verify() {
             local launch_result
-            launch_result=$("$adb" shell am start -W -n "$app/.MainActivity")
-            printf '%s\n' "$launch_result"
-            grep -q '^Status: ok' <<< "$launch_result"
-            "$adb" shell pidof "$app"
-            "$adb" shell dumpsys package "$app" | grep -E "versionCode=$1([[:space:]]|$)"
+            for attempt in {1..10}; do
+              if launch_result=$(timeout 15s "$adb" shell am start -W -n "$app/.MainActivity"); then
+                printf '%s\n' "$launch_result"
+                if grep -q '^Status: ok' <<< "$launch_result" &&
+                  grep -Fxq -e "Activity: $app/.MainActivity" -e "Activity: $app/$app.MainActivity" <<< "$launch_result" &&
+                  "$adb" shell pidof "$app"; then
+                  "$adb" shell dumpsys package "$app" | grep -E "versionCode=$1([[:space:]]|$)"
+                  return
+                fi
+              fi
+              sleep 2
+            done
+            echo "ReKeep did not start its main activity" >&2
+            return 1
           }
 
           wait_for_switch() {
@@ -150,6 +159,8 @@ jobs:
           done
           theme_is_light
 
+          "$adb" shell input keyevent KEYCODE_HOME
+          "$adb" shell am force-stop "$app"
           "$adb" install -r "$RUNNER_TEMP/rekeep-2.apk"
           capture_launch 2
           theme_is_light
@@ -159,6 +170,8 @@ jobs:
           "$adb" shell wm size 1080x2340
           "$adb" shell wm density 420
 
+          "$adb" shell input keyevent KEYCODE_HOME
+          "$adb" shell am force-stop "$app"
           "$adb" shell pm clear "$app" | grep -Fx Success
           REKEEP_VERSION_CODE=2 ./gradlew --no-daemon connectedDebugAndroidTest
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
