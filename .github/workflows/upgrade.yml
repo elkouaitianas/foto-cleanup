@@ -38,6 +38,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - name: Build two versions with the same temporary debug key
         run: |
           set -euo pipefail
@@ -46,7 +47,14 @@ jobs:
           export ANDROID_USER_HOME="$RUNNER_TEMP/rekeep-android"
           mkdir -p "$ANDROID_USER_HOME"
           for version in 1 2; do
-            REKEEP_VERSION_CODE="$version" ./gradlew --no-daemon assembleDebug
+            build_log="$RUNNER_TEMP/rekeep-build-$version.log"
+            if ! REKEEP_VERSION_CODE="$version" ./gradlew --no-daemon assembleDebug 2>&1 | tee "$build_log"; then
+              if ! grep -Ei 'Could not (GET|HEAD).*status code (429|502|503|504)([^0-9]|$)' "$build_log"; then
+                exit 1
+              fi
+              sleep 20
+              REKEEP_VERSION_CODE="$version" ./gradlew --no-daemon assembleDebug
+            fi
             cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/rekeep-$version.apk"
           done
       - name: Verify upgrade and run instrumentation tests
