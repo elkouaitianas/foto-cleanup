@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ReKeep</string>
+    <string name="phase">Versione di base · M0</string>
+    <string name="gallery_title">Galleria</string>
+    <string name="gallery_status">L’accesso alla galleria non è ancora disponibile. Questa versione non legge né modifica foto o video.</string>
+    <string name="privacy_title">Privacy sul dispositivo</string>
+    <string name="privacy_status">ReKeep non richiede permessi o connessione. La preferenza del tema viene salvata solo su questo dispositivo.</string>
+    <string name="build_title">Versione installata</string>
+    <string name="build_details">Versione %1$s · Build %2$d</string>
+    <string name="build_hint">Dopo un aggiornamento, confronta il numero di build con quello indicato per il rilascio.</string>
+    <string name="light_theme">Tema chiaro</string>
+</resources>

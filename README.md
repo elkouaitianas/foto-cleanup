@@ -1,4 +1,23 @@
-# ReKeep
+# ReKeep per Android
+
+## M0 · Installazione e aggiornamento
+
+Applicazione nativa Kotlin e Jetpack Compose, Android 8 o successivo. Questa fase mostra il numero di build e consente di cambiare tema. Non accede alla rete né alla galleria. Il tema resta nelle preferenze locali. L’analisi dei contenuti inizierà nella M1 dopo conferma.
+
+Per provare l’aggiornamento, installa la prima APK firmata, attiva il tema chiaro e poi installa la seconda APK firmata senza disinstallare la prima. Verifica che il numero di build sia aumentato e che il tema sia rimasto chiaro.
+
+### Build riproducibile
+
+Usa JDK 17 e Android SDK 35 con Build Tools 35.0.0. Su Windows esegui da PowerShell
+
+```powershell
+$env:REKEEP_VERSION_CODE = "2"
+.\gradlew.bat testDebugUnitTest lintDebug assembleRelease
+```
+
+Su Linux e macOS esegui `REKEEP_VERSION_CODE=2 ./gradlew testDebugUnitTest lintDebug assembleRelease`. La CI esegue questi controlli e verifica i permessi del pacchetto. Il risultato della CI è un artefatto **non firmato**. Per installarlo occorre prima firmarlo con apksigner. La firma di sviluppo resta separata dalla CI pubblica. Per aggiornare occorrono lo stesso certificato e un numero di build crescente. Non caricare chiavi, password o file personali nel repository.
+
+## M-1 · Prototipo HTML
 
 Prototipo interattivo per la revisione di foto e video su Android. Fase M-1.
 

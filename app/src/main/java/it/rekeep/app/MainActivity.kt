@@ -1,0 +1,213 @@
+package it.rekeep.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+
+class MainActivity : ComponentActivity() {
+    private var appearance by mutableStateOf(Appearance.DARK)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val preferences = getSharedPreferences("appearance", MODE_PRIVATE)
+        appearance = Appearance.fromPreference(preferences.getString("theme", null))
+        updateSystemBars()
+
+        setContent {
+            val lightTheme = appearance == Appearance.LIGHT
+            MaterialTheme(colorScheme = if (lightTheme) LightColors else DarkColors) {
+                DiagnosticsScreen(lightTheme = lightTheme) { enabled ->
+                    appearance = if (enabled) Appearance.LIGHT else Appearance.DARK
+                    preferences.edit().putString("theme", appearance.preferenceValue).apply()
+                    updateSystemBars()
+                }
+            }
+        }
+    }
+
+    private fun updateSystemBars() {
+        val transparent = android.graphics.Color.TRANSPARENT
+        val style = when (appearance) {
+            Appearance.LIGHT -> SystemBarStyle.light(transparent, 0x66000000)
+            Appearance.DARK -> SystemBarStyle.dark(transparent)
+        }
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+    }
+}
+
+private val DarkColors = darkColorScheme(
+    primary = Color(0xFFA5F4CC),
+    onPrimary = Color(0xFF062C1B),
+    background = Color.Black,
+    onBackground = Color(0xFFF0F5F2),
+    surface = Color(0xFF111613),
+    onSurface = Color(0xFFF0F5F2),
+    surfaceVariant = Color(0xFF202C26),
+    onSurfaceVariant = Color(0xFFBCCBC2),
+    outline = Color(0xFF82948A),
+)
+
+private val LightColors = lightColorScheme(
+    primary = Color(0xFF176443),
+    onPrimary = Color.White,
+    background = Color(0xFFF5FAF7),
+    onBackground = Color(0xFF101A16),
+    surface = Color.White,
+    onSurface = Color(0xFF101A16),
+    surfaceVariant = Color(0xFFE2EDE6),
+    onSurfaceVariant = Color(0xFF40574B),
+    outline = Color(0xFF60776B),
+)
+
+@Composable
+private fun DiagnosticsScreen(lightTheme: Boolean, onLightThemeChange: (Boolean) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    Box(
+        modifier = Modifier.fillMaxSize().background(colors.background).safeDrawingPadding(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth()
+                .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_rekeep_mark),
+                    contentDescription = null,
+                    modifier = Modifier.size(36.dp),
+                    colorFilter = ColorFilter.tint(colors.primary),
+                )
+                Text(
+                    text = stringResource(R.string.app_name),
+                    modifier = Modifier.semantics { heading() },
+                    style = typography.headlineMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onBackground,
+                )
+            }
+            Text(
+                text = stringResource(R.string.phase),
+                color = colors.primary,
+                style = typography.labelLarge,
+            )
+            Spacer(Modifier.height(6.dp))
+            InfoPanel(stringResource(R.string.gallery_title)) {
+                DetailText(stringResource(R.string.gallery_status))
+            }
+            InfoPanel(stringResource(R.string.build_title)) {
+                Text(
+                    text = stringResource(
+                        R.string.build_details,
+                        BuildConfig.VERSION_NAME,
+                        BuildConfig.VERSION_CODE,
+                    ),
+                    color = colors.primary,
+                    style = typography.bodyLarge,
+                    fontFamily = FontFamily.Monospace,
+                )
+                DetailText(stringResource(R.string.build_hint))
+            }
+            InfoPanel(stringResource(R.string.privacy_title)) {
+                DetailText(stringResource(R.string.privacy_status))
+            }
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = colors.surface,
+                contentColor = colors.onSurface,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp)
+                        .toggleable(lightTheme, role = Role.Switch, onValueChange = onLightThemeChange)
+                        .padding(horizontal = 18.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.light_theme),
+                        style = typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(checked = lightTheme, onCheckedChange = null)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoPanel(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(
+                text = title,
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            content()
+        }
+    }
+}
+
+@Composable
+private fun DetailText(text: String) {
+    Text(
+        text = text,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+    )
+}
