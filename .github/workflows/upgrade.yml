@@ -1,0 +1,89 @@
+name: ReKeep Android upgrade
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/upgrade.yml]
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build two versions with the same temporary debug key
+        run: |
+          set -euo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/rekeep-android"
+          mkdir -p "$ANDROID_USER_HOME"
+          for version in 1 2; do
+            REKEEP_VERSION_CODE="$version" ./gradlew --no-daemon assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/rekeep-$version.apk"
+          done
+      - name: Install, change theme and upgrade on Android 35
+        run: |
+          set -euo pipefail
+          export ANDROID_USER_HOME="$RUNNER_TEMP/rekeep-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          adb="$ANDROID_HOME/platform-tools/adb"
+          app=it.rekeep.app
+          sudo chown "$(id -u)" /dev/kvm
+          sudo chmod u+rw /dev/kvm
+          "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name rekeep --package "system-images;android-35;google_apis;x86_64" <<< no
+          "$ANDROID_HOME/emulator/emulator" -avd rekeep -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'kill "$!" 2>/dev/null || true' EXIT
+          if ! timeout 300 bash -c 'until [[ $("$1" shell getprop sys.boot_completed 2>/dev/null | tr -d "\r") == 1 ]]; do sleep 2; done' _ "$adb"; then
+            cat "$RUNNER_TEMP/emulator.log"
+            exit 1
+          fi
+          "$adb" shell wm size 1080x1920
+          "$adb" shell wm density 280
+          "$adb" shell input keyevent KEYCODE_WAKEUP
+          "$adb" shell wm dismiss-keyguard
+
+          launch_and_verify() {
+            local launch_result
+            launch_result=$("$adb" shell am start -W -n "$app/.MainActivity")
+            printf '%s\n' "$launch_result"
+            grep -q '^Status: ok' <<< "$launch_result"
+            "$adb" shell pidof "$app"
+            "$adb" shell dumpsys package "$app" | grep -E "versionCode=$1([[:space:]]|$)"
+          }
+
+          "$adb" install "$RUNNER_TEMP/rekeep-1.apk"
+          launch_and_verify 1
+          "$adb" shell uiautomator dump /sdcard/rekeep.xml
+          "$adb" pull /sdcard/rekeep.xml "$RUNNER_TEMP/rekeep.xml"
+          read -r x y < <(python - "$RUNNER_TEMP/rekeep.xml" <<'PY'
+          import re
+          import sys
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse(sys.argv[1])
+          switch = next(node for node in root.iter("node") if node.get("text") == "Tema chiaro")
+          left, top, right, bottom = map(int, re.findall(r"\d+", switch.get("bounds")))
+          print((left + right) // 2, (top + bottom) // 2)
+          PY
+          )
+          "$adb" shell input tap "$x" "$y"
+          theme_is_light() {
+            "$adb" shell run-as "$app" cat shared_prefs/appearance.xml | grep -F '<string name="theme">light</string>'
+          }
+          for attempt in {1..10}; do
+            if theme_is_light; then break; fi
+            sleep 1
+          done
+          theme_is_light
+
+          "$adb" install -r "$RUNNER_TEMP/rekeep-2.apk"
+          launch_and_verify 2
+          theme_is_light
