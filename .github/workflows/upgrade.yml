@@ -79,34 +79,67 @@ jobs:
             "$adb" shell dumpsys package "$app" | grep -E "versionCode=$1([[:space:]]|$)"
           }
 
+          wait_for_switch() {
+            local expected="$1"
+            for attempt in {1..10}; do
+              if "$adb" shell uiautomator dump /sdcard/rekeep.xml >/dev/null &&
+                "$adb" pull /sdcard/rekeep.xml "$RUNNER_TEMP/rekeep.xml" >/dev/null &&
+                python - "$RUNNER_TEMP/rekeep.xml" "$expected" <<'PY'
+          import re
+          import sys
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse(sys.argv[1])
+          for toggle in root.iter("node"):
+              if toggle.get("checkable") != "true" or toggle.get("checked") != sys.argv[2]:
+                  continue
+              if not any(
+                  "Tema chiaro" in (node.get(attribute) or "")
+                  for node in toggle.iter("node")
+                  for attribute in ("text", "content-desc")
+              ):
+                  continue
+              left, top, right, bottom = map(int, re.findall(r"\d+", toggle.get("bounds")))
+              if left < right and top < bottom:
+                  print((left + right) // 2, (top + bottom) // 2)
+                  sys.exit(0)
+          sys.exit(1)
+          PY
+              then
+                return 0
+              fi
+              sleep 1
+            done
+            echo "Theme switch did not become visible with checked=$expected" >&2
+            return 1
+          }
+
           capture_launch() {
             "$adb" shell wm size 1080x2340
             "$adb" shell wm density 420
             "$adb" shell am force-stop "$app"
             launch_and_verify "$1"
-            "$adb" shell uiautomator dump /sdcard/rekeep.xml
-            "$adb" exec-out screencap -p > "$RUNNER_TEMP/rekeep-screenshots/version-$1.png"
+            for attempt in {1..10}; do
+              if "$adb" shell uiautomator dump /sdcard/rekeep.xml >/dev/null &&
+                "$adb" shell cat /sdcard/rekeep.xml | grep -F 'text="ReKeep"' >/dev/null; then
+                "$adb" exec-out screencap -p > "$RUNNER_TEMP/rekeep-screenshots/version-$1.png"
+                return
+              fi
+              sleep 1
+            done
+            echo "ReKeep did not reach a visible screen" >&2
+            return 1
           }
 
+          [[ $("$adb" shell getprop ro.build.version.sdk | tr -d '\r') == "${{ matrix.api }}" ]]
           mkdir -p "$RUNNER_TEMP/rekeep-screenshots"
           "$adb" install "$RUNNER_TEMP/rekeep-1.apk"
           capture_launch 1
           "$adb" shell wm size 1080x1920
           "$adb" shell wm density 280
           launch_and_verify 1
-          "$adb" shell uiautomator dump /sdcard/rekeep.xml
-          "$adb" pull /sdcard/rekeep.xml "$RUNNER_TEMP/rekeep.xml"
-          read -r x y < <(python - "$RUNNER_TEMP/rekeep.xml" <<'PY'
-          import re
-          import sys
-          import xml.etree.ElementTree as ET
-
-          root = ET.parse(sys.argv[1])
-          switch = next(node for node in root.iter("node") if node.get("text") == "Tema chiaro")
-          left, top, right, bottom = map(int, re.findall(r"\d+", switch.get("bounds")))
-          print((left + right) // 2, (top + bottom) // 2)
-          PY
-          )
+          position=$(wait_for_switch false)
+          read -r x y <<< "$position"
           "$adb" shell input tap "$x" "$y"
           theme_is_light() {
             "$adb" shell run-as "$app" cat shared_prefs/appearance.xml | grep -F '<string name="theme">light</string>'
@@ -120,6 +153,11 @@ jobs:
           "$adb" install -r "$RUNNER_TEMP/rekeep-2.apk"
           capture_launch 2
           theme_is_light
+          "$adb" shell wm size 1080x1920
+          "$adb" shell wm density 280
+          wait_for_switch true
+          "$adb" shell wm size 1080x2340
+          "$adb" shell wm density 420
 
           "$adb" shell pm clear "$app" | grep -Fx Success
           REKEEP_VERSION_CODE=2 ./gradlew --no-daemon connectedDebugAndroidTest
