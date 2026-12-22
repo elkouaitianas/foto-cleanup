@@ -1,14 +1,34 @@
-name: ReKeep Android upgrade
+name: ReKeep Emulator
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [.github/workflows/upgrade.yml]
+    paths: &android_paths
+      - app/**
+      - gradle/**
+      - '*.gradle.kts'
+      - gradle.properties
+      - gradlew
+      - gradlew.bat
+      - .github/workflows/upgrade.yml
+  pull_request:
+    paths: *android_paths
 permissions:
   contents: read
 jobs:
   upgrade:
+    name: API ${{ matrix.api }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 35
+            image_api: '35'
+          - api: 37
+            image_api: '37.0'
+    env:
+      SYSTEM_IMAGE: system-images;android-${{ matrix.image_api }};google_apis;x86_64
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -22,14 +42,14 @@ jobs:
         run: |
           set -euo pipefail
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          "$sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+          "$sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools" "emulator" "$SYSTEM_IMAGE"
           export ANDROID_USER_HOME="$RUNNER_TEMP/rekeep-android"
           mkdir -p "$ANDROID_USER_HOME"
           for version in 1 2; do
             REKEEP_VERSION_CODE="$version" ./gradlew --no-daemon assembleDebug
             cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/rekeep-$version.apk"
           done
-      - name: Install, change theme and upgrade on Android 35
+      - name: Verify upgrade and run instrumentation tests
         run: |
           set -euo pipefail
           export ANDROID_USER_HOME="$RUNNER_TEMP/rekeep-android"
@@ -38,7 +58,7 @@ jobs:
           app=it.rekeep.app
           sudo chown "$(id -u)" /dev/kvm
           sudo chmod u+rw /dev/kvm
-          "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name rekeep --package "system-images;android-35;google_apis;x86_64" <<< no
+          "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name rekeep --package "$SYSTEM_IMAGE" <<< no
           "$ANDROID_HOME/emulator/emulator" -avd rekeep -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
           trap 'kill "$!" 2>/dev/null || true' EXIT
           if ! timeout 300 bash -c 'until [[ $("$1" shell getprop sys.boot_completed 2>/dev/null | tr -d "\r") == 1 ]]; do sleep 2; done' _ "$adb"; then
@@ -59,7 +79,20 @@ jobs:
             "$adb" shell dumpsys package "$app" | grep -E "versionCode=$1([[:space:]]|$)"
           }
 
+          capture_launch() {
+            "$adb" shell wm size 1080x2340
+            "$adb" shell wm density 420
+            "$adb" shell am force-stop "$app"
+            launch_and_verify "$1"
+            "$adb" shell uiautomator dump /sdcard/rekeep.xml
+            "$adb" exec-out screencap -p > "$RUNNER_TEMP/rekeep-screenshots/version-$1.png"
+          }
+
+          mkdir -p "$RUNNER_TEMP/rekeep-screenshots"
           "$adb" install "$RUNNER_TEMP/rekeep-1.apk"
+          capture_launch 1
+          "$adb" shell wm size 1080x1920
+          "$adb" shell wm density 280
           launch_and_verify 1
           "$adb" shell uiautomator dump /sdcard/rekeep.xml
           "$adb" pull /sdcard/rekeep.xml "$RUNNER_TEMP/rekeep.xml"
@@ -85,5 +118,18 @@ jobs:
           theme_is_light
 
           "$adb" install -r "$RUNNER_TEMP/rekeep-2.apk"
-          launch_and_verify 2
+          capture_launch 2
           theme_is_light
+
+          "$adb" shell pm clear "$app" | grep -Fx Success
+          REKEEP_VERSION_CODE=2 ./gradlew --no-daemon connectedDebugAndroidTest
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: rekeep-emulator-api-${{ matrix.api }}
+          path: |
+            ${{ runner.temp }}/rekeep-screenshots/*.png
+            app/build/outputs/androidTest-results/connected/**/*.xml
+            app/build/reports/androidTests/connected/
+          if-no-files-found: warn
+          retention-days: 7

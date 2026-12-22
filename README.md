@@ -35,3 +35,13 @@ La demo non legge la galleria, non richiede rete e non scrive file. Le elaborazi
 ## Sviluppo
 
 I profili dei ruoli sono in [.codex/agents](.codex/agents). Ogni fase richiede revisione indipendente e conferma dell'utente prima di passare alla successiva. Dopo M-1 sono previste la configurazione Android, la scansione locale, le categorie di base e la revisione con cestino. La compressione video viene subito dopo M3.
+
+## Test automatici su emulatore
+
+Apri [ReKeep Emulator](https://github.com/elkouaitianas/foto-cleanup/actions/workflows/upgrade.yml), scegli **Run workflow**, seleziona il ramo e conferma. Non serve Android Studio. Anche le modifiche Android su main e nelle pull request avviano i test. Ogni esecuzione crea due dispositivi temporanei separati, Android 15 (API 35) e Android 17 (API 37). Le immagini Google non riproducono Samsung One UI.
+
+Su ciascun dispositivo il workflow installa la build debug 1, cambia tema, aggiorna alla 2 e verifica la preferenza. Poi azzera i dati della sola app di prova sull’emulatore e avvia i test Compose su avvio e versione, tema dopo ricreazione della schermata e permessi. I controlli sui permessi riflettono la M0. Per la M1 vanno adattati ai permessi di lettura approvati.
+
+Nella pagina della singola esecuzione, sotto **Artifacts**, scarica rekeep-emulator-api-35 o rekeep-emulator-api-37. I pacchetti contengono le schermate e i report prodotti fino a quel momento, conservati per sette giorni. Nel repository pubblico sono visibili anche i risultati. Usa solo dati simulati.
+
+Per eseguire i test Compose in locale da Windows con SDK e JDK configurati, collega esclusivamente un emulatore dedicato e usa `.\gradlew.bat connectedDebugAndroidTest`. Gradle può installare e disinstallare la variante di prova sui dispositivi collegati. Non collegare il telefono personale a questa esecuzione.
