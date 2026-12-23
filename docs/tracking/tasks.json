@@ -280,10 +280,10 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-23T07:44:14.978Z",
+    "updatedAt": "2026-12-23T07:47:40.364Z",
     "issue": 3,
     "branch": "codex/t-103",
-    "commit": null,
+    "commit": "d627de9930ed44aeccdc7e44b73204d90445e266",
     "pr": null,
     "checkpoint": null,
     "reason": null,
@@ -311,9 +311,17 @@
         "command": "start",
         "from": "CLAIMED",
         "to": "IN_PROGRESS"
+      },
+      {
+        "at": "2026-12-23T07:47:40.364Z",
+        "agent": "sol-103-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "d627de9930ed44aeccdc7e44b73204d90445e266"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-103",
     "title": "Lettura MediaStore",
