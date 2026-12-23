@@ -351,19 +351,19 @@
   {
     "owner": "sol-104-a",
     "developer": "sol-104-a",
-    "reviewer": null,
-    "completedBy": null,
-    "integratedBy": null,
-    "rounds": 1,
+    "reviewer": "astra-rev-104",
+    "completedBy": "sol-104-a",
+    "integratedBy": "codex-pm",
+    "rounds": 2,
     "rejections": 1,
-    "updatedAt": "2026-12-23T07:53:23.864Z",
+    "updatedAt": "2026-12-23T07:53:38.213Z",
     "issue": 4,
     "branch": "codex/t-104",
     "commit": "c0556221b35a0fa01922f64992f8c0b87832897f",
     "pr": null,
     "checkpoint": null,
     "reason": null,
-    "review": null,
+    "review": "docs/reviews/T-104-r2.md",
     "history": [
       {
         "at": "2026-12-23T07:39:14.792Z",
@@ -413,9 +413,26 @@
         "from": "IN_PROGRESS",
         "to": "IN_REVIEW",
         "commit": "c0556221b35a0fa01922f64992f8c0b87832897f"
+      },
+      {
+        "at": "2026-12-23T07:53:38.209Z",
+        "agent": "astra-rev-104",
+        "command": "approve",
+        "from": "IN_REVIEW",
+        "to": "APPROVED",
+        "commit": "c0556221b35a0fa01922f64992f8c0b87832897f",
+        "review": "docs/reviews/T-104-r2.md"
+      },
+      {
+        "at": "2026-12-23T07:53:38.213Z",
+        "agent": "codex-pm",
+        "command": "done",
+        "from": "APPROVED",
+        "to": "DONE",
+        "commit": "c0556221b35a0fa01922f64992f8c0b87832897f"
       }
     ],
-    "status": "IN_REVIEW",
+    "status": "DONE",
     "gated": false,
     "id": "T-104",
     "title": "Scansione incrementale e ripresa",
@@ -427,16 +444,16 @@
     ]
   },
   {
-    "owner": null,
-    "developer": null,
+    "owner": "sol-105-a",
+    "developer": "sol-105-a",
     "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-23T07:39:14.792Z",
+    "updatedAt": "2026-12-23T07:53:38.213Z",
     "issue": null,
-    "branch": null,
+    "branch": "codex/t-105",
     "commit": null,
     "pr": null,
     "checkpoint": null,
@@ -450,9 +467,24 @@
         "from": "TODO",
         "approval": "OK-M1-2026-12-23",
         "to": "TODO"
+      },
+      {
+        "at": "2026-12-23T07:53:38.213Z",
+        "agent": "sol-105-a",
+        "command": "claim",
+        "from": "TODO",
+        "to": "CLAIMED",
+        "branch": "codex/t-105"
+      },
+      {
+        "at": "2026-12-23T07:53:38.213Z",
+        "agent": "sol-105-a",
+        "command": "start",
+        "from": "CLAIMED",
+        "to": "IN_PROGRESS"
       }
     ],
-    "status": "TODO",
+    "status": "IN_PROGRESS",
     "gated": false,
     "id": "T-105",
     "title": "Dashboard della scansione",
