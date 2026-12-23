@@ -448,10 +448,10 @@
     "developer": "claude-105-a",
     "reviewer": "claude-review-105-b",
     "completedBy": "claude-105-a",
-    "integratedBy": null,
+    "integratedBy": "codex-pm",
     "rounds": 2,
     "rejections": 1,
-    "updatedAt": "2026-12-23T20:12:21.466Z",
+    "updatedAt": "2026-12-23T20:31:38.004Z",
     "issue": 5,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "03becea4c14f4224b7d7b04b1cfe28f945983074",
@@ -571,9 +571,17 @@
         "to": "PR_OPEN",
         "commit": "03becea4c14f4224b7d7b04b1cfe28f945983074",
         "pr": 9
+      },
+      {
+        "at": "2026-12-23T20:31:38.004Z",
+        "agent": "codex-pm",
+        "command": "done",
+        "from": "PR_OPEN",
+        "to": "DONE",
+        "commit": "03becea4c14f4224b7d7b04b1cfe28f945983074"
       }
     ],
-    "status": "PR_OPEN",
+    "status": "DONE",
     "gated": false,
     "id": "T-105",
     "title": "Dashboard della scansione",
