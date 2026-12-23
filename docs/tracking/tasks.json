@@ -105,19 +105,19 @@
   {
     "owner": "sol-101-a",
     "developer": "sol-101-a",
-    "reviewer": "astra-rev-101",
+    "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 1,
     "rejections": 1,
-    "updatedAt": "2026-12-23T07:42:34.875Z",
+    "updatedAt": "2026-12-23T07:43:37.722Z",
     "issue": 1,
     "branch": "codex/t-101",
-    "commit": "87d394c2f10c85220e10c43a0af39d917f927aff",
+    "commit": "a82a6b51a5a6c910215545bda80b66267f35df14",
     "pr": null,
     "checkpoint": null,
-    "reason": "Aggiornare i permessi al ritorno in primo piano e verificare la revoca",
-    "review": "docs/reviews/T-101-r1.md",
+    "reason": null,
+    "review": null,
     "history": [
       {
         "at": "2026-12-23T07:39:14.792Z",
@@ -159,9 +159,17 @@
         "to": "IN_PROGRESS",
         "commit": "87d394c2f10c85220e10c43a0af39d917f927aff",
         "review": "docs/reviews/T-101-r1.md"
+      },
+      {
+        "at": "2026-12-23T07:43:37.722Z",
+        "agent": "sol-101-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "a82a6b51a5a6c910215545bda80b66267f35df14"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-101",
     "title": "Stato dei permessi multimediali",
