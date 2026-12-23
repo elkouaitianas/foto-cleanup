@@ -452,7 +452,7 @@
     "rounds": 0,
     "rejections": 0,
     "updatedAt": "2026-12-23T07:53:38.213Z",
-    "issue": null,
+    "issue": 5,
     "branch": "codex/t-105",
     "commit": null,
     "pr": null,
