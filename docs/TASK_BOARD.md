@@ -1,5 +1,69 @@
-# ReKeep · Stato dei task
+# ReKeep · Coordinamento
 
-[Dashboard aggiornata](https://github.com/elkouaitianas/foto-cleanup/blob/coordination/state/docs/TASK_BOARD.md) · [Registro JSON](https://github.com/elkouaitianas/foto-cleanup/blob/coordination/state/docs/tracking/tasks.json) · [Specifiche](tasks/) · [Protocollo](AGENT_COORDINATION.md)
+Aggiornamento del 2026-12-23 07:35 UTC · **3/31 integrati** · 0 disponibili · 0 inattivi
 
-Il registro condiviso vive sul branch `coordination/state`. Usa `npm run agent -- list` per le attività disponibili e `npm run agent -- status T-101` per i dettagli e la cronologia.
+Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
+
+## Disponibili
+
+Nessun task disponibile.
+
+## Piano
+
+| Task | Issue | Stato | Responsabile | Dipendenze | Attività |
+| --- | --- | --- | --- | --- | --- |
+| M-1 · [T-001](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-001.md) | — | DONE | — | — | android&#95;worker · Prototipo interattivo offline |
+| M0 · [T-002](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-002.md) | — | DONE | — | [T-001](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-001.md) | android&#95;worker · Applicazione Android e aggiornamento |
+| M0 · [T-003](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-003.md) | — | DONE | — | [T-002](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-002.md) | android&#95;worker · Test automatici e permessi su API 35 e 37 |
+| M1 · [T-101](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-101.md) | — | TODO · **APPROVAL PENDING** | — | [T-003](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-003.md) | android&#95;worker · Stato dei permessi multimediali |
+| M1 · [T-102](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-102.md) | — | TODO · **APPROVAL PENDING** | — | [T-003](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-003.md) | android&#95;worker · Schema Room dell’indice locale |
+| M1 · [T-103](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-103.md) | — | TODO · **APPROVAL PENDING** | — | [T-101](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-101.md) | media&#95;worker · Lettura MediaStore |
+| M1 · [T-104](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-104.md) | — | TODO · **APPROVAL PENDING** | — | [T-102](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-102.md), [T-103](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-103.md) | media&#95;worker · Scansione incrementale e ripresa |
+| M1 · [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | — | TODO · **APPROVAL PENDING** | — | [T-104](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-104.md) | android&#95;worker · Dashboard della scansione |
+| M1 · [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | — | TODO · **APPROVAL PENDING** | — | [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | media&#95;worker · Collaudo con 30.000 elementi sintetici |
+| M1 · [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | — | TODO · **APPROVAL PENDING** | — | [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | reviewer · Verifica e chiusura M1 |
+| M2 · [T-201](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-201.md) | — | TODO · **APPROVAL PENDING** | — | [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | media&#95;worker · Duplicati esatti |
+| M2 · [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | — | TODO · **APPROVAL PENDING** | — | [T-201](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-201.md) | media&#95;worker · Screenshot, provenienza WhatsApp e video |
+| M2 · [T-203](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-203.md) | — | TODO · **APPROVAL PENDING** | — | [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | reviewer · Verifica categorie M2 |
+| M3 · [T-301](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-301.md) | — | TODO · **APPROVAL PENDING** | — | [T-203](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-203.md) | android&#95;worker · Griglia, revisione e protezioni |
+| M3 · [T-302](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-302.md) | — | TODO · **APPROVAL PENDING** | — | [T-301](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-301.md) | android&#95;worker · Cestino Android e ripristino |
+| M3 · [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | — | TODO · **APPROVAL PENDING** | — | [T-302](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-302.md) | reviewer · Verifica revisione M3 |
+| M7 · [T-701](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-701.md) | — | TODO · **APPROVAL PENDING** | — | [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | video&#95;worker · Editor video locale |
+| M7 · [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | — | TODO · **APPROVAL PENDING** | — | [T-701](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-701.md) | video&#95;worker · Compressione ed esportazione video |
+| M7 · [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md) | — | TODO · **APPROVAL PENDING** | — | [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | reviewer · Verifica editor M7 |
+| M4 · [T-401](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-401.md) | — | TODO · **APPROVAL PENDING** | — | [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md) | media&#95;worker · Raggruppamento foto simili |
+| M4 · [T-402](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-402.md) | — | TODO · **APPROVAL PENDING** | — | [T-401](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-401.md) | media&#95;worker · Rilevamento mosso e verifica M4 |
+| M5 · [T-501](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-501.md) | — | TODO · **APPROVAL PENDING** | — | [T-402](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-402.md) | ai&#95;worker · Classificazione AI sul dispositivo |
+| M5 · [T-502](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-502.md) | — | TODO · **APPROVAL PENDING** | — | [T-501](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-501.md) | reviewer · Verifica AI M5 |
+| M6 · [T-601](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-601.md) | — | TODO · **APPROVAL PENDING** | — | [T-502](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-502.md) | ai&#95;worker · Categorie con regole, esempi e linguaggio naturale |
+| M6 · [T-602](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-602.md) | — | TODO · **APPROVAL PENDING** | — | [T-601](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-601.md) | android&#95;worker · Preferenze, protezioni e verifica M6 |
+| M8 · [T-801](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-801.md) | — | TODO · **APPROVAL PENDING** | — | [T-602](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-602.md) | video&#95;worker · Tagli intelligenti e highlight |
+| M8 · [T-802](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-802.md) | — | TODO · **APPROVAL PENDING** | — | [T-801](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-801.md) | video&#95;worker · Duplicati video e verifica M8 |
+| M9 · [T-901](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-901.md) | — | TODO · **APPROVAL PENDING** | — | [T-802](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-802.md) | android&#95;worker · Statistiche locali |
+| M9 · [T-902](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-902.md) | — | TODO · **APPROVAL PENDING** | — | [T-901](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-901.md) | reviewer · Prestazioni e verifica M9 |
+| M10 · [T-990](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-990.md) | — | TODO · **APPROVAL PENDING** | — | [T-902](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-902.md) | reviewer · Revisione privacy |
+| M10 · [T-991](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-991.md) | — | TODO · **APPROVAL PENDING** | — | [T-990](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-990.md) | architect · Preparazione e verifica del rilascio |
+
+## Consegne
+
+| Task | Prese in carico | Sviluppatore | Revisore | Round | Respinte | Completato da | Integrato da | PR | Aggiornato (UTC) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [T-001](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-001.md) | gpt-6.2-sol | gpt-6.2-sol | gpt-6.3-astra | — | 0 | gpt-6.2-sol | codex-pm | — | 2026-12-23 07:35 |
+| [T-002](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-002.md) | gpt-6.2-sol | gpt-6.2-sol | gpt-6.3-astra | — | 0 | gpt-6.2-sol | codex-pm | — | 2026-12-23 07:35 |
+| [T-003](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-003.md) | gpt-6.2-sol | gpt-6.2-sol | gpt-6.3-astra | — | 0 | gpt-6.2-sol | codex-pm | — | 2026-12-23 07:35 |
+
+## Passaggi di consegne
+
+| Task | Branch | Checkpoint | Motivo |
+| --- | --- | --- | --- |
+| [T-001](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-001.md) | — | Integrazione storica importata. Round precedenti non conteggiati. | — |
+| [T-002](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-002.md) | — | Integrazione storica importata. Round precedenti non conteggiati. | — |
+| [T-003](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-003.md) | — | Integrazione storica importata. Round precedenti non conteggiati. | — |
+
+## Attività per agente
+
+| Agente | In carico | Sviluppatore | Revisore | Completati | Integrati |
+| --- | --- | --- | --- | --- | --- |
+| codex-pm | 0 | 0 | 0 | 0 | 3 |
+| gpt-6.2-sol | 0 | 3 | 0 | 3 | 0 |
+| gpt-6.3-astra | 0 | 0 | 3 | 0 | 0 |
