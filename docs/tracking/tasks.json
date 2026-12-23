@@ -351,19 +351,19 @@
   {
     "owner": "sol-104-a",
     "developer": "sol-104-a",
-    "reviewer": "astra-rev-104",
+    "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 1,
     "rejections": 1,
-    "updatedAt": "2026-12-23T07:53:02.606Z",
+    "updatedAt": "2026-12-23T07:53:23.864Z",
     "issue": 4,
     "branch": "codex/t-104",
-    "commit": "de830b954071086c4f36f689cc425517f8eb79a5",
+    "commit": "c0556221b35a0fa01922f64992f8c0b87832897f",
     "pr": null,
     "checkpoint": null,
-    "reason": "Ridurre i permessi di WorkManager, escludendo ACCESS_NETWORK_STATE e FOREGROUND_SERVICE non necessari alla scansione.",
-    "review": "docs/reviews/T-104-r1.md",
+    "reason": null,
+    "review": null,
     "history": [
       {
         "at": "2026-12-23T07:39:14.792Z",
@@ -405,9 +405,17 @@
         "to": "IN_PROGRESS",
         "commit": "de830b954071086c4f36f689cc425517f8eb79a5",
         "review": "docs/reviews/T-104-r1.md"
+      },
+      {
+        "at": "2026-12-23T07:53:23.864Z",
+        "agent": "sol-104-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "c0556221b35a0fa01922f64992f8c0b87832897f"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-104",
     "title": "Scansione incrementale e ripresa",
