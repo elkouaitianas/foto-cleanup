@@ -1,0 +1,51 @@
+name: ReKeep Tasks
+on:
+  push:
+    branches: [main, coordination/state]
+    paths:
+      - 'scripts/**'
+      - 'package.json'
+      - 'docs/tracking/tasks.json'
+      - '.github/workflows/tasks.yml'
+  pull_request:
+    paths: ['scripts/**', 'package.json', '.github/workflows/tasks.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm run test:agent
+  issues:
+    needs: tests
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/coordination/state' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: rekeep-issue-sync
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Sincronizza il registro con le Issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          node scripts/issues.mjs

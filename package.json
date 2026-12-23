@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "agent": "node scripts/agent.mjs",
+    "test:agent": "node --test scripts/*.test.mjs"
+  }
+}

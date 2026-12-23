@@ -1,4 +1,6 @@
 # ReKeep per Android
+[Dashboard task](https://github.com/elkouaitianas/foto-cleanup/blob/coordination/state/docs/TASK_BOARD.md) · [Coordinamento](docs/AGENT_COORDINATION.md) · [Specifiche e dipendenze](docs/REQUIREMENTS_TRACEABILITY.md)
+
 
 ## M0 · Installazione e aggiornamento
 
