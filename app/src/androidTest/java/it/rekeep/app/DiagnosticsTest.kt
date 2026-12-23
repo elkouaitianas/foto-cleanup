@@ -82,6 +82,10 @@ class DiagnosticsTest {
             .requestedPermissions.orEmpty()
         val expected = buildSet {
             add("${activity.packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")
+            add(permission.WAKE_LOCK)
+            add(permission.ACCESS_NETWORK_STATE)
+            add(permission.RECEIVE_BOOT_COMPLETED)
+            add(permission.FOREGROUND_SERVICE)
             add(permission.READ_MEDIA_IMAGES)
             add(permission.READ_MEDIA_VIDEO)
             add(permission.READ_MEDIA_VISUAL_USER_SELECTED)

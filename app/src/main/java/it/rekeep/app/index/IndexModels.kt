@@ -3,6 +3,8 @@ package it.rekeep.app.index
 import androidx.room.Entity
 import androidx.room.Index
 
+internal const val SELECTED_SCAN_SCOPE = "SELECTED"
+
 enum class MediaKind { IMAGE, VIDEO }
 
 @Entity(

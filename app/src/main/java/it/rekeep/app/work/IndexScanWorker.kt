@@ -1,0 +1,58 @@
+package it.rekeep.app.work
+
+import android.content.Context
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import it.rekeep.app.index.ReKeepIndexDatabase
+import it.rekeep.app.media.MediaReadException
+import it.rekeep.app.media.MediaStoreSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+class IndexScanWorker(context: Context, parameters: WorkerParameters) :
+    CoroutineWorker(context, parameters) {
+
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val access = ScanAccess(applicationContext)
+        val requestedKey = inputData.getString(ACCESS_KEY)
+        try {
+            val database = ReKeepIndexDatabase.open(applicationContext)
+            try {
+                val scanner = IndexScanner(
+                    MediaStoreSource(applicationContext),
+                    database.indexDao(),
+                    access = {
+                        val grants = access.grants()
+                        if (access.currentKey(grants) != requestedKey) throw MediaReadException.AccessChanged()
+                        grants
+                    },
+                )
+                val report = scanner.scan { processed -> setProgress(workDataOf(PROCESSED to processed)) }
+                if (access.currentKey() != requestedKey) throw MediaReadException.AccessChanged()
+                Result.success(workDataOf(
+                    ACCESS_KEY to requestedKey,
+                    VOLUMES to report.volumes.signature(),
+                    PROCESSED to report.processed,
+                    PHOTO_COUNT to report.totals.photoCount,
+                    VIDEO_COUNT to report.totals.videoCount,
+                    PHOTO_BYTES to report.totals.photoBytes,
+                    VIDEO_BYTES to report.totals.videoBytes,
+                ))
+            } finally {
+                database.close()
+            }
+        } catch (_: MediaReadException.AccessChanged) {
+            failed(ScanIssue.ACCESS_CHANGED)
+        } catch (_: MediaReadException.VolumeUnavailable) {
+            retryOrFail(ScanIssue.VOLUME_CHANGED)
+        } catch (_: MediaReadException) {
+            retryOrFail(ScanIssue.SOURCE_UNAVAILABLE)
+        }
+    }
+
+    private fun retryOrFail(issue: ScanIssue): Result =
+        if (runAttemptCount < 2) Result.retry() else failed(issue)
+
+    private fun failed(issue: ScanIssue): Result = Result.failure(workDataOf(ISSUE to issue.name))
+}

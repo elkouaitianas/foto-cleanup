@@ -22,6 +22,25 @@ abstract class IndexDao {
     """)
     abstract fun observeTotals(): Flow<List<MediaTotal>>
 
+    @Query("""
+        SELECT :kind AS kind, COUNT(*) AS count,
+            CAST(COALESCE(SUM(size >> 32) * 4294967296 + SUM(size & 4294967295), 0)
+                AS INTEGER) AS bytes
+        FROM indexed_media
+        WHERE volume = :volume AND kind = :kind
+            AND (:token IS NULL OR reconciliationToken = :token)
+    """)
+    abstract suspend fun collectionTotal(volume: String, kind: MediaKind, token: String?): MediaTotal
+
+    @Query("""
+        SELECT id FROM indexed_media
+        WHERE volume = :volume AND kind = :kind AND reconciliationToken = :token AND id > :afterId
+        ORDER BY id LIMIT :limit
+    """)
+    abstract suspend fun collectionIds(
+        volume: String, kind: MediaKind, token: String, afterId: Long, limit: Int,
+    ): List<Long>
+
     @Upsert
     protected abstract suspend fun writeCheckpoint(checkpoint: ScanCheckpoint)
 
@@ -44,7 +63,9 @@ abstract class IndexDao {
         require(next.reconciliationToken.isNotBlank())
         require(expected == null || (next.volume == expected.volume && next.kind == expected.kind))
         require(next.reconciliationToken != expected?.reconciliationToken)
-        require(next.full || (
+        if (next.scope == SELECTED_SCAN_SCOPE) {
+            require(!next.full && next.completedGeneration == null)
+        } else require(next.full || (
             expected != null &&
                 expected.scope == next.scope &&
                 next.mediaStoreVersion != null &&
@@ -88,7 +109,7 @@ abstract class IndexDao {
             deleteObsolete(expected.volume, expected.kind, expected.reconciliationToken)
         }
         writeCheckpoint(expected.copy(
-            completedGeneration = expected.targetGeneration,
+            completedGeneration = expected.targetGeneration.takeUnless { expected.scope == SELECTED_SCAN_SCOPE },
             pending = false,
         ))
         return true

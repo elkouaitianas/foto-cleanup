@@ -1,0 +1,157 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "3ff887403d876d38f7ea2dbe749ef83f",
+    "entities": [
+      {
+        "tableName": "indexed_media",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`volume` TEXT NOT NULL, `id` INTEGER NOT NULL, `kind` TEXT NOT NULL, `size` INTEGER, `dateModified` INTEGER, `generation` INTEGER, `reconciliationToken` TEXT NOT NULL, PRIMARY KEY(`volume`, `id`))",
+        "fields": [
+          {
+            "fieldPath": "volume",
+            "columnName": "volume",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "size",
+            "columnName": "size",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "dateModified",
+            "columnName": "dateModified",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "generation",
+            "columnName": "generation",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "reconciliationToken",
+            "columnName": "reconciliationToken",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "volume",
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_indexed_media_volume_kind_reconciliationToken",
+            "unique": false,
+            "columnNames": [
+              "volume",
+              "kind",
+              "reconciliationToken"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_indexed_media_volume_kind_reconciliationToken` ON `${TABLE_NAME}` (`volume`, `kind`, `reconciliationToken`)"
+          },
+          {
+            "name": "index_indexed_media_kind",
+            "unique": false,
+            "columnNames": [
+              "kind"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_indexed_media_kind` ON `${TABLE_NAME}` (`kind`)"
+          }
+        ]
+      },
+      {
+        "tableName": "scan_checkpoint",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`volume` TEXT NOT NULL, `kind` TEXT NOT NULL, `scope` TEXT NOT NULL, `mediaStoreVersion` TEXT, `targetGeneration` INTEGER, `completedGeneration` INTEGER, `reconciliationToken` TEXT NOT NULL, `lastId` INTEGER NOT NULL, `pending` INTEGER NOT NULL, `full` INTEGER NOT NULL, PRIMARY KEY(`volume`, `kind`))",
+        "fields": [
+          {
+            "fieldPath": "volume",
+            "columnName": "volume",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "scope",
+            "columnName": "scope",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mediaStoreVersion",
+            "columnName": "mediaStoreVersion",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "targetGeneration",
+            "columnName": "targetGeneration",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "completedGeneration",
+            "columnName": "completedGeneration",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "reconciliationToken",
+            "columnName": "reconciliationToken",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastId",
+            "columnName": "lastId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pending",
+            "columnName": "pending",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "full",
+            "columnName": "full",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "volume",
+            "kind"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '3ff887403d876d38f7ea2dbe749ef83f')"
+    ]
+  }
+}
