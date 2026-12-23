@@ -324,6 +324,7 @@ jobs:
           video_total=3
           fixtures="$RUNNER_TEMP/ReKeepFixture"
           python - "$fixtures" "$photo_total" "$video_total" <<'PY'
+          import base64
           import pathlib
           import struct
           import sys
@@ -345,15 +346,23 @@ jobs:
                   + chunk(b"IDAT", zlib.compress(rows))
                   + chunk(b"IEND", b"")
               )
-          # Containers without tracks. MediaStore indexes them as videos, and ReKeep reads only size and date.
-          matrix = struct.pack(">9I", 0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000)
-          movie = struct.pack(">IIIIIIH10x", 0, 0, 0, 1000, 1000, 0x10000, 0x100) + matrix + bytes(24) + struct.pack(">I", 1)
+          # Two generated 32x32 H.264 frames without metadata. Android 8 ignores files without a video track.
+          video = base64.b64decode(
+              "AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAAIZnJlZQAAACxtZGF0AAAAFmWIhAQ8RigACYbHAAEOaOAAJesnXXgA"
+              "AAAGQZo4H+WAAAADBm1vb3YAAABsbXZoZAAAAAAAAAAAAAAAAAAAA+gAAAGQAAEAAAEAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAA"
+              "AAAAAQAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAJVdHJhawAAAFx0a2hkAAAAAwAAAAAA"
+              "AAAAAAAAAQAAAAAAAAGQAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAQAAAAAAgAAAAIAAA"
+              "AAAAJGVkdHMAAAAcZWxzdAAAAAAAAAABAAABkAAAAAAAAQAAAAABzW1kaWEAAAAgbWRoZAAAAAAAAAAAAAAAAAAAKAAAABAAVcQA"
+              "AAAAAC1oZGxyAAAAAAAAAAB2aWRlAAAAAAAAAAAAAAAAVmlkZW9IYW5kbGVyAAAAAXhtaW5mAAAAFHZtaGQAAAABAAAAAAAAAAAA"
+              "AAAkZGluZgAAABxkcmVmAAAAAAAAAAEAAAAMdXJsIAAAAAEAAAE4c3RibAAAALhzdHNkAAAAAAAAAAEAAACoYXZjMQAAAAAAAAAB"
+              "AAAAAAAAAAAAAAAAAAAAAAAgACAASAAAAEgAAAAAAAAAAQxMYXZjIGxpYngyNjQAAAAAAAAAAAAAAAAAAAAAAAAAABj//wAAAC5h"
+              "dmNDAULACv/hABZnQsAK2QlsBEAAAAMAQAAAAwKDxImSAQAFaMuDyyAAAAAQcGFzcAAAAAEAAAABAAAAFGJ0cnQAAAAAAAAC0AAA"
+              "AAAAAAAYc3R0cwAAAAAAAAABAAAAAgAACAAAAAAUc3RzcwAAAAAAAAABAAAAAQAAABxzdHNjAAAAAAAAAAEAAAABAAAAAgAAAAEA"
+              "AAAcc3RzegAAAAAAAAAAAAAAAgAAABoAAAAKAAAAFHN0Y28AAAAAAAAAAQAAADAAAAA9dWR0YQAAADVtZXRhAAAAAAAAACFoZGxy"
+              "AAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAAAhpbHN0"
+          )
           for index in range(int(sys.argv[3])):
-              (folder / f"synthetic-{index:04}.mp4").write_bytes(
-                  box(b"ftyp", b"isom" + struct.pack(">I", 512) + b"isommp42")
-                  + box(b"moov", box(b"mvhd", movie))
-                  + box(b"mdat", bytes(1000 + index))
-              )
+              (folder / f"synthetic-{index:04}.mp4").write_bytes(video + box(b"free", bytes(1000 + index)))
           PY
           "$adb" push "$fixtures" /sdcard/Pictures/ | tail -n 1
 
@@ -366,6 +375,7 @@ jobs:
             # An assumption failure also prints OK. Every method called here must really run.
             if ! tr -d '\r' <<< "$result" | grep -Fx 'OK (1 test)' ||
               grep -Eq 'AssumptionViolated|INSTRUMENTATION_STATUS_CODE: -[34]' <<< "$result"; then
+              "$adb" logcat -d | grep -E 'WM-|ReKeepScanFlow|AndroidRuntime' | tail -n 80 >&2 || true
               capture_failure "$method"
               return 1
             fi

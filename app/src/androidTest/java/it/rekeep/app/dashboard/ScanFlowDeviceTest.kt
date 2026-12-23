@@ -4,6 +4,8 @@ import android.Manifest.permission
 import android.media.MediaScannerConnection
 import android.os.Environment
 import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.doubleClick
@@ -127,10 +129,19 @@ class ScanFlowDeviceTest {
         assertEquals(listOf(WorkInfo.State.SUCCEEDED), works())
     }
 
-    private fun works() = WorkManager.getInstance(compose.activity)
-        .getWorkInfosForUniqueWork(SCAN_WORK_NAME).get().map { it.state }
+    private fun works() = workInfos().map { it.state }
 
-    private fun await(matcher: SemanticsMatcher) = compose.waitUntilExactlyOneExists(matcher, TIMEOUT)
+    private fun workInfos() = WorkManager.getInstance(compose.activity)
+        .getWorkInfosForUniqueWork(SCAN_WORK_NAME).get()
+
+    private fun await(matcher: SemanticsMatcher) = try {
+        compose.waitUntilExactlyOneExists(matcher, TIMEOUT)
+    } catch (e: ComposeTimeoutException) {
+        val works = workInfos().map { "${it.state} attempt=${it.runAttemptCount} ${it.progress} ${it.outputData}" }
+        val texts = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
+            .fetchSemanticsNodes().map { it.config[SemanticsProperties.Text] }
+        throw AssertionError("Works: $works. Screen: $texts", e)
+    }
 
     private fun exists(@StringRes id: Int) = compose.onAllNodes(text(id)).fetchSemanticsNodes().isNotEmpty()
 
