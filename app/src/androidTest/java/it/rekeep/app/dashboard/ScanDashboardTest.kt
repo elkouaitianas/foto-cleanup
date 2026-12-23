@@ -213,7 +213,19 @@ class ScanDashboardTest {
                 val layouts = mutableListOf<TextLayoutResult>()
                 texts[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
                 val layout = layouts.single()
-                assertFalse("$scope $state: ${layout.layoutInput.text}", layout.hasVisualOverflow)
+                val label = "$scope $state: ${layout.layoutInput.text}"
+                // hasVisualOverflow compares with the available width here, even when the text is narrower.
+                assertFalse(label, layout.multiParagraph.didExceedMaxLines)
+                assertTrue(label, layout.multiParagraph.height <= layout.size.height + 1)
+                for (line in 0 until layout.lineCount) {
+                    assertFalse(label, layout.isLineEllipsized(line))
+                    val width = layout.getLineRight(line) - layout.getLineLeft(line)
+                    assertTrue("$label: $width > ${layout.size.width}", width <= layout.size.width + 1)
+                }
+                // The visible bounds are smaller than the node when a parent clips it.
+                val node = texts[index].fetchSemanticsNode()
+                assertEquals(label, node.size.width.toFloat(), node.boundsInRoot.width, 1f)
+                assertEquals(label, node.size.height.toFloat(), node.boundsInRoot.height, 1f)
             }
             val buttons = compose.onAllNodes(hasClickAction())
             for (index in 0 until buttons.fetchSemanticsNodes().size) {
