@@ -446,19 +446,19 @@
   {
     "owner": "claude-105-a",
     "developer": "claude-105-a",
-    "reviewer": "astra-review-105-a",
+    "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 1,
     "rejections": 1,
-    "updatedAt": "2026-12-23T12:58:04.209Z",
+    "updatedAt": "2026-12-23T15:13:58.073Z",
     "issue": 5,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": "f4316e3532cad5c9c484ba56e9473e2552771779",
+    "commit": "03becea4c14f4224b7d7b04b1cfe28f945983074",
     "pr": null,
     "checkpoint": "Integrato in main con la PR 7 (750bf3a) su richiesta dell'utente dopo la sua prova su telefono. CI riuscita su API 26, 35 e 37. Manca la revisione indipendente",
-    "reason": "AC-7: in upgrade.yml media_count restituisce successo e zero video se la query adb fallisce senza righe. Distinguere errore e zero valido e verificarli entrambi.",
-    "review": "docs/reviews/T-105-r1.md",
+    "reason": null,
+    "review": null,
     "history": [
       {
         "at": "2026-12-23T07:39:14.792Z",
@@ -527,9 +527,17 @@
         "to": "IN_PROGRESS",
         "commit": "f4316e3532cad5c9c484ba56e9473e2552771779",
         "review": "docs/reviews/T-105-r1.md"
+      },
+      {
+        "at": "2026-12-23T15:13:58.073Z",
+        "agent": "claude-105-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "03becea4c14f4224b7d7b04b1cfe28f945983074"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-105",
     "title": "Dashboard della scansione",
