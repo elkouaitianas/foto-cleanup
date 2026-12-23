@@ -8,12 +8,17 @@ import it.rekeep.app.index.ReKeepIndexDatabase
 import it.rekeep.app.media.MediaReadException
 import it.rekeep.app.media.MediaStoreSource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 class IndexScanWorker(context: Context, parameters: WorkerParameters) :
     CoroutineWorker(context, parameters) {
 
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+    // WorkManager can start the next scan while a stopped one is still closing the index.
+    override suspend fun doWork(): Result = running.withLock { scan() }
+
+    private suspend fun scan(): Result = withContext(Dispatchers.IO) {
         val access = ScanAccess(applicationContext)
         val requestedKey = inputData.getString(ACCESS_KEY)
         try {
@@ -55,4 +60,8 @@ class IndexScanWorker(context: Context, parameters: WorkerParameters) :
         if (runAttemptCount < 2) Result.retry() else failed(issue)
 
     private fun failed(issue: ScanIssue): Result = Result.failure(workDataOf(ISSUE to issue.name))
+
+    private companion object {
+        val running = Mutex()
+    }
 }

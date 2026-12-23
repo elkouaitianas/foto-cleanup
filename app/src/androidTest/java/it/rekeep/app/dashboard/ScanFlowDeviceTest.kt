@@ -1,41 +1,156 @@
 package it.rekeep.app.dashboard
 
+import android.Manifest.permission
+import android.media.MediaScannerConnection
+import android.os.Environment
+import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import it.rekeep.app.MainActivity
 import it.rekeep.app.R
+import it.rekeep.app.work.SCAN_WORK_NAME
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
+/** The emulator workflow prepares synthetic media and grants, then runs one method at a time. */
+@OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class ScanFlowDeviceTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
-    /** The emulator workflow adds synthetic media, grants access and passes the MediaStore counts. */
-    @OptIn(ExperimentalTestApi::class)
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+    /** Android 8 has no shell command that scans a folder. */
     @Test
-    fun scansTheSyntheticGallery() {
+    fun registersPushedFixtures() {
+        val names = InstrumentationRegistry.getArguments().getString("fixtureNames")
+        assumeTrue(names != null)
+        @Suppress("DEPRECATION")
+        val folder = File(Environment.getExternalStorageDirectory(), "Pictures/ReKeepFixture")
+        val paths = names!!.split(",").flatMap { group ->
+            val (extension, count) = group.split(":")
+            List(count.toInt()) { "$folder/synthetic-${it.toString().padStart(4, '0')}.$extension" }
+        }
+        val scanned = CountDownLatch(paths.size)
+        MediaScannerConnection.scanFile(compose.activity, paths.toTypedArray(), null) { _, _ -> scanned.countDown() }
+        assertTrue("${scanned.count} files left", scanned.await(180, TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun scansTheVisibleGallery() {
+        val (photos, videos) = expected()
+        startAnyScan()
+        awaitTotals(photos, videos)
+    }
+
+    @Test
+    fun pausesAndResumesARealScan() {
+        val (photos, videos) = expected()
+        // A fast device can finish before the tap. Start again from an empty index in that case.
+        var paused = false
+        for (attempt in 1..5) {
+            startAnyScan()
+            compose.waitUntil(TIMEOUT) { exists(R.string.scan_pause) || exists(R.string.scan_complete) }
+            if (exists(R.string.scan_pause)) {
+                runCatching { compose.onNode(text(R.string.scan_pause)).performScrollTo().performClick() }
+            }
+            compose.waitUntil(TIMEOUT) { exists(R.string.scan_paused) || exists(R.string.scan_complete) }
+            paused = exists(R.string.scan_paused)
+            if (paused) break
+            compose.activity.deleteDatabase("rekeep-index.db")
+        }
+        assertTrue("The scan always finished before the pause", paused)
+        assertEquals(listOf(WorkInfo.State.CANCELLED), works())
+
+        compose.onNode(text(R.string.scan_resume)).performScrollTo().performClick()
+        awaitTotals(photos, videos)
+    }
+
+    @Test
+    fun retriesAfterAccessChangesEvenWhenTappedTwice() {
+        val (photos, videos) = expected()
+        startAnyScan()
+        await(text(R.string.scan_complete))
+        compose.onNode(count(R.plurals.photo_count, photos)).assertExists()
+        compose.onNode(count(R.plurals.video_count, videos)).assertDoesNotExist()
+
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        instrumentation.uiAutomation.grantRuntimePermission(
+            instrumentation.targetContext.packageName, permission.READ_MEDIA_VIDEO,
+        )
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        await(text(R.string.issue_access))
+        compose.onNode(count(R.plurals.photo_count, photos)).assertDoesNotExist()
+
+        compose.onNode(text(R.string.scan_retry)).performScrollTo().performTouchInput { doubleClick() }
+        awaitTotals(photos, videos)
+    }
+
+    private fun expected(): Pair<Int, Int> {
         val arguments = InstrumentationRegistry.getArguments()
         val photos = arguments.getString("expectedPhotos")?.toInt()
         val videos = arguments.getString("expectedVideos")?.toInt()
         assumeTrue(photos != null && videos != null)
-        val resources = compose.activity.resources
+        return photos!! to videos!!
+    }
 
-        val start = hasText(resources.getString(R.string.scan_start))
-        compose.waitUntilExactlyOneExists(start, 10_000)
-        compose.onNode(start).performScrollTo().performClick()
-        compose.waitUntilExactlyOneExists(hasText(resources.getString(R.string.scan_complete)), 60_000)
-        for ((plural, count) in listOf(R.plurals.photo_count to photos!!, R.plurals.video_count to videos!!)) {
-            compose.onNodeWithText(resources.getQuantityString(plural, count, count.toLong())).assertExists()
-        }
+    private fun startAnyScan() {
+        val commands = listOf(R.string.scan_start, R.string.scan_update, R.string.scan_retry, R.string.scan_resume)
+        compose.waitUntil(TIMEOUT) { commands.any(::exists) }
+        compose.onNode(text(commands.first(::exists))).performScrollTo().performClick()
+    }
+
+    /** Waits for the exact totals, because an earlier complete state can stay visible for a moment. */
+    private fun awaitTotals(photos: Int, videos: Int) {
+        await(count(R.plurals.photo_count, photos))
+        await(count(R.plurals.video_count, videos))
+        await(text(R.string.scan_complete))
+        assertEquals(listOf(WorkInfo.State.SUCCEEDED), works())
+    }
+
+    private fun works() = workInfos().map { it.state }
+
+    private fun workInfos() = WorkManager.getInstance(compose.activity)
+        .getWorkInfosForUniqueWork(SCAN_WORK_NAME).get()
+
+    private fun await(matcher: SemanticsMatcher) = try {
+        compose.waitUntilExactlyOneExists(matcher, TIMEOUT)
+    } catch (e: ComposeTimeoutException) {
+        val works = workInfos().map { "${it.state} attempt=${it.runAttemptCount} ${it.progress} ${it.outputData}" }
+        val texts = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
+            .fetchSemanticsNodes().map { it.config[SemanticsProperties.Text] }
+        throw AssertionError("Works: $works. Screen: $texts", e)
+    }
+
+    private fun exists(@StringRes id: Int) = compose.onAllNodes(text(id)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun text(@StringRes id: Int) = hasText(compose.activity.getString(id))
+
+    private fun count(plural: Int, value: Int) =
+        hasText(compose.activity.resources.getQuantityString(plural, value, value.toLong()))
+
+    private companion object {
+        const val TIMEOUT = 60_000L
     }
 }
