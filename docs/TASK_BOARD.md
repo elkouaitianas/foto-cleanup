@@ -1,6 +1,6 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2026-12-23 07:35 UTC · **3/31 integrati** · 0 disponibili · 0 inattivi
+Aggiornamento del 2026-12-23 07:39 UTC · **3/31 integrati** · 0 disponibili · 0 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
@@ -15,13 +15,13 @@ Nessun task disponibile.
 | M-1 · [T-001](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-001.md) | — | DONE | — | — | android&#95;worker · Prototipo interattivo offline |
 | M0 · [T-002](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-002.md) | — | DONE | — | [T-001](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-001.md) | android&#95;worker · Applicazione Android e aggiornamento |
 | M0 · [T-003](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-003.md) | — | DONE | — | [T-002](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-002.md) | android&#95;worker · Test automatici e permessi su API 35 e 37 |
-| M1 · [T-101](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-101.md) | — | TODO · **APPROVAL PENDING** | — | [T-003](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-003.md) | android&#95;worker · Stato dei permessi multimediali |
-| M1 · [T-102](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-102.md) | — | TODO · **APPROVAL PENDING** | — | [T-003](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-003.md) | android&#95;worker · Schema Room dell’indice locale |
-| M1 · [T-103](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-103.md) | — | TODO · **APPROVAL PENDING** | — | [T-101](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-101.md) | media&#95;worker · Lettura MediaStore |
-| M1 · [T-104](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-104.md) | — | TODO · **APPROVAL PENDING** | — | [T-102](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-102.md), [T-103](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-103.md) | media&#95;worker · Scansione incrementale e ripresa |
-| M1 · [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | — | TODO · **APPROVAL PENDING** | — | [T-104](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-104.md) | android&#95;worker · Dashboard della scansione |
-| M1 · [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | — | TODO · **APPROVAL PENDING** | — | [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | media&#95;worker · Collaudo con 30.000 elementi sintetici |
-| M1 · [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | — | TODO · **APPROVAL PENDING** | — | [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | reviewer · Verifica e chiusura M1 |
+| M1 · [T-101](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-101.md) | — | IN_PROGRESS | sol-101-a | [T-003](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-003.md) | android&#95;worker · Stato dei permessi multimediali |
+| M1 · [T-102](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-102.md) | — | IN_PROGRESS | sol-102-a | [T-003](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-003.md) | android&#95;worker · Schema Room dell’indice locale |
+| M1 · [T-103](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-103.md) | — | TODO | — | [T-101](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-101.md) | media&#95;worker · Lettura MediaStore |
+| M1 · [T-104](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-104.md) | — | TODO | — | [T-102](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-102.md), [T-103](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-103.md) | media&#95;worker · Scansione incrementale e ripresa |
+| M1 · [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | — | TODO | — | [T-104](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-104.md) | android&#95;worker · Dashboard della scansione |
+| M1 · [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | — | TODO | — | [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | media&#95;worker · Collaudo con 30.000 elementi sintetici |
+| M1 · [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | — | TODO | — | [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | reviewer · Verifica e chiusura M1 |
 | M2 · [T-201](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-201.md) | — | TODO · **APPROVAL PENDING** | — | [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | media&#95;worker · Duplicati esatti |
 | M2 · [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | — | TODO · **APPROVAL PENDING** | — | [T-201](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-201.md) | media&#95;worker · Screenshot, provenienza WhatsApp e video |
 | M2 · [T-203](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-203.md) | — | TODO · **APPROVAL PENDING** | — | [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | reviewer · Verifica categorie M2 |
@@ -51,6 +51,13 @@ Nessun task disponibile.
 | [T-001](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-001.md) | gpt-6.2-sol | gpt-6.2-sol | gpt-6.3-astra | — | 0 | gpt-6.2-sol | codex-pm | — | 2026-12-23 07:35 |
 | [T-002](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-002.md) | gpt-6.2-sol | gpt-6.2-sol | gpt-6.3-astra | — | 0 | gpt-6.2-sol | codex-pm | — | 2026-12-23 07:35 |
 | [T-003](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-003.md) | gpt-6.2-sol | gpt-6.2-sol | gpt-6.3-astra | — | 0 | gpt-6.2-sol | codex-pm | — | 2026-12-23 07:35 |
+| [T-101](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-101.md) | sol-101-a | sol-101-a | — | — | 0 | — | — | — | 2026-12-23 07:39 |
+| [T-102](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-102.md) | sol-102-a | sol-102-a | — | — | 0 | — | — | — | 2026-12-23 07:39 |
+| [T-103](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-103.md) | — | — | — | — | 0 | — | — | — | 2026-12-23 07:39 |
+| [T-104](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-104.md) | — | — | — | — | 0 | — | — | — | 2026-12-23 07:39 |
+| [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | — | — | — | — | 0 | — | — | — | 2026-12-23 07:39 |
+| [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | — | — | — | — | 0 | — | — | — | 2026-12-23 07:39 |
+| [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | — | — | — | — | 0 | — | — | — | 2026-12-23 07:39 |
 
 ## Passaggi di consegne
 
@@ -59,6 +66,8 @@ Nessun task disponibile.
 | [T-001](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-001.md) | — | Integrazione storica importata. Round precedenti non conteggiati. | — |
 | [T-002](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-002.md) | — | Integrazione storica importata. Round precedenti non conteggiati. | — |
 | [T-003](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-003.md) | — | Integrazione storica importata. Round precedenti non conteggiati. | — |
+| [T-101](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-101.md) | codex/t-101 | — | — |
+| [T-102](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-102.md) | codex/t-102 | — | — |
 
 ## Attività per agente
 
@@ -67,3 +76,5 @@ Nessun task disponibile.
 | codex-pm | 0 | 0 | 0 | 0 | 3 |
 | gpt-6.2-sol | 0 | 3 | 0 | 3 | 0 |
 | gpt-6.3-astra | 0 | 0 | 3 | 0 | 0 |
+| sol-101-a | 1 | 1 | 0 | 0 | 0 |
+| sol-102-a | 1 | 1 | 0 | 0 | 0 |

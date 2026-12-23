@@ -103,24 +103,48 @@
     ]
   },
   {
-    "owner": null,
-    "developer": null,
+    "owner": "sol-101-a",
+    "developer": "sol-101-a",
     "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": null,
+    "updatedAt": "2026-12-23T07:39:14.796Z",
     "issue": null,
-    "branch": null,
+    "branch": "codex/t-101",
     "commit": null,
     "pr": null,
     "checkpoint": null,
     "reason": null,
     "review": null,
-    "history": [],
-    "status": "TODO",
-    "gated": true,
+    "history": [
+      {
+        "at": "2026-12-23T07:39:14.792Z",
+        "agent": "codex-pm",
+        "command": "unlock",
+        "from": "TODO",
+        "approval": "OK-M1-2026-12-23",
+        "to": "TODO"
+      },
+      {
+        "at": "2026-12-23T07:39:14.796Z",
+        "agent": "sol-101-a",
+        "command": "claim",
+        "from": "TODO",
+        "to": "CLAIMED",
+        "branch": "codex/t-101"
+      },
+      {
+        "at": "2026-12-23T07:39:14.796Z",
+        "agent": "sol-101-a",
+        "command": "start",
+        "from": "CLAIMED",
+        "to": "IN_PROGRESS"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "gated": false,
     "id": "T-101",
     "title": "Stato dei permessi multimediali",
     "role": "android_worker",
@@ -130,24 +154,48 @@
     ]
   },
   {
-    "owner": null,
-    "developer": null,
+    "owner": "sol-102-a",
+    "developer": "sol-102-a",
     "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": null,
+    "updatedAt": "2026-12-23T07:39:14.796Z",
     "issue": null,
-    "branch": null,
+    "branch": "codex/t-102",
     "commit": null,
     "pr": null,
     "checkpoint": null,
     "reason": null,
     "review": null,
-    "history": [],
-    "status": "TODO",
-    "gated": true,
+    "history": [
+      {
+        "at": "2026-12-23T07:39:14.792Z",
+        "agent": "codex-pm",
+        "command": "unlock",
+        "from": "TODO",
+        "approval": "OK-M1-2026-12-23",
+        "to": "TODO"
+      },
+      {
+        "at": "2026-12-23T07:39:14.796Z",
+        "agent": "sol-102-a",
+        "command": "claim",
+        "from": "TODO",
+        "to": "CLAIMED",
+        "branch": "codex/t-102"
+      },
+      {
+        "at": "2026-12-23T07:39:14.796Z",
+        "agent": "sol-102-a",
+        "command": "start",
+        "from": "CLAIMED",
+        "to": "IN_PROGRESS"
+      }
+    ],
+    "status": "IN_PROGRESS",
+    "gated": false,
     "id": "T-102",
     "title": "Schema Room dell’indice locale",
     "role": "android_worker",
@@ -164,7 +212,7 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": null,
+    "updatedAt": "2026-12-23T07:39:14.792Z",
     "issue": null,
     "branch": null,
     "commit": null,
@@ -172,9 +220,18 @@
     "checkpoint": null,
     "reason": null,
     "review": null,
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-23T07:39:14.792Z",
+        "agent": "codex-pm",
+        "command": "unlock",
+        "from": "TODO",
+        "approval": "OK-M1-2026-12-23",
+        "to": "TODO"
+      }
+    ],
     "status": "TODO",
-    "gated": true,
+    "gated": false,
     "id": "T-103",
     "title": "Lettura MediaStore",
     "role": "media_worker",
@@ -191,7 +248,7 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": null,
+    "updatedAt": "2026-12-23T07:39:14.792Z",
     "issue": null,
     "branch": null,
     "commit": null,
@@ -199,9 +256,18 @@
     "checkpoint": null,
     "reason": null,
     "review": null,
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-23T07:39:14.792Z",
+        "agent": "codex-pm",
+        "command": "unlock",
+        "from": "TODO",
+        "approval": "OK-M1-2026-12-23",
+        "to": "TODO"
+      }
+    ],
     "status": "TODO",
-    "gated": true,
+    "gated": false,
     "id": "T-104",
     "title": "Scansione incrementale e ripresa",
     "role": "media_worker",
@@ -219,7 +285,7 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": null,
+    "updatedAt": "2026-12-23T07:39:14.792Z",
     "issue": null,
     "branch": null,
     "commit": null,
@@ -227,9 +293,18 @@
     "checkpoint": null,
     "reason": null,
     "review": null,
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-23T07:39:14.792Z",
+        "agent": "codex-pm",
+        "command": "unlock",
+        "from": "TODO",
+        "approval": "OK-M1-2026-12-23",
+        "to": "TODO"
+      }
+    ],
     "status": "TODO",
-    "gated": true,
+    "gated": false,
     "id": "T-105",
     "title": "Dashboard della scansione",
     "role": "android_worker",
@@ -246,7 +321,7 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": null,
+    "updatedAt": "2026-12-23T07:39:14.792Z",
     "issue": null,
     "branch": null,
     "commit": null,
@@ -254,9 +329,18 @@
     "checkpoint": null,
     "reason": null,
     "review": null,
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-23T07:39:14.792Z",
+        "agent": "codex-pm",
+        "command": "unlock",
+        "from": "TODO",
+        "approval": "OK-M1-2026-12-23",
+        "to": "TODO"
+      }
+    ],
     "status": "TODO",
-    "gated": true,
+    "gated": false,
     "id": "T-106",
     "title": "Collaudo con 30.000 elementi sintetici",
     "role": "media_worker",
@@ -273,7 +357,7 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": null,
+    "updatedAt": "2026-12-23T07:39:14.792Z",
     "issue": null,
     "branch": null,
     "commit": null,
@@ -281,9 +365,18 @@
     "checkpoint": null,
     "reason": null,
     "review": null,
-    "history": [],
+    "history": [
+      {
+        "at": "2026-12-23T07:39:14.792Z",
+        "agent": "codex-pm",
+        "command": "unlock",
+        "from": "TODO",
+        "approval": "OK-M1-2026-12-23",
+        "to": "TODO"
+      }
+    ],
     "status": "TODO",
-    "gated": true,
+    "gated": false,
     "id": "T-107",
     "title": "Verifica e chiusura M1",
     "role": "reviewer",
