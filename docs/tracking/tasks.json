@@ -446,19 +446,19 @@
   {
     "owner": "claude-105-a",
     "developer": "claude-105-a",
-    "reviewer": null,
-    "completedBy": null,
+    "reviewer": "claude-review-105-b",
+    "completedBy": "claude-105-a",
     "integratedBy": null,
-    "rounds": 1,
+    "rounds": 2,
     "rejections": 1,
-    "updatedAt": "2026-12-23T20:12:15.123Z",
+    "updatedAt": "2026-12-23T20:12:17.408Z",
     "issue": 5,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "03becea4c14f4224b7d7b04b1cfe28f945983074",
     "pr": null,
     "checkpoint": "PASS r2 di claude-review-105-b, sessione Claude scelta dall'utente al posto di Astra. Esito trascritto da claude-105-a su autorizzazione dell'utente. TalkBack provato dall'utente sulla build 22",
     "reason": null,
-    "review": null,
+    "review": "docs/reviews/T-105-r2.md",
     "history": [
       {
         "at": "2026-12-23T07:39:14.792Z",
@@ -553,9 +553,18 @@
         "to": "IN_REVIEW",
         "commit": "03becea4c14f4224b7d7b04b1cfe28f945983074",
         "checkpoint": "PASS r2 di claude-review-105-b, sessione Claude scelta dall'utente al posto di Astra. Esito trascritto da claude-105-a su autorizzazione dell'utente. TalkBack provato dall'utente sulla build 22"
+      },
+      {
+        "at": "2026-12-23T20:12:17.408Z",
+        "agent": "claude-review-105-b",
+        "command": "approve",
+        "from": "IN_REVIEW",
+        "to": "APPROVED",
+        "commit": "03becea4c14f4224b7d7b04b1cfe28f945983074",
+        "review": "docs/reviews/T-105-r2.md"
       }
     ],
-    "status": "IN_REVIEW",
+    "status": "APPROVED",
     "gated": false,
     "id": "T-105",
     "title": "Dashboard della scansione",
