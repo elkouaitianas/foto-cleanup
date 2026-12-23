@@ -70,7 +70,7 @@ Nessun task disponibile.
 | [T-102](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-102.md) | codex/t-102 | — | — |
 | [T-103](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-103.md) | codex/t-103 | — | — |
 | [T-104](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-104.md) | codex/t-104 | — | — |
-| [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | claude/gallant-wright-vhiq9r | — | — |
+| [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | claude/gallant-wright-vhiq9r | Integrato in main con la PR 7 (750bf3a) su richiesta dell'utente dopo la sua prova su telefono. CI riuscita su API 26, 35 e 37. Manca la revisione indipendente | — |
 
 ## Attività per agente
 
