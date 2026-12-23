@@ -93,7 +93,21 @@ fresh_app() {
   grant
 }
 
-# Register pushed files. Android 8 has no shell command that scans a folder.
+# Copy a folder into Pictures as one archive. Copying each file through shared storage took 49 minutes on API 37.
+# The emulator image must allow root, which only this step uses.
+copy() {
+  tar -C "$(dirname "$1")" -cf "$output/$2.tar" ReKeepFixture
+  adb push "$output/$2.tar" "/data/local/tmp/$2.tar" | tail -n 1
+  adb root
+  adb wait-for-device
+  adb shell "cd /data/media/0/Pictures && tar -xf /data/local/tmp/$2.tar &&
+    chown -R media_rw:media_rw ReKeepFixture && chmod -R u+rwX,g+rwX,o-rwx ReKeepFixture &&
+    restorecon -R ReKeepFixture"
+  adb unroot
+  adb wait-for-device
+}
+
+# Register copied files. Android 8 has no shell command that scans a folder.
 register() {
   local result
   if (( api == 26 )); then
@@ -145,7 +159,7 @@ adb install -r "$test_apk"
 echo "Creating $photos photos and $videos videos"
 python3 "$root/scripts/synthetic_media.py" "$library" 0 "$photos" 0 "$videos"
 SECONDS=0
-adb push "$library" /sdcard/Pictures/ | tail -n 1
+copy "$library" library
 grant
 register "png:0:$photos,mp4:0:$videos"
 echo "Library ready after $SECONDS s"
@@ -160,7 +174,7 @@ if (( api >= 30 )); then expected=0; else expected=$((photos + videos)); fi
 run unchanged scansTheLibrary -e expectedProcessed "$expected"
 
 python3 "$root/scripts/synthetic_media.py" "$extra" "$photos" "$added" 0 0
-adb push "$extra" /sdcard/Pictures/ | tail -n 1
+copy "$extra" extra
 register "png:$photos:$added"
 if (( api >= 30 )); then expected=$added; else expected=$((photos + added + videos)); fi
 run "added-$added" scansTheLibrary -e expectedProcessed "$expected"
@@ -221,7 +235,7 @@ import sys
 folder, build, processors, memory, starts = sys.argv[1:]
 rows = [json.loads(line) for line in (pathlib.Path(folder) / "results.jsonl").read_text().splitlines()]
 columns = {
-    "scenario": "Prova", "durationMs": "Durata ms", "processed": "Elementi letti", "savedBefore": "Già salvati",
+    "scenario": "Prova", "durationMs": "Durata ms", "waitedMs": "Attesa iniziale ms", "attempts": "Tentativi", "processed": "Elementi letti", "savedBefore": "Già salvati",
     "peakPssKb": "PSS max kB", "peakJavaHeapKb": "Heap Java max kB", "mainThreadP95Ms": "Thread UI p95 ms",
     "mainThreadMaxMs": "Thread UI max ms", "frames": "Frame", "frameP95Ms": "Frame p95 ms", "frameMaxMs": "Frame max ms",
 }

@@ -156,9 +156,11 @@ class LargeLibraryDeviceTest {
         var peakPss = 0L
         var peakHeap = 0L
         var samples = 0
+        var waited = -1L
         var info = work(id)
         while (!info.state.isFinished) {
             assertTrue("Still ${info.state} ${info.progress}", SystemClock.elapsedRealtime() - started < TIMEOUT_MS)
+            if (waited < 0 && info.state == WorkInfo.State.RUNNING) waited = SystemClock.elapsedRealtime() - started
             if (samples++ % 10 == 0) {
                 peakPss = maxOf(peakPss, Debug.getPss())
                 val runtime = Runtime.getRuntime()
@@ -168,6 +170,7 @@ class LargeLibraryDeviceTest {
             info = work(id)
         }
         put("durationMs", SystemClock.elapsedRealtime() - started)
+        put("waitedMs", waited)
         put("processed", info.processed())
         put("attempts", info.runAttemptCount)
         put("peakPssKb", peakPss).put("peakJavaHeapKb", peakHeap)

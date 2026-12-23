@@ -569,6 +569,8 @@ jobs:
         with:
           name: rekeep-large-library-api-${{ matrix.api }}
           path: |
-            ${{ runner.temp }}/large-library/*.*
+            ${{ runner.temp }}/large-library/results.*
+            ${{ runner.temp }}/large-library/events.txt
+            ${{ runner.temp }}/large-library/*.png
           if-no-files-found: ignore
           retention-days: 7
