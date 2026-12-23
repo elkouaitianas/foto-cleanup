@@ -44,7 +44,7 @@
         <item quantity="other">%1$,d video</item>
     </plurals>
     <string name="privacy_title">Privacy sul dispositivo</string>
-    <string name="privacy_status">ReKeep conta foto e video leggendone solo dimensione e data. L’indice resta su questo dispositivo. L’app non usa la rete e non modifica né elimina file.</string>
+    <string name="privacy_status">ReKeep conta foto e video leggendone solo identificativo, dimensione e data. L’indice resta su questo dispositivo. L’app non usa la rete e non modifica né elimina file.</string>
     <string name="build_title">Versione installata</string>
     <string name="build_details">Versione %1$s · Build %2$d</string>
     <string name="build_hint">Dopo un aggiornamento, confronta il numero di build con quello indicato per il rilascio.</string>
