@@ -599,12 +599,12 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-23T23:11:22.795Z",
+    "updatedAt": "2026-12-23T23:11:25.320Z",
     "issue": 10,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "e0117488aebf1177afe7175aea40d2280c7f21e2",
     "pr": null,
-    "checkpoint": "Conteggi esatti su API 26, 35 e 37. Se MediaStore cambia durante la scansione l'app riprova e rilegge tutto: rilievo da riportare. Ultima misura in corso",
+    "checkpoint": "Collaudo riuscito su a69749b, API 26, 35 e 37. Poi solo documenti. Rilievi aperti nel report: MediaStore che cambia durante la scansione, riletture su Android 8",
     "reason": null,
     "review": null,
     "history": [
@@ -662,6 +662,15 @@
         "from": "IN_PROGRESS",
         "to": "IN_REVIEW",
         "commit": "e0117488aebf1177afe7175aea40d2280c7f21e2"
+      },
+      {
+        "at": "2026-12-23T23:11:25.320Z",
+        "agent": "claude-106-a",
+        "command": "heartbeat",
+        "from": "IN_REVIEW",
+        "to": "IN_REVIEW",
+        "commit": "e0117488aebf1177afe7175aea40d2280c7f21e2",
+        "checkpoint": "Collaudo riuscito su a69749b, API 26, 35 e 37. Poi solo documenti. Rilievi aperti nel report: MediaStore che cambia durante la scansione, riletture su Android 8"
       }
     ],
     "status": "IN_REVIEW",
