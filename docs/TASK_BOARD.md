@@ -71,7 +71,7 @@ Nessun task disponibile.
 | [T-103](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-103.md) | codex/t-103 | — | — |
 | [T-104](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-104.md) | codex/t-104 | — | — |
 | [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | claude/gallant-wright-vhiq9r | PASS r2 di claude-review-105-b, sessione Claude scelta dall'utente al posto di Astra. Esito trascritto da claude-105-a su autorizzazione dell'utente. TalkBack provato dall'utente sulla build 22 | — |
-| [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | claude/gallant-wright-vhiq9r | — | — |
+| [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | claude/gallant-wright-vhiq9r | Sviluppo affidato dall'utente a Claude come eccezione ad AGENTS.md. Fixture e prove da 30.000 elementi, più due correzioni ai test di T-105 | — |
 
 ## Attività per agente
 
