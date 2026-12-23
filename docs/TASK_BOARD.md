@@ -1,6 +1,6 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2026-12-23 15:13 UTC · **7/31 integrati** · 0 disponibili · 0 inattivi
+Aggiornamento del 2026-12-23 15:14 UTC · **7/31 integrati** · 0 disponibili · 0 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
@@ -55,7 +55,7 @@ Nessun task disponibile.
 | [T-102](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-102.md) | sol-102-a | sol-102-a | astra-rev-102 | 1 | 0 | sol-102-a | codex-pm | — | 2026-12-23 07:45 |
 | [T-103](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-103.md) | sol-103-a | sol-103-a | astra-rev-103 | 1 | 0 | sol-103-a | codex-pm | — | 2026-12-23 07:48 |
 | [T-104](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-104.md) | sol-104-a | sol-104-a | astra-rev-104 | 2 | 1 | sol-104-a | codex-pm | — | 2026-12-23 07:53 |
-| [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | sol-105-a → claude-105-a | claude-105-a | — | 1 | 1 | — | — | — | 2026-12-23 15:13 |
+| [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | sol-105-a → claude-105-a | claude-105-a | — | 1 | 1 | — | — | — | 2026-12-23 15:14 |
 | [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | — | — | — | — | 0 | — | — | — | 2026-12-23 07:39 |
 | [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | — | — | — | — | 0 | — | — | — | 2026-12-23 07:39 |
 
@@ -70,7 +70,7 @@ Nessun task disponibile.
 | [T-102](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-102.md) | codex/t-102 | — | — |
 | [T-103](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-103.md) | codex/t-103 | — | — |
 | [T-104](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-104.md) | codex/t-104 | — | — |
-| [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | claude/gallant-wright-vhiq9r | Integrato in main con la PR 7 (750bf3a) su richiesta dell'utente dopo la sua prova su telefono. CI riuscita su API 26, 35 e 37. Manca la revisione indipendente | — |
+| [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | claude/gallant-wright-vhiq9r | Seconda consegna. Corretti AC-7 e un blocco dell'indice dopo la pausa, nel codice di T-104. Emulatori riusciti su 36e139b, poi solo report. TalkBack da provare su dispositivo | — |
 
 ## Attività per agente
 
