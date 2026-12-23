@@ -5,11 +5,12 @@ import { add, transition, available, approvalPending, stale } from './state.mjs'
 import { readRegistry, publish, verifyIntegration, gh, repo, target, remoteHead } from './registry.mjs';
 import { board } from './board.mjs';
 
-// Controlla che la PR registrata sia aperta e contenga il commit approvato.
+// Controlla che la PR registrata contenga il commit approvato. Può essere aperta o già integrata:
+// l'integrazione può precedere la revisione e done la verifica comunque su main.
 export function checkPullRequest(item, api = gh) {
   const p = api('pulls/' + item.pr);
   if (
-    p.state !== 'open' ||
+    (p.state !== 'open' && p.merged !== true) ||
     p.base.ref !== target ||
     p.head.repo?.full_name !== repo ||
     p.head.ref !== item.branch ||

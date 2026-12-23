@@ -60,7 +60,7 @@ npm run agent -- done T-101 --agent codex-pm --pm
 
 - In caso di FAIL usare `reject` con SHA, verbale e `--reason`. Il task torna in sviluppo. Dopo due respingimenti il PM avvisa l’utente.
 - Se il codice cambia dopo il PASS usare `rework` con motivo e richiedere nuova revisione.
-- La CLI verifica PR, destinazione e integrazione. Senza PR verifica che il commit approvato sia antenato di main. Per un task marcato `manual` fornire anche `--approval` per la chiusura.
+- La CLI verifica PR, destinazione e integrazione. Se la PR è stata integrata prima della revisione, registrarla con `pr` dopo il PASS. La sua testa deve coincidere con il commit approvato. Senza PR verifica che il commit approvato sia antenato di main. Per un task marcato `manual` fornire anche `--approval` per la chiusura.
 - La chiusura dell’ultimo task non sblocca la fase seguente.
 
 ## Sospensioni e passaggi
