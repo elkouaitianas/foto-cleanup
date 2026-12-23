@@ -294,9 +294,36 @@ jobs:
           "$adb" shell pm revoke "$app" "$permission"
           check_media_access revoked
 
-          # Scan a synthetic gallery through the dashboard and compare its totals with MediaStore.
+          # Print the number of rows. A failed query or unexpected output is an error, never zero.
+          media_count() {
+            local rows
+            rows=$("$adb" shell content query --uri "content://media/external/$1/media" --projection _id | tr -d '\r') || return 1
+            if [[ "$rows" == "No result found." ]]; then
+              echo 0
+            elif [[ -n "$rows" ]] && ! grep -Evq '^Row: [0-9]+ _id=[0-9]+$' <<< "$rows"; then
+              wc -l <<< "$rows"
+            else
+              echo "Unexpected MediaStore response for $1: ${rows:0:200}" >&2
+              return 1
+            fi
+          }
+          # "false" is a failed query and "true" one that succeeds without any answer.
+          for broken_adb in false true; do
+            if (adb="$broken_adb"; media_count video); then
+              echo "media_count accepted a query without a valid answer" >&2
+              exit 1
+            fi
+          done
+          photos=$(media_count images)
+          videos=$(media_count video)
+          echo "MediaStore starts with $photos photos and $videos videos"
+          (( photos == 0 && videos == 0 ))
+
+          # Several 256-row pages, so that a scan can be paused while it runs.
+          photo_total=1536
+          video_total=3
           fixtures="$RUNNER_TEMP/ReKeepFixture"
-          python - "$fixtures" <<'PY'
+          python - "$fixtures" "$photo_total" "$video_total" <<'PY'
           import pathlib
           import struct
           import sys
@@ -305,68 +332,186 @@ jobs:
           def chunk(name, data):
               return struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
 
+          def box(name, data):
+              return struct.pack(">I", len(data) + 8) + name + data
+
           folder = pathlib.Path(sys.argv[1])
           folder.mkdir()
-          for index in range(12):
-              rows = (b"\0" + bytes((index * 20, 120, 200)) * 32) * 32
-              (folder / f"synthetic-{index:02}.png").write_bytes(
+          for index in range(int(sys.argv[2])):
+              rows = (b"\0" + bytes((index % 256, index // 256 * 20, 200)) * 32) * 32
+              (folder / f"synthetic-{index:04}.png").write_bytes(
                   b"\x89PNG\r\n\x1a\n"
                   + chunk(b"IHDR", struct.pack(">IIBBBBB", 32, 32, 8, 2, 0, 0, 0))
                   + chunk(b"IDAT", zlib.compress(rows))
                   + chunk(b"IEND", b"")
               )
+          # Containers without tracks. MediaStore indexes them as videos, and ReKeep reads only size and date.
+          matrix = struct.pack(">9I", 0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000)
+          movie = struct.pack(">IIIIIIH10x", 0, 0, 0, 1000, 1000, 0x10000, 0x100) + matrix + bytes(24) + struct.pack(">I", 1)
+          for index in range(int(sys.argv[3])):
+              (folder / f"synthetic-{index:04}.mp4").write_bytes(
+                  box(b"ftyp", b"isom" + struct.pack(">I", 512) + b"isommp42")
+                  + box(b"moov", box(b"mvhd", movie))
+                  + box(b"mdat", bytes(1000 + index))
+              )
           PY
-          "$adb" push "$fixtures" /sdcard/Pictures/
+          "$adb" push "$fixtures" /sdcard/Pictures/ | tail -n 1
+
+          instrument() {
+            local method="$1" result
+            shift
+            result=$("$adb" shell am instrument -w -e class "it.rekeep.app.dashboard.ScanFlowDeviceTest#$method" "$@" \
+              "$app.test/androidx.test.runner.AndroidJUnitRunner")
+            printf '%s\n' "$result"
+            # An assumption failure also prints OK. Every method called here must really run.
+            if ! tr -d '\r' <<< "$result" | grep -Fx 'OK (1 test)' ||
+              grep -Eq 'AssumptionViolated|INSTRUMENTATION_STATUS_CODE: -[34]' <<< "$result"; then
+              capture_failure "$method"
+              return 1
+            fi
+          }
           if [[ "${{ matrix.api }}" == 26 ]]; then
-            for file in "$fixtures"/*.png; do
-              "$adb" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
-                -d "file:///sdcard/Pictures/ReKeepFixture/${file##*/}" >/dev/null
-            done
+            instrument registersPushedFixtures -e fixtureNames "png:$photo_total,mp4:$video_total"
           else
             "$adb" shell content call --uri content://media --method scan_volume --arg external_primary
           fi
-          media_count() {
-            "$adb" shell content query --uri "content://media/external/$1/media" --projection _id | grep -c '^Row:' || true
-          }
-          for attempt in {1..30}; do
+          for attempt in {1..60}; do
             photos=$(media_count images)
-            if (( photos >= 12 )); then break; fi
+            videos=$(media_count video)
+            if (( photos == photo_total && videos == video_total )); then break; fi
             sleep 1
           done
-          videos=$(media_count video)
           echo "MediaStore reports $photos photos and $videos videos"
-          (( photos >= 12 ))
+          (( photos == photo_total && videos == video_total ))
 
+          # Print the centre of the first visible node whose text starts with, or whose resource id is, the argument.
+          find_node() {
+            dump_ui "$RUNNER_TEMP/rekeep.xml" >/dev/null &&
+              python - "$RUNNER_TEMP/rekeep.xml" "$1" <<'PY'
+          import re
+          import sys
+          import xml.etree.ElementTree as ET
+
+          for node in ET.parse(sys.argv[1]).iter("node"):
+              if (node.get("text") or "").startswith(sys.argv[2]) or re.fullmatch(sys.argv[2], node.get("resource-id") or ""):
+                  left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
+                  if left < right and top < bottom:
+                      print((left + right) // 2, (top + bottom) // 2)
+                      sys.exit(0)
+          sys.exit(1)
+          PY
+          }
+          wait_for_node() {
+            for attempt in {1..20}; do
+              if find_node "$1"; then return 0; fi
+              sleep 1
+            done
+            capture_failure "$2"
+            echo "Not visible: $1" >&2
+            return 1
+          }
+          tap_node() {
+            local position x y
+            position=$(wait_for_node "$1" "$2") || return 1
+            read -r x y <<< "$position"
+            "$adb" shell input tap "$x" "$y"
+          }
+          screenshot() {
+            "$adb" exec-out screencap -p > "$RUNNER_TEMP/rekeep-screenshots/$1.png"
+          }
+          absent_node() {
+            # Requires a readable screen, so that a failed dump does not count as absence.
+            if find_node "$1" >/dev/null || ! find_node ReKeep >/dev/null; then
+              capture_failure "unexpected-node"
+              echo "Unexpected on screen, or unreadable: $1" >&2
+              return 1
+            fi
+          }
+
+          # The system dialog opens only after the tap, and its answer reaches the dashboard.
           "$adb" shell pm clear "$app" | grep -Fx Success
-          if [[ "${{ matrix.api }}" == 26 ]]; then
-            "$adb" shell pm grant "$app" android.permission.READ_EXTERNAL_STORAGE
-          else
-            "$adb" shell pm grant "$app" android.permission.READ_MEDIA_IMAGES
-            "$adb" shell pm grant "$app" android.permission.READ_MEDIA_VIDEO
-          fi
-          scan_result=$("$adb" shell am instrument -w \
-            -e class it.rekeep.app.dashboard.ScanFlowDeviceTest \
-            -e expectedPhotos "$photos" -e expectedVideos "$videos" \
-            "$app.test/androidx.test.runner.AndroidJUnitRunner")
-          printf '%s\n' "$scan_result"
-          if ! tr -d '\r' <<< "$scan_result" | grep -Fx 'OK (1 test)'; then
-            capture_failure scan-flow
-            exit 1
-          fi
+          launch_and_verify 2
+          wait_for_node 'Consenti accesso' access-button
+          tap_node 'Consenti accesso' access-button
+          tap_node '.*:id/permission_allow(_all)?_button' permission-dialog
+          wait_for_node 'Accesso a tutte le foto e a tutti i video' access-granted
+
+          instrument pausesAndResumesARealScan -e expectedPhotos "$photos" -e expectedVideos "$videos"
           # The completed scan must survive a new process.
           launch_and_verify 2
-          for attempt in {1..10}; do
-            if dump_ui "$RUNNER_TEMP/rekeep.xml" >/dev/null &&
-              grep -F 'text="Scansione completata"' "$RUNNER_TEMP/rekeep.xml" >/dev/null; then
-              break
-            fi
-            if (( attempt == 10 )); then
-              capture_failure scan-restored
-              exit 1
-            fi
-            sleep 1
-          done
-          "$adb" exec-out screencap -p > "$RUNNER_TEMP/rekeep-screenshots/scan-complete.png"
+          wait_for_node 'Scansione completata' scan-restored
+          screenshot scan-complete
+
+          if [[ "${{ matrix.api }}" != 26 ]]; then
+            # A new storage volume invalidates the totals until the scan is repeated.
+            "$adb" shell sm set-virtual-disk true
+            for attempt in {1..30}; do
+              disk=$("$adb" shell sm list-disks | tr -d '\r' | head -n 1)
+              if [[ -n "$disk" ]]; then break; fi
+              sleep 1
+            done
+            "$adb" shell sm partition "$disk" public
+            for attempt in {1..60}; do
+              if "$adb" shell sm list-volumes public | grep -q ' mounted '; then break; fi
+              sleep 1
+            done
+            "$adb" shell sm list-volumes public | grep ' mounted '
+            "$adb" shell input keyevent KEYCODE_HOME
+            launch_and_verify 2
+            wait_for_node 'La memoria del dispositivo' volume-issue
+            absent_node 'Scansione completata'
+            screenshot scan-volume-issue
+            tap_node 'Riprova' volume-retry
+            wait_for_node 'Scansione completata' volume-recovered
+            "$adb" shell sm set-virtual-disk false
+          fi
+
+          # Revoked access hides earlier totals.
+          if [[ "${{ matrix.api }}" == 26 ]]; then
+            "$adb" shell pm revoke "$app" android.permission.READ_EXTERNAL_STORAGE
+          else
+            "$adb" shell pm revoke "$app" android.permission.READ_MEDIA_IMAGES
+            "$adb" shell pm revoke "$app" android.permission.READ_MEDIA_VIDEO
+            "$adb" shell pm revoke "$app" android.permission.READ_MEDIA_VISUAL_USER_SELECTED
+          fi
+          launch_and_verify 2
+          wait_for_node 'L’accesso a foto e video è stato revocato' access-revoked
+          absent_node 'Scansione completata'
+          screenshot access-revoked
+
+          if [[ "${{ matrix.api }}" != 26 ]]; then
+            # Photos only, then videos too.
+            "$adb" shell pm clear "$app" | grep -Fx Success
+            "$adb" shell pm grant "$app" android.permission.READ_MEDIA_IMAGES
+            instrument retriesAfterAccessChangesEvenWhenTappedTwice -e expectedPhotos "$photos" -e expectedVideos "$videos"
+
+            # Selected items only. The shell records the same grants as the system picker.
+            "$adb" shell pm clear "$app" | grep -Fx Success
+            # MediaProvider drops earlier grants when it hears that the data was cleared.
+            sleep 5
+            "$adb" shell pm grant "$app" android.permission.READ_MEDIA_VISUAL_USER_SELECTED
+            select_media() {
+              "$adb" shell content call --uri content://media --method grant_media_read_for_package \
+                --extra "uri:s:content://media/external/$1/media/$2" \
+                --extra "android.intent.extra.PACKAGE_NAME:s:$app"
+            }
+            media_ids() {
+              "$adb" shell content query --uri "content://media/external/$1/media" --projection _id |
+                tr -d '\r' | sed -nE 's/^Row: [0-9]+ _id=([0-9]+)$/\1/p'
+            }
+            mapfile -t photo_ids < <(media_ids images)
+            mapfile -t video_ids < <(media_ids video)
+            select_media images "${photo_ids[0]}"
+            select_media images "${photo_ids[1]}"
+            select_media video "${video_ids[0]}"
+            instrument scansTheVisibleGallery -e expectedPhotos 2 -e expectedVideos 1
+            select_media images "${photo_ids[2]}"
+            launch_and_verify 2
+            wait_for_node 'L’accesso a foto e video può essere cambiato' selection-changed
+            absent_node '2 foto'
+            screenshot selection-changed
+            instrument scansTheVisibleGallery -e expectedPhotos 3 -e expectedVideos 1
+          fi
 
           "$adb" shell pm clear "$app" | grep -Fx Success
           REKEEP_VERSION_CODE=2 gradle_retrying_downloads connectedDebugAndroidTest
