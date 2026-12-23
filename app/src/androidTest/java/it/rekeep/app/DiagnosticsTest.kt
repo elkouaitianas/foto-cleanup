@@ -1,8 +1,8 @@
 package it.rekeep.app
 
+import android.Manifest.permission
 import android.content.Context
 import android.content.pm.PackageManager
-import android.content.pm.PermissionInfo
 import android.os.Build
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -14,7 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -75,28 +75,19 @@ class DiagnosticsTest {
     }
 
     @Test
-    fun installedPackageRequestsNoDangerousMediaLocationOrInternetPermissions() {
+    fun installedPackageRequestsOnlyTheApprovedReadPermissions() {
         val activity = compose.activity
-        val manager = activity.packageManager
-        val requested = manager.getPackageInfo(activity.packageName, PackageManager.GET_PERMISSIONS)
+        val requested = activity.packageManager
+            .getPackageInfo(activity.packageName, PackageManager.GET_PERMISSIONS)
             .requestedPermissions.orEmpty()
-        val forbidden = requested.filter { permission ->
-            val androidPermission = permission.removePrefix("android.permission.")
-            val explicitlyForbidden = androidPermission == "INTERNET" ||
-                androidPermission.endsWith("_LOCATION") ||
-                androidPermission.startsWith("READ_MEDIA_") ||
-                androidPermission in setOf(
-                    "MANAGE_MEDIA",
-                    "MANAGE_EXTERNAL_STORAGE",
-                    "READ_EXTERNAL_STORAGE",
-                    "WRITE_EXTERNAL_STORAGE",
-                )
-            val protection = manager.getPermissionInfo(permission, 0).protectionLevel
-            val dangerous = protection and PermissionInfo.PROTECTION_MASK_BASE ==
-                PermissionInfo.PROTECTION_DANGEROUS
-            explicitlyForbidden || dangerous
+        val expected = buildSet {
+            add("${activity.packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")
+            add(permission.READ_MEDIA_IMAGES)
+            add(permission.READ_MEDIA_VIDEO)
+            add(permission.READ_MEDIA_VISUAL_USER_SELECTED)
+            if (Build.VERSION.SDK_INT <= 32) add(permission.READ_EXTERNAL_STORAGE)
         }
 
-        assertTrue("Unexpected permissions: ${forbidden.joinToString()}", forbidden.isEmpty())
+        assertEquals(expected, requested.toSet())
     }
 }

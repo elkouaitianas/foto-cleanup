@@ -23,6 +23,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - api: 26
+            image_api: '26'
           - api: 35
             image_api: '35'
           - api: 37
@@ -76,7 +78,11 @@ jobs:
           "$adb" shell wm size 1080x1920
           "$adb" shell wm density 280
           "$adb" shell input keyevent KEYCODE_WAKEUP
-          "$adb" shell wm dismiss-keyguard
+          if [[ "${{ matrix.api }}" == 26 ]]; then
+            "$adb" shell input keyevent KEYCODE_MENU
+          else
+            "$adb" shell wm dismiss-keyguard
+          fi
 
           launch_and_verify() {
             local launch_result
@@ -180,6 +186,32 @@ jobs:
 
           "$adb" shell input keyevent KEYCODE_HOME
           "$adb" shell am force-stop "$app"
+          "$adb" shell pm clear "$app" | grep -Fx Success
+          REKEEP_VERSION_CODE=2 ./gradlew --no-daemon assembleDebugAndroidTest
+          "$adb" install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+
+          check_media_access() {
+            local result
+            result=$("$adb" shell am instrument -w \
+              -e class 'it.rekeep.app.permissions.MediaPermissionsDeviceTest#reflectsCurrentPlatformGrants' \
+              -e expectedMediaAccess "$1" \
+              "$app.test/androidx.test.runner.AndroidJUnitRunner")
+            printf '%s\n' "$result"
+            tr -d '\r' <<< "$result" | grep -Fx 'OK (1 test)'
+          }
+
+          check_media_access denied
+          if [[ "${{ matrix.api }}" == 26 ]]; then
+            "$adb" shell pm grant "$app" android.permission.READ_EXTERNAL_STORAGE
+            check_media_access granted
+            "$adb" shell pm revoke "$app" android.permission.READ_EXTERNAL_STORAGE
+          else
+            "$adb" shell pm grant "$app" android.permission.READ_MEDIA_VISUAL_USER_SELECTED
+            check_media_access selected
+            "$adb" shell pm revoke "$app" android.permission.READ_MEDIA_VISUAL_USER_SELECTED
+          fi
+          check_media_access revoked
+
           "$adb" shell pm clear "$app" | grep -Fx Success
           REKEEP_VERSION_CODE=2 ./gradlew --no-daemon connectedDebugAndroidTest
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

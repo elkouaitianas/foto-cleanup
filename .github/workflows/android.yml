@@ -31,11 +31,31 @@ jobs:
       - name: Check release permissions
         run: |
           set -euo pipefail
-          aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          apkanalyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
           apk=app/build/outputs/apk/release/app-release-unsigned.apk
-          "$aapt" dump permissions "$apk" > permissions.txt
-          cat permissions.txt
-          if grep 'uses-permission:' permissions.txt | grep -v 'it.rekeep.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'; then exit 1; fi
+          "$apkanalyzer" manifest print "$apk" > "$RUNNER_TEMP/rekeep-manifest.xml"
+          python3 - "$RUNNER_TEMP/rekeep-manifest.xml" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          android = "{http://schemas.android.com/apk/res/android}"
+          manifest = ET.parse(sys.argv[1]).getroot()
+          expected = {
+              ("uses-permission", "android.permission.READ_EXTERNAL_STORAGE", "32"),
+              ("uses-permission", "android.permission.READ_MEDIA_IMAGES", None),
+              ("uses-permission", "android.permission.READ_MEDIA_VIDEO", None),
+              ("uses-permission", "android.permission.READ_MEDIA_VISUAL_USER_SELECTED", None),
+              ("uses-permission", "it.rekeep.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION", None),
+          }
+          actual = [
+              (element.tag, element.get(android + "name"), element.get(android + "maxSdkVersion"))
+              for element in manifest
+              if element.tag.startswith("uses-permission")
+          ]
+          if len(actual) != len(expected) or set(actual) != expected:
+              sys.exit(f"Unexpected release permission declarations: {actual!r}")
+          print("Release permission declarations match the M1 allowlist.")
+          PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ReKeep-unsigned
