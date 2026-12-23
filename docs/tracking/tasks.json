@@ -356,10 +356,10 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-23T07:48:11.567Z",
+    "updatedAt": "2026-12-23T07:52:41.411Z",
     "issue": 4,
     "branch": "codex/t-104",
-    "commit": null,
+    "commit": "de830b954071086c4f36f689cc425517f8eb79a5",
     "pr": null,
     "checkpoint": null,
     "reason": null,
@@ -387,9 +387,17 @@
         "command": "start",
         "from": "CLAIMED",
         "to": "IN_PROGRESS"
+      },
+      {
+        "at": "2026-12-23T07:52:41.411Z",
+        "agent": "sol-104-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "de830b954071086c4f36f689cc425517f8eb79a5"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-104",
     "title": "Scansione incrementale e ripresa",
