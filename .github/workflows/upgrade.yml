@@ -69,6 +69,13 @@ jobs:
           sudo chown "$(id -u)" /dev/kvm
           sudo chmod u+rw /dev/kvm
           "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name rekeep --package "$SYSTEM_IMAGE" <<< no
+          if [[ "${{ matrix.api }}" == 26 ]]; then
+            # The default 320x640 panel caps wm size at 640x1280. ReKeep then overflows, and focus on
+            # the theme switch can scroll the title off screen. Use a phone-sized panel instead.
+            avd_config="$ANDROID_AVD_HOME/rekeep.avd/config.ini"
+            sed -i -E '/^hw\.lcd\.(width|height|density)[[:space:]]*=/d; /^skin\.(name|path)[[:space:]]*=/d' "$avd_config"
+            printf '%s\n' hw.lcd.width=1080 hw.lcd.height=1920 hw.lcd.density=420 >> "$avd_config"
+          fi
           "$ANDROID_HOME/emulator/emulator" -avd rekeep -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
           trap 'kill "$!" 2>/dev/null || true' EXIT
           if ! timeout 300 bash -c 'until [[ $("$1" shell getprop sys.boot_completed 2>/dev/null | tr -d "\r") == 1 ]]; do sleep 2; done' _ "$adb"; then
