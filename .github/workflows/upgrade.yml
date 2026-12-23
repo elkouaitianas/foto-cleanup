@@ -84,14 +84,14 @@ jobs:
             "$adb" shell settings --user 0 put secure user_setup_complete 1
           fi
 
-          wake_device() {
-            "$adb" shell input keyevent KEYCODE_WAKEUP
-            if [[ "${{ matrix.api }}" == 26 ]]; then
-              "$adb" shell input keyevent KEYCODE_MENU
-            else
-              "$adb" shell wm dismiss-keyguard
-            fi
-          }
+          # Unlock once, before ReKeep starts. With the app in the foreground, MENU opens an
+          # empty options panel on API 26 that takes focus and hides the UI from uiautomator.
+          "$adb" shell input keyevent KEYCODE_WAKEUP
+          if [[ "${{ matrix.api }}" == 26 ]]; then
+            "$adb" shell input keyevent KEYCODE_MENU
+          else
+            "$adb" shell wm dismiss-keyguard
+          fi
 
           dump_ui() {
             local destination="$1"
@@ -110,13 +110,30 @@ jobs:
             "$adb" shell dumpsys window > "$prefix-window.txt" || true
             "$adb" shell dumpsys power > "$prefix-power.txt" || true
             "$adb" logcat -d -t 300 > "$prefix-logcat.txt" || true
-            cat "$prefix-uiautomator.txt"
-            grep -E 'mCurrentFocus|mFocusedApp' "$prefix-window.txt" || true
+            # Use stderr because some callers capture stdout.
+            cat "$prefix-uiautomator.txt" >&2
+            grep -E 'mCurrentFocus|mFocusedApp' "$prefix-window.txt" >&2 || true
+          }
+
+          # The accessibility tree can be ready before the first frame. Check the pixels below the status bar.
+          screen_is_drawn() {
+            "$adb" exec-out screencap > "$RUNNER_TEMP/rekeep.raw" &&
+              python - "$RUNNER_TEMP/rekeep.raw" <<'PY'
+          import struct
+          import sys
+
+          data = open(sys.argv[1], "rb").read()
+          width, height = struct.unpack_from("<II", data)
+          pixels = data[len(data) - width * height * 4:]
+          body = pixels[(height // 10) * width * 4:]
+          green = body[1::4]
+          visible = sum(value > 96 for value in green)
+          sys.exit(0 if visible > len(green) // 200 else 1)
+          PY
           }
 
           launch_and_verify() {
             local launch_result
-            wake_device
             for attempt in {1..10}; do
               if launch_result=$(timeout 15s "$adb" shell am start -W -n "$app/.MainActivity"); then
                 printf '%s\n' "$launch_result"
@@ -136,7 +153,6 @@ jobs:
 
           wait_for_switch() {
             local expected="$1"
-            wake_device
             for attempt in {1..10}; do
               if dump_ui "$RUNNER_TEMP/rekeep.xml" >/dev/null &&
                 python - "$RUNNER_TEMP/rekeep.xml" "$expected" <<'PY'
@@ -177,7 +193,8 @@ jobs:
             launch_and_verify "$1"
             for attempt in {1..10}; do
               if dump_ui "$RUNNER_TEMP/rekeep.xml" >/dev/null &&
-                grep -F 'text="ReKeep"' "$RUNNER_TEMP/rekeep.xml" >/dev/null; then
+                grep -F 'text="ReKeep"' "$RUNNER_TEMP/rekeep.xml" >/dev/null &&
+                screen_is_drawn; then
                 "$adb" exec-out screencap -p > "$RUNNER_TEMP/rekeep-screenshots/version-$1.png"
                 return
               fi
@@ -195,17 +212,26 @@ jobs:
           "$adb" shell wm size 1080x1920
           "$adb" shell wm density 280
           launch_and_verify 1
-          position=$(wait_for_switch false)
-          read -r x y <<< "$position"
-          "$adb" shell input tap "$x" "$y"
           theme_is_light() {
             "$adb" shell run-as "$app" cat shared_prefs/appearance.xml | grep -F '<string name="theme">light</string>'
           }
-          for attempt in {1..10}; do
-            if theme_is_light; then break; fi
-            sleep 1
-          done
-          theme_is_light
+          enable_light_theme() {
+            local position x y
+            for tap in {1..3}; do
+              # A tap can be lost while the resized window settles. Repeat it only if the switch is still off.
+              position=$(wait_for_switch false) || return 1
+              read -r x y <<< "$position"
+              "$adb" shell input tap "$x" "$y"
+              for attempt in {1..5}; do
+                if theme_is_light; then return 0; fi
+                sleep 1
+              done
+              echo "Tap $tap at $x,$y did not enable the light theme" >&2
+            done
+            capture_failure theme-tap
+            return 1
+          }
+          enable_light_theme
 
           "$adb" shell input keyevent KEYCODE_HOME
           "$adb" shell am force-stop "$app"
