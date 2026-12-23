@@ -416,6 +416,7 @@ jobs:
 
           instrument pausesAndResumesARealScan -e expectedPhotos "$photos" -e expectedVideos "$videos"
           instrument survivesRapidPauses -e expectedPhotos "$photos" -e expectedVideos "$videos"
+          instrument waitsForAStoppedScan -e expectedPhotos "$photos" -e expectedVideos "$videos"
           # The completed scan must survive a new process.
           launch_and_verify 2
           wait_for_node 'Scansione completata' scan-restored

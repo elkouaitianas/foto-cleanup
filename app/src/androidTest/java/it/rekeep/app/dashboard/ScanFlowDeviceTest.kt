@@ -21,6 +21,8 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import it.rekeep.app.MainActivity
 import it.rekeep.app.R
+import it.rekeep.app.work.IndexScanWorker
+import it.rekeep.app.work.PROCESSED
 import it.rekeep.app.work.SCAN_WORK_NAME
 import it.rekeep.app.work.ScanCoordinator
 import java.io.File
@@ -94,7 +96,23 @@ class ScanFlowDeviceTest {
         awaitTotals(photos, videos)
     }
 
-    /** A new scan must wait until the stopped one has closed the index. Otherwise it fails and is attempted again. */
+    /** Holds the turn of a stopped scan that has not closed the index yet. */
+    @Test
+    fun waitsForAStoppedScan() {
+        val (photos, videos) = expected()
+        assertTrue(IndexScanWorker.running.tryLock())
+        try {
+            startAnyScan()
+            compose.waitUntil(TIMEOUT) { works() == listOf(WorkInfo.State.RUNNING) }
+            Thread.sleep(5_000)
+            assertEquals(listOf(WorkInfo.State.RUNNING), works())
+            assertEquals(0L, workInfos().single().progress.getLong(PROCESSED, 0))
+        } finally {
+            IndexScanWorker.running.unlock()
+        }
+        awaitTotals(photos, videos)
+    }
+
     @Test
     fun survivesRapidPauses() {
         val (photos, videos) = expected()
