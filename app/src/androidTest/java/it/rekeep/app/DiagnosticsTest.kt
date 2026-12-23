@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import it.rekeep.app.dashboard.scopeText
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -37,7 +38,9 @@ class DiagnosticsTest {
 
         compose.onNodeWithText(activity.getString(R.string.app_name)).assertIsDisplayed()
         compose.onNodeWithText(activity.getString(R.string.phase)).assertIsDisplayed()
-        compose.onNodeWithText(activity.getString(R.string.gallery_status))
+        compose.onNodeWithText(activity.getString(R.string.gallery_title))
+            .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(activity.getString(scopeText(activity.mediaAccess)))
             .performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(
             activity.getString(R.string.build_details, packageInfo.versionName, versionCode),

@@ -1,11 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ReKeep</string>
-    <string name="phase">Versione di base · M0</string>
+    <string name="phase">Indice locale · M1</string>
     <string name="gallery_title">Galleria</string>
-    <string name="gallery_status">L’accesso alla galleria non è ancora disponibile. Questa versione non legge né modifica foto o video.</string>
+    <string name="scope_all">Accesso a tutte le foto e a tutti i video.</string>
+    <string name="scope_photos">Accesso alle sole foto.</string>
+    <string name="scope_videos">Accesso ai soli video.</string>
+    <string name="scope_selected">Accesso ai soli elementi che hai selezionato.</string>
+    <string name="scope_photos_and_selected_videos">Accesso a tutte le foto e ai soli video che hai selezionato.</string>
+    <string name="scope_videos_and_selected_photos">Accesso a tutti i video e alle sole foto che hai selezionato.</string>
+    <string name="scope_denied">Per contare foto e video, ReKeep ha bisogno del tuo permesso di lettura.</string>
+    <string name="scope_revoked">L’accesso a foto e video è stato revocato. Consentilo di nuovo per usare la scansione.</string>
+    <string name="access_allow">Consenti accesso</string>
+    <string name="access_change">Modifica accesso</string>
+    <string name="access_settings">Apri impostazioni</string>
+    <string name="access_settings_hint">Se la richiesta non compare, consenti l’accesso dalle autorizzazioni dell’app.</string>
+    <string name="scan_idle">Nessuna scansione disponibile</string>
+    <string name="scan_queued">Scansione in attesa di avvio</string>
+    <string name="scan_running">Scansione in corso</string>
+    <string name="scan_paused">Scansione in pausa</string>
+    <string name="scan_complete">Scansione completata</string>
+    <string name="issue_access">L’accesso a foto e video può essere cambiato. Ripeti la scansione per aggiornare i conteggi.</string>
+    <string name="issue_volume">La memoria del dispositivo è cambiata. Verifica che la scheda sia inserita e riprova.</string>
+    <string name="issue_source">Non è stato possibile leggere la galleria. Riprova.</string>
+    <string name="scan_start">Avvia scansione</string>
+    <string name="scan_pause">Metti in pausa</string>
+    <string name="scan_resume">Riprendi scansione</string>
+    <string name="scan_retry">Riprova</string>
+    <string name="scan_update">Aggiorna conteggi</string>
+    <plurals name="scan_processed">
+        <item quantity="one">%1$,d elemento letto</item>
+        <item quantity="many">%1$,d elementi letti</item>
+        <item quantity="other">%1$,d elementi letti</item>
+    </plurals>
+    <plurals name="photo_count">
+        <item quantity="one">%1$,d foto</item>
+        <item quantity="many">%1$,d foto</item>
+        <item quantity="other">%1$,d foto</item>
+    </plurals>
+    <plurals name="video_count">
+        <item quantity="one">%1$,d video</item>
+        <item quantity="many">%1$,d video</item>
+        <item quantity="other">%1$,d video</item>
+    </plurals>
     <string name="privacy_title">Privacy sul dispositivo</string>
-    <string name="privacy_status">ReKeep non richiede permessi o connessione. La preferenza del tema viene salvata solo su questo dispositivo.</string>
+    <string name="privacy_status">ReKeep conta foto e video leggendone solo identificativo, dimensione e data. L’indice resta su questo dispositivo. L’app non usa la rete e non modifica né elimina file.</string>
     <string name="build_title">Versione installata</string>
     <string name="build_details">Versione %1$s · Build %2$d</string>
     <string name="build_hint">Dopo un aggiornamento, confronta il numero di build con quello indicato per il rilascio.</string>

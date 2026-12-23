@@ -294,6 +294,80 @@ jobs:
           "$adb" shell pm revoke "$app" "$permission"
           check_media_access revoked
 
+          # Scan a synthetic gallery through the dashboard and compare its totals with MediaStore.
+          fixtures="$RUNNER_TEMP/ReKeepFixture"
+          python - "$fixtures" <<'PY'
+          import pathlib
+          import struct
+          import sys
+          import zlib
+
+          def chunk(name, data):
+              return struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
+
+          folder = pathlib.Path(sys.argv[1])
+          folder.mkdir()
+          for index in range(12):
+              rows = (b"\0" + bytes((index * 20, 120, 200)) * 32) * 32
+              (folder / f"synthetic-{index:02}.png").write_bytes(
+                  b"\x89PNG\r\n\x1a\n"
+                  + chunk(b"IHDR", struct.pack(">IIBBBBB", 32, 32, 8, 2, 0, 0, 0))
+                  + chunk(b"IDAT", zlib.compress(rows))
+                  + chunk(b"IEND", b"")
+              )
+          PY
+          "$adb" push "$fixtures" /sdcard/Pictures/
+          if [[ "${{ matrix.api }}" == 26 ]]; then
+            for file in "$fixtures"/*.png; do
+              "$adb" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
+                -d "file:///sdcard/Pictures/ReKeepFixture/${file##*/}" >/dev/null
+            done
+          else
+            "$adb" shell content call --uri content://media --method scan_volume --arg external_primary
+          fi
+          media_count() {
+            "$adb" shell content query --uri "content://media/external/$1/media" --projection _id | grep -c '^Row:' || true
+          }
+          for attempt in {1..30}; do
+            photos=$(media_count images)
+            if (( photos >= 12 )); then break; fi
+            sleep 1
+          done
+          videos=$(media_count video)
+          echo "MediaStore reports $photos photos and $videos videos"
+          (( photos >= 12 ))
+
+          "$adb" shell pm clear "$app" | grep -Fx Success
+          if [[ "${{ matrix.api }}" == 26 ]]; then
+            "$adb" shell pm grant "$app" android.permission.READ_EXTERNAL_STORAGE
+          else
+            "$adb" shell pm grant "$app" android.permission.READ_MEDIA_IMAGES
+            "$adb" shell pm grant "$app" android.permission.READ_MEDIA_VIDEO
+          fi
+          scan_result=$("$adb" shell am instrument -w \
+            -e class it.rekeep.app.dashboard.ScanFlowDeviceTest \
+            -e expectedPhotos "$photos" -e expectedVideos "$videos" \
+            "$app.test/androidx.test.runner.AndroidJUnitRunner")
+          printf '%s\n' "$scan_result"
+          if ! tr -d '\r' <<< "$scan_result" | grep -Fx 'OK (1 test)'; then
+            capture_failure scan-flow
+            exit 1
+          fi
+          # The completed scan must survive a new process.
+          launch_and_verify 2
+          for attempt in {1..10}; do
+            if dump_ui "$RUNNER_TEMP/rekeep.xml" >/dev/null &&
+              grep -F 'text="Scansione completata"' "$RUNNER_TEMP/rekeep.xml" >/dev/null; then
+              break
+            fi
+            if (( attempt == 10 )); then
+              capture_failure scan-restored
+              exit 1
+            fi
+            sleep 1
+          done
+          "$adb" exec-out screencap -p > "$RUNNER_TEMP/rekeep-screenshots/scan-complete.png"
+
           "$adb" shell pm clear "$app" | grep -Fx Success
           REKEEP_VERSION_CODE=2 gradle_retrying_downloads connectedDebugAndroidTest
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

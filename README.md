@@ -2,9 +2,13 @@
 [Dashboard task](https://github.com/elkouaitianas/foto-cleanup/blob/coordination/state/docs/TASK_BOARD.md) · [Coordinamento](docs/AGENT_COORDINATION.md) · [Specifiche e dipendenze](docs/REQUIREMENTS_TRACEABILITY.md)
 
 
+## M1 · Indice locale
+
+La schermata iniziale chiede l’accesso a foto e video dopo un gesto esplicito, mostra l’ambito concesso e avvia, sospende, riprende o ripete la scansione. A scansione completata mostra numero e spazio occupato. L’indice conserva solo identificativi, dimensioni e date, resta sul dispositivo e non modifica i file.
+
 ## M0 · Installazione e aggiornamento
 
-Applicazione nativa Kotlin e Jetpack Compose, Android 8 o successivo. Questa fase mostra il numero di build e consente di cambiare tema. Non accede alla rete né alla galleria. Il tema resta nelle preferenze locali. L’analisi dei contenuti inizierà nella M1 dopo conferma.
+Applicazione nativa Kotlin e Jetpack Compose, Android 8 o successivo. L’app mostra il numero di build e consente di cambiare tema. Non accede alla rete. Il tema resta nelle preferenze locali.
 
 Per provare l’aggiornamento, installa la prima APK firmata, attiva il tema chiaro e poi installa la seconda APK firmata senza disinstallare la prima. Verifica che il numero di build sia aumentato e che il tema sia rimasto chiaro.
 
@@ -40,10 +44,10 @@ I profili dei ruoli sono in [.codex/agents](.codex/agents). Ogni fase richiede r
 
 ## Test automatici su emulatore
 
-Apri [ReKeep Emulator](https://github.com/elkouaitianas/foto-cleanup/actions/workflows/upgrade.yml), scegli **Run workflow**, seleziona il ramo e conferma. Non serve Android Studio. Anche le modifiche Android su main e nelle pull request avviano i test. Ogni esecuzione crea due dispositivi temporanei separati, Android 15 (API 35) e Android 17 (API 37). Le immagini Google non riproducono Samsung One UI.
+Apri [ReKeep Emulator](https://github.com/elkouaitianas/foto-cleanup/actions/workflows/upgrade.yml), scegli **Run workflow**, seleziona il ramo e conferma. Non serve Android Studio. Anche le modifiche Android su main e nelle pull request avviano i test. Ogni esecuzione crea tre dispositivi temporanei separati, Android 15 (API 35) e Android 17 (API 37), oltre ad Android 8 (API 26). Le immagini Google non riproducono Samsung One UI.
 
-Su ciascun dispositivo il workflow installa la build debug 1, cambia tema, aggiorna alla 2 e verifica la preferenza. Poi azzera i dati della sola app di prova sull’emulatore e avvia i test Compose su avvio e versione, tema dopo ricreazione della schermata e permessi. I controlli sui permessi riflettono la M0. Per la M1 vanno adattati ai permessi di lettura approvati.
+Su ciascun dispositivo il workflow installa la build debug 1, cambia tema, aggiorna alla 2 e verifica la preferenza. Poi azzera i dati della sola app di prova sull’emulatore e avvia i test Compose su avvio e versione, tema dopo ricreazione della schermata e permessi. I controlli sui permessi riflettono la M1. Il workflow aggiunge anche una piccola galleria sintetica, la scansiona dalla schermata e confronta i conteggi con MediaStore.
 
-Nella pagina della singola esecuzione, sotto **Artifacts**, scarica rekeep-emulator-api-35 o rekeep-emulator-api-37. I pacchetti contengono le schermate e i report prodotti fino a quel momento, conservati per sette giorni. Nel repository pubblico sono visibili anche i risultati. Usa solo dati simulati.
+Nella pagina della singola esecuzione, sotto **Artifacts**, scarica rekeep-emulator-api-26, rekeep-emulator-api-35 o rekeep-emulator-api-37. I pacchetti contengono le schermate e i report prodotti fino a quel momento, conservati per sette giorni. Nel repository pubblico sono visibili anche i risultati. Usa solo dati simulati.
 
 Per eseguire i test Compose in locale da Windows con SDK e JDK configurati, collega esclusivamente un emulatore dedicato e usa `.\gradlew.bat connectedDebugAndroidTest`. Gradle può installare e disinstallare la variante di prova sui dispositivi collegati. Non collegare il telefono personale a questa esecuzione.

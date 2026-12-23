@@ -1,11 +1,15 @@
 package it.rekeep.app
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -33,8 +37,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,19 +54,46 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import it.rekeep.app.dashboard.ScanActions
+import it.rekeep.app.dashboard.ScanDashboard
+import it.rekeep.app.dashboard.canRead
 import it.rekeep.app.permissions.MediaAccess
 import it.rekeep.app.permissions.MediaAccessStatus
 import it.rekeep.app.permissions.MediaPermissions
+import it.rekeep.app.work.ScanCoordinator
 
 class MainActivity : ComponentActivity() {
     private var appearance by mutableStateOf(Appearance.DARK)
     internal var readMediaPermissions: (Context) -> MediaAccess = MediaPermissions::read
     internal var mediaAccess by mutableStateOf(MediaAccess(false, false, false, MediaAccessStatus.DENIED))
         private set
+    private var requestDeclined by mutableStateOf(false)
+    private val scans by lazy { ScanCoordinator(this) }
+    private val accessRequest = registerForActivityResult(RequestMultiplePermissions()) {
+        refreshMediaAccess()
+        // Android can stop showing the dialog after repeated refusals. Settings remains available.
+        requestDeclined = !mediaAccess.canRead
+    }
+    private val scanActions = ScanActions(
+        requestAccess = { accessRequest.launch(MediaPermissions.requestPermissions()) },
+        openSettings = {
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
+            )
+        },
+        start = { scans.startOrResume() },
+        pause = { scans.pause() },
+        retry = {
+            // Work queued under earlier grants would otherwise keep the unique slot and block the retry.
+            scans.pause()
+            scans.retry()
+        },
+    )
 
     override fun onResume() {
         super.onResume()
         refreshMediaAccess()
+        scans.refreshAccess()
     }
 
     private fun refreshMediaAccess() {
@@ -76,10 +109,16 @@ class MainActivity : ComponentActivity() {
         setContent {
             val lightTheme = appearance == Appearance.LIGHT
             MaterialTheme(colorScheme = if (lightTheme) LightColors else DarkColors) {
-                DiagnosticsScreen(lightTheme = lightTheme) { enabled ->
-                    appearance = if (enabled) Appearance.LIGHT else Appearance.DARK
-                    preferences.edit().putString("theme", appearance.preferenceValue).apply()
-                    updateSystemBars()
+                val scan by remember { scans.observe() }.collectAsState(initial = null)
+                HomeScreen(
+                    lightTheme = lightTheme,
+                    onLightThemeChange = { enabled ->
+                        appearance = if (enabled) Appearance.LIGHT else Appearance.DARK
+                        preferences.edit().putString("theme", appearance.preferenceValue).apply()
+                        updateSystemBars()
+                    },
+                ) {
+                    ScanDashboard(mediaAccess, scan, requestDeclined, scanActions)
                 }
             }
         }
@@ -120,7 +159,11 @@ private val LightColors = lightColorScheme(
 )
 
 @Composable
-private fun DiagnosticsScreen(lightTheme: Boolean, onLightThemeChange: (Boolean) -> Unit) {
+internal fun HomeScreen(
+    lightTheme: Boolean,
+    onLightThemeChange: (Boolean) -> Unit,
+    dashboard: @Composable () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     Box(
@@ -156,9 +199,7 @@ private fun DiagnosticsScreen(lightTheme: Boolean, onLightThemeChange: (Boolean)
                 style = typography.labelLarge,
             )
             Spacer(Modifier.height(6.dp))
-            InfoPanel(stringResource(R.string.gallery_title)) {
-                DetailText(stringResource(R.string.gallery_status))
-            }
+            dashboard()
             InfoPanel(stringResource(R.string.build_title)) {
                 Text(
                     text = stringResource(
@@ -200,7 +241,7 @@ private fun DiagnosticsScreen(lightTheme: Boolean, onLightThemeChange: (Boolean)
 }
 
 @Composable
-private fun InfoPanel(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun InfoPanel(title: String, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -220,7 +261,7 @@ private fun InfoPanel(title: String, content: @Composable ColumnScope.() -> Unit
 }
 
 @Composable
-private fun DetailText(text: String) {
+internal fun DetailText(text: String) {
     Text(
         text = text,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
