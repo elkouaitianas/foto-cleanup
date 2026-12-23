@@ -151,6 +151,7 @@ class LargeLibraryDeviceTest {
     }
 
     private fun JSONObject.measure(begin: () -> UUID): WorkInfo {
+        val generation = generation()
         val started = SystemClock.elapsedRealtime()
         val id = begin()
         var peakPss = 0L
@@ -173,9 +174,14 @@ class LargeLibraryDeviceTest {
         put("waitedMs", waited)
         put("processed", info.processed())
         put("attempts", info.runAttemptCount)
+        // The scan starts again when MediaStore changes under it. Show whether that explains a second attempt.
+        put("mediaStoreChanges", generation() - generation)
         put("peakPssKb", peakPss).put("peakJavaHeapKb", peakHeap)
         return info
     }
+
+    private fun generation() =
+        if (canResume) MediaStore.getGeneration(context, MediaStore.VOLUME_EXTERNAL_PRIMARY) else 0L
 
     private fun verify(work: WorkInfo, expected: Expected) {
         val output = work.outputData
