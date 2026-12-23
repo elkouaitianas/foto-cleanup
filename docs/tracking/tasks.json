@@ -451,7 +451,7 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-23T12:49:51.291Z",
+    "updatedAt": "2026-12-23T12:49:53.502Z",
     "issue": 5,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": null,
@@ -493,9 +493,16 @@
         "assignee": "claude-105-a",
         "to": "CLAIMED",
         "branch": "claude/gallant-wright-vhiq9r"
+      },
+      {
+        "at": "2026-12-23T12:49:53.502Z",
+        "agent": "claude-105-a",
+        "command": "start",
+        "from": "CLAIMED",
+        "to": "IN_PROGRESS"
       }
     ],
-    "status": "CLAIMED",
+    "status": "IN_PROGRESS",
     "gated": false,
     "id": "T-105",
     "title": "Dashboard della scansione",
