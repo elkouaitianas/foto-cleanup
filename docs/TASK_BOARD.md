@@ -1,6 +1,6 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2026-12-23 07:44 UTC · **4/31 integrati** · 0 disponibili · 0 inattivi
+Aggiornamento del 2026-12-23 07:45 UTC · **4/31 integrati** · 0 disponibili · 0 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
@@ -17,7 +17,7 @@ Nessun task disponibile.
 | M0 · [T-003](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-003.md) | — | DONE | — | [T-002](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-002.md) | android&#95;worker · Test automatici e permessi su API 35 e 37 |
 | M1 · [T-101](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-101.md) | [#1](https://github.com/elkouaitianas/foto-cleanup/issues/1) | DONE | sol-101-a | [T-003](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-003.md) | android&#95;worker · Stato dei permessi multimediali |
 | M1 · [T-102](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-102.md) | [#2](https://github.com/elkouaitianas/foto-cleanup/issues/2) | IN_REVIEW | sol-102-a | [T-003](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-003.md) | android&#95;worker · Schema Room dell’indice locale |
-| M1 · [T-103](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-103.md) | — | IN_PROGRESS | sol-103-a | [T-101](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-101.md) | media&#95;worker · Lettura MediaStore |
+| M1 · [T-103](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-103.md) | [#3](https://github.com/elkouaitianas/foto-cleanup/issues/3) | IN_PROGRESS | sol-103-a | [T-101](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-101.md) | media&#95;worker · Lettura MediaStore |
 | M1 · [T-104](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-104.md) | — | TODO | — | [T-102](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-102.md), [T-103](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-103.md) | media&#95;worker · Scansione incrementale e ripresa |
 | M1 · [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | — | TODO | — | [T-104](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-104.md) | android&#95;worker · Dashboard della scansione |
 | M1 · [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | — | TODO | — | [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | media&#95;worker · Collaudo con 30.000 elementi sintetici |

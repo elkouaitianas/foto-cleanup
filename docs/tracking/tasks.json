@@ -264,7 +264,7 @@
     "rounds": 0,
     "rejections": 0,
     "updatedAt": "2026-12-23T07:44:14.978Z",
-    "issue": null,
+    "issue": 3,
     "branch": "codex/t-103",
     "commit": null,
     "pr": null,
