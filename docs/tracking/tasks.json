@@ -199,19 +199,19 @@
   {
     "owner": "sol-102-a",
     "developer": "sol-102-a",
-    "reviewer": null,
-    "completedBy": null,
-    "integratedBy": null,
-    "rounds": 0,
+    "reviewer": "astra-rev-102",
+    "completedBy": "sol-102-a",
+    "integratedBy": "codex-pm",
+    "rounds": 1,
     "rejections": 0,
-    "updatedAt": "2026-12-23T07:44:48.394Z",
+    "updatedAt": "2026-12-23T07:45:24.208Z",
     "issue": 2,
     "branch": "codex/t-102",
     "commit": "5fe6ddf3ba43620c42869f475107c492963f95df",
     "pr": null,
     "checkpoint": null,
     "reason": null,
-    "review": null,
+    "review": "docs/reviews/T-102-r1.md",
     "history": [
       {
         "at": "2026-12-23T07:39:14.792Z",
@@ -243,9 +243,26 @@
         "from": "IN_PROGRESS",
         "to": "IN_REVIEW",
         "commit": "5fe6ddf3ba43620c42869f475107c492963f95df"
+      },
+      {
+        "at": "2026-12-23T07:45:24.204Z",
+        "agent": "astra-rev-102",
+        "command": "approve",
+        "from": "IN_REVIEW",
+        "to": "APPROVED",
+        "commit": "5fe6ddf3ba43620c42869f475107c492963f95df",
+        "review": "docs/reviews/T-102-r1.md"
+      },
+      {
+        "at": "2026-12-23T07:45:24.208Z",
+        "agent": "codex-pm",
+        "command": "done",
+        "from": "APPROVED",
+        "to": "DONE",
+        "commit": "5fe6ddf3ba43620c42869f475107c492963f95df"
       }
     ],
-    "status": "IN_REVIEW",
+    "status": "DONE",
     "gated": false,
     "id": "T-102",
     "title": "Schema Room dell’indice locale",
