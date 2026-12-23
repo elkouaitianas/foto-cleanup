@@ -46,9 +46,7 @@ jobs:
               ("uses-permission", "android.permission.READ_MEDIA_VIDEO", None),
               ("uses-permission", "android.permission.READ_MEDIA_VISUAL_USER_SELECTED", None),
               ("uses-permission", "android.permission.WAKE_LOCK", None),
-              ("uses-permission", "android.permission.ACCESS_NETWORK_STATE", None),
               ("uses-permission", "android.permission.RECEIVE_BOOT_COMPLETED", None),
-              ("uses-permission", "android.permission.FOREGROUND_SERVICE", None),
               ("uses-permission", "it.rekeep.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION", None),
           }
           actual = [
