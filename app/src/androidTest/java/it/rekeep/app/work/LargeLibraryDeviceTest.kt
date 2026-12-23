@@ -48,16 +48,19 @@ class LargeLibraryDeviceTest {
     @Test
     fun scansTheLibrary() {
         val expected = expected()
+        awaitQuietMediaStore()
         observed("scan") { result ->
             val work = result.measure { startScan() }
             verify(work, expected)
-            arguments.getString("expectedProcessed")?.let { assertEquals("Items read", it.toLong(), work.processed()) }
+            val processed = requireNotNull(arguments.getString("expectedProcessed")).toLong()
+            if (result.getLong("mediaStoreChanges") == 0L) assertEquals("Items read", processed, work.processed())
         }
     }
 
     @Test
     fun resumesWithoutReadingAgain() {
         val expected = expected()
+        awaitQuietMediaStore()
         observed("resume") { result ->
             val interrupted = startScan()
             awaitProgress(interrupted, expected.items / 3)
@@ -70,7 +73,9 @@ class LargeLibraryDeviceTest {
             result.put("savedBefore", saved)
             verify(work, expected)
             // Without MediaStore generations (before Android 11) a scan cannot trust the earlier position.
-            assertEquals("Items read", if (canResume) expected.items - saved else expected.items, work.processed())
+            if (result.getLong("mediaStoreChanges") == 0L) {
+                assertEquals("Items read", if (canResume) expected.items - saved else expected.items, work.processed())
+            }
         }
     }
 
@@ -174,14 +179,38 @@ class LargeLibraryDeviceTest {
         put("waitedMs", waited)
         put("processed", info.processed())
         put("attempts", info.runAttemptCount)
-        // The scan starts again when MediaStore changes under it. Show whether that explains a second attempt.
+        // Android itself can change MediaStore during a scan, which then starts again. The totals must still be
+        // exact, but the number of items read is no longer predictable: the script rejects such a measurement.
         put("mediaStoreChanges", generation() - generation)
+        if (canResume && generation() != generation) put("changedMedia", changedSince(generation))
         put("peakPssKb", peakPss).put("peakJavaHeapKb", peakHeap)
         return info
     }
 
     private fun generation() =
         if (canResume) MediaStore.getGeneration(context, MediaStore.VOLUME_EXTERNAL_PRIMARY) else 0L
+
+    private fun awaitQuietMediaStore() {
+        var last = generation()
+        var quiet = 0
+        repeat(300) {
+            if (quiet == 10) return
+            Thread.sleep(1_000)
+            val now = generation()
+            quiet = if (now == last) quiet + 1 else 0
+            last = now
+        }
+        throw AssertionError("MediaStore never stops changing")
+    }
+
+    private fun changedSince(generation: Long): Int = listOf(
+        MediaStore.Images.Media.EXTERNAL_CONTENT_URI, MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+    ).sumOf { uri ->
+        requireNotNull(context.contentResolver.query(
+            uri, arrayOf(MediaStore.MediaColumns._ID),
+            "${MediaStore.MediaColumns.GENERATION_MODIFIED} > ?", arrayOf(generation.toString()), null,
+        )).use { it.count }
+    }
 
     private fun verify(work: WorkInfo, expected: Expected) {
         val output = work.outputData

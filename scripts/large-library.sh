@@ -16,6 +16,7 @@ library="$output/library/ReKeepFixture"
 extra="$output/extra/ReKeepFixture"
 # Photos with a lower number are no longer on the device.
 first_photo=0
+disturbed=
 
 fail() {
   echo "$1" >&2
@@ -127,6 +128,10 @@ run() {
     -e scenario "$scenario" -e expectedLibrary "$(reference)" "$@") || true
   sed -n 's/^REKEEP //p' <<< "$result" | tee -a "$output/results.jsonl"
   passed "$result" || fail "$scenario: $result"
+  # Android changed MediaStore during the scan. Repeated first scans still give the totals and times.
+  if [[ "$scenario" != initial-* && "$scenario" != recovery ]] && ! grep -Fq '"mediaStoreChanges":0' <<< "$result"; then
+    disturbed+=" $scenario"
+  fi
 }
 
 [[ ! -e "$output" ]] || { echo "Use a new output folder" >&2; exit 1; }
@@ -235,7 +240,7 @@ import sys
 folder, build, processors, memory, starts = sys.argv[1:]
 rows = [json.loads(line) for line in (pathlib.Path(folder) / "results.jsonl").read_text().splitlines()]
 columns = {
-    "scenario": "Prova", "durationMs": "Durata ms", "waitedMs": "Attesa iniziale ms", "attempts": "Tentativi", "mediaStoreChanges": "Modifiche MediaStore", "processed": "Elementi letti", "savedBefore": "Già salvati",
+    "scenario": "Prova", "durationMs": "Durata ms", "waitedMs": "Attesa iniziale ms", "attempts": "Tentativi", "mediaStoreChanges": "Modifiche MediaStore", "changedMedia": "Media modificati", "processed": "Elementi letti", "savedBefore": "Già salvati",
     "peakPssKb": "PSS max kB", "peakJavaHeapKb": "Heap Java max kB", "mainThreadP95Ms": "Thread UI p95 ms",
     "mainThreadMaxMs": "Thread UI max ms", "frames": "Frame", "frameP95Ms": "Frame p95 ms", "frameMaxMs": "Frame max ms",
 }
@@ -246,3 +251,10 @@ text = "\n".join(lines) + "\n"
 (pathlib.Path(folder) / "results.md").write_text(text)
 print(text)
 PY
+
+if [[ -n "$disturbed" ]]; then
+  adb logcat -d | grep -E 'MediaProvider|MediaService|ModernMediaScanner|IdleService' | tail -n 100 > "$output/media-events.txt" || true
+  tail -n 40 "$output/media-events.txt"
+  echo "Not valid, repeat the procedure. MediaStore changed during:$disturbed" >&2
+  exit 1
+fi
