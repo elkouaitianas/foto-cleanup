@@ -117,7 +117,17 @@ run() {
 
 [[ ! -e "$output" ]] || { echo "Use a new output folder" >&2; exit 1; }
 [[ "$(property ro.kernel.qemu)$(property ro.boot.qemu)" == *1* ]] || { echo "This is not an emulator" >&2; exit 1; }
-[[ "$(media_count images),$(media_count video)" == 0,0 ]] || { echo "The gallery is not empty" >&2; exit 1; }
+# Just after the start, the storage is not mounted yet and every query fails.
+found=
+for attempt in {1..60}; do
+  if found_photos=$(media_count images 2>/dev/null) && found_videos=$(media_count video 2>/dev/null); then
+    found="$found_photos,$found_videos"
+    break
+  fi
+  sleep 2
+done
+[[ -n "$found" ]] || { echo "MediaStore does not answer" >&2; exit 1; }
+[[ "$found" == 0,0 ]] || { echo "The gallery is not empty" >&2; exit 1; }
 mkdir -p "$output"
 api=$(property ro.build.version.sdk)
 
