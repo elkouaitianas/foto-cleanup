@@ -599,7 +599,7 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-23T20:34:22.608Z",
+    "updatedAt": "2026-12-23T20:34:25.151Z",
     "issue": null,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": null,
@@ -623,9 +623,16 @@
         "from": "TODO",
         "to": "CLAIMED",
         "branch": "claude/gallant-wright-vhiq9r"
+      },
+      {
+        "at": "2026-12-23T20:34:25.151Z",
+        "agent": "claude-106-a",
+        "command": "start",
+        "from": "CLAIMED",
+        "to": "IN_PROGRESS"
       }
     ],
-    "status": "CLAIMED",
+    "status": "IN_PROGRESS",
     "gated": false,
     "id": "T-106",
     "title": "Collaudo con 30.000 elementi sintetici",
