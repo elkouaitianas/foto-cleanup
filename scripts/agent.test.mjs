@@ -14,20 +14,30 @@ const pr = (extra = {}) => ({
 });
 const item = { pr: 3, branch: 'claude/t', commit };
 
-test('checkPullRequest accetta solo una PR aperta, interna, con branch e SHA registrati', () => {
+test('checkPullRequest accetta solo una PR aperta o integrata, interna, con branch e SHA registrati', () => {
   const paths = [];
   checkPullRequest(item, (p) => (paths.push(p), pr()));
   assert.deepEqual(paths, ['pulls/3']);
+  const integrated = { state: 'closed', merged: true };
+  checkPullRequest(item, () => pr(integrated));
   const bad = {
-    chiusa: { state: 'closed' },
+    'chiusa senza integrazione': { state: 'closed', merged: false },
     'base diversa': { base: { ref: 'other-branch' } },
     fork: { head: { repo: { full_name: 'altro/fork' }, ref: 'claude/t', sha: commit } },
     'fork cancellato': { head: { repo: null, ref: 'claude/t', sha: commit } },
     'branch diverso': { head: { repo: { full_name: repo }, ref: 'altro', sha: commit } },
     'SHA diverso': { head: { repo: { full_name: repo }, ref: 'claude/t', sha: 'b'.repeat(40) } },
   };
-  for (const [name, extra] of Object.entries(bad))
+  for (const [name, extra] of Object.entries(bad)) {
     assert.throws(() => checkPullRequest(item, () => pr(extra)), /non corrispondente/, name);
+    // L'integrazione non deve aggirare gli altri controlli.
+    if (!extra.state)
+      assert.throws(
+        () => checkPullRequest(item, () => pr({ ...integrated, ...extra })),
+        /non corrispondente/,
+        name + ', integrata',
+      );
+  }
 });
 
 function setup(task, extra = {}) {
@@ -73,6 +83,13 @@ test('Il comando pr controlla la PR prima di pubblicare', () => {
   });
   assert.throws(() => run(args, wrongSha.deps), /non corrispondente/);
   assert.equal(wrongSha.published.length, 0);
+  const integrated = { gh: () => pr({ state: 'closed', merged: true }) };
+  const late = setup(approved, integrated);
+  assert.deepEqual(run(args, late.deps), ['T-101 PR_OPEN claude-dev c0ffee']);
+  // Senza approvazione una PR integrata non basta.
+  const unreviewed = setup({ status: 'IN_REVIEW' }, integrated);
+  assert.throws(() => run(args, unreviewed.deps), /non ammesso da IN_REVIEW/);
+  assert.equal(unreviewed.published.length, 0);
 });
 
 test('Il comando done usa la verifica di integrazione e --pm riservato', () => {
