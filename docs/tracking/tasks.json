@@ -110,10 +110,10 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-23T07:39:14.796Z",
+    "updatedAt": "2026-12-23T07:42:23.610Z",
     "issue": 1,
     "branch": "codex/t-101",
-    "commit": null,
+    "commit": "87d394c2f10c85220e10c43a0af39d917f927aff",
     "pr": null,
     "checkpoint": null,
     "reason": null,
@@ -141,9 +141,17 @@
         "command": "start",
         "from": "CLAIMED",
         "to": "IN_PROGRESS"
+      },
+      {
+        "at": "2026-12-23T07:42:23.610Z",
+        "agent": "sol-101-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "87d394c2f10c85220e10c43a0af39d917f927aff"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-101",
     "title": "Stato dei permessi multimediali",
