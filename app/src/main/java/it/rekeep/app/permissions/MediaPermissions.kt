@@ -1,6 +1,7 @@
 package it.rekeep.app.permissions
 
 import android.Manifest.permission
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -25,6 +26,7 @@ object MediaPermissions {
      * Read current OS grants on resume, after the permission dialog and before querying media.
      * The only persisted value records whether access was ever observed, for the revoked state.
      */
+    @SuppressLint("ApplySharedPref")
     fun read(context: Context): MediaAccess {
         val history = context.getSharedPreferences("media_permission_history", Context.MODE_PRIVATE)
         val hadAccess = history.getBoolean("had_access", false)
@@ -32,7 +34,8 @@ object MediaPermissions {
             context.checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED
         }
         if (!hadAccess && (access.photos || access.videos || access.selected)) {
-            history.edit().putBoolean("had_access", true).apply()
+            // Revoking permission can kill the process before an asynchronous write runs.
+            history.edit().putBoolean("had_access", true).commit()
         }
         return access
     }

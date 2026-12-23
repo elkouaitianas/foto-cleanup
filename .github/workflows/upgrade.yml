@@ -202,14 +202,17 @@ jobs:
 
           check_media_access denied
           if [[ "${{ matrix.api }}" == 26 ]]; then
-            "$adb" shell pm grant "$app" android.permission.READ_EXTERNAL_STORAGE
-            check_media_access granted
-            "$adb" shell pm revoke "$app" android.permission.READ_EXTERNAL_STORAGE
+            permission=android.permission.READ_EXTERNAL_STORAGE
+            granted_access=granted
           else
-            "$adb" shell pm grant "$app" android.permission.READ_MEDIA_VISUAL_USER_SELECTED
-            check_media_access selected
-            "$adb" shell pm revoke "$app" android.permission.READ_MEDIA_VISUAL_USER_SELECTED
+            permission=android.permission.READ_MEDIA_VISUAL_USER_SELECTED
+            granted_access=selected
           fi
+          "$adb" shell pm grant "$app" "$permission"
+          check_media_access "$granted_access"
+          "$adb" shell run-as "$app" cat shared_prefs/media_permission_history.xml |
+            grep -F '<boolean name="had_access" value="true" />'
+          "$adb" shell pm revoke "$app" "$permission"
           check_media_access revoked
 
           "$adb" shell pm clear "$app" | grep -Fx Success
