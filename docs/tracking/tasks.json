@@ -451,12 +451,12 @@
     "integratedBy": null,
     "rounds": 1,
     "rejections": 1,
-    "updatedAt": "2026-12-23T15:14:00.591Z",
+    "updatedAt": "2026-12-23T20:12:15.123Z",
     "issue": 5,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "03becea4c14f4224b7d7b04b1cfe28f945983074",
     "pr": null,
-    "checkpoint": "Seconda consegna. Corretti AC-7 e un blocco dell'indice dopo la pausa, nel codice di T-104. Emulatori riusciti su 36e139b, poi solo report. TalkBack da provare su dispositivo",
+    "checkpoint": "PASS r2 di claude-review-105-b, sessione Claude scelta dall'utente al posto di Astra. Esito trascritto da claude-105-a su autorizzazione dell'utente. TalkBack provato dall'utente sulla build 22",
     "reason": null,
     "review": null,
     "history": [
@@ -544,6 +544,15 @@
         "to": "IN_REVIEW",
         "commit": "03becea4c14f4224b7d7b04b1cfe28f945983074",
         "checkpoint": "Seconda consegna. Corretti AC-7 e un blocco dell'indice dopo la pausa, nel codice di T-104. Emulatori riusciti su 36e139b, poi solo report. TalkBack da provare su dispositivo"
+      },
+      {
+        "at": "2026-12-23T20:12:15.123Z",
+        "agent": "claude-105-a",
+        "command": "heartbeat",
+        "from": "IN_REVIEW",
+        "to": "IN_REVIEW",
+        "commit": "03becea4c14f4224b7d7b04b1cfe28f945983074",
+        "checkpoint": "PASS r2 di claude-review-105-b, sessione Claude scelta dall'utente al posto di Astra. Esito trascritto da claude-105-a su autorizzazione dell'utente. TalkBack provato dall'utente sulla build 22"
       }
     ],
     "status": "IN_REVIEW",
