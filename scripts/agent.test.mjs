@@ -202,3 +202,11 @@ test('List excludes gated tasks until unlock and status and board show the gate'
   assert.match(run(['list'], s.deps)[0], /^T-101 /);
   assert.deepEqual(JSON.parse(run(['list', '--json'], s.deps)[0]), [updated]);
 });
+
+test('review-pack blocca base non valida e SHA divergente senza pubblicare', () => {
+  const s = setup({ status: 'IN_REVIEW' }, { remoteHead: () => 'b'.repeat(40) });
+  const args = ['review-pack', 'T-101'];
+  assert.throws(() => run([...args, '--base', 'invalid'], s.deps), /Base non valida/);
+  assert.throws(() => run(args, s.deps), /SHA registrato/);
+  assert.deepEqual(s.published, []);
+});

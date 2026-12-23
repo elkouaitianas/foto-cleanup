@@ -1,7 +1,8 @@
+import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { add, transition, available, approvalPending, stale } from './state.mjs';
-import { readRegistry, publish, verifyIntegration, gh, repo, target } from './registry.mjs';
+import { readRegistry, publish, verifyIntegration, gh, repo, target, remoteHead } from './registry.mjs';
 import { board } from './board.mjs';
 
 // Controlla che la PR registrata sia aperta e contenga il commit approvato.
@@ -15,6 +16,23 @@ export function checkPullRequest(item, api = gh) {
     p.head.sha !== item.commit
   )
     throw Error('PR o commit non corrispondente');
+}
+
+// La base esplicita serve anche per riesami, squash e consegne già integrate.
+export function reviewPack({ id, branch, commit }, base, head = remoteHead) {
+  if (!/^T-\d+$/.test(id) || !branch || !/^[a-f0-9]{40}$/.test(commit))
+    throw Error('Consegna senza branch o SHA completo.');
+  if (base !== undefined && !/^[a-f0-9]{7,40}$/.test(base)) throw Error('Base non valida.');
+  if (head(branch) !== commit) throw Error('Branch diverso dallo SHA registrato.');
+  const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+  const from = (base ? git('rev-parse', '--verify', base + '^{commit}')
+    : git('merge-base', head(target), commit)).trim();
+  if (from === commit || git('merge-base', from, commit).trim() !== from)
+    throw Error('Indica con --base uno SHA precedente e antenato della consegna.');
+  const spec = git('show', commit + ':docs/tasks/' + id + '.md');
+  const diff = git('diff', '--no-ext-diff', '--no-textconv', '--no-color', '--no-renames',
+    from, commit, '--', ':(top,exclude)docs/reports', ':(top,exclude)docs/reviews');
+  return [id + ' · ' + from + ' → ' + commit, spec, diff];
 }
 
 // Restituisce le righe da stampare. Le dipendenze sono parametri per i test.
@@ -34,6 +52,7 @@ export function run(argv, deps = {}) {
     'role',
     'deps',
     'blocks',
+    'base',
   ];
   const {
     positionals: [cmd, id, ...extra],
@@ -49,7 +68,7 @@ export function run(argv, deps = {}) {
   });
   if (!cmd || cmd === 'help')
     return [
-      'list | status [ID] | board | claim/start/heartbeat/pause/block/resume/release/reassign/review/approve/reject/rework/pr/done ID --agent SESSIONE | add/unlock ID (solo PM). Leggi docs/AGENT_COORDINATION.md.',
+      'list | status [ID] | board | review-pack ID [--base SHA] | claim/start/heartbeat/pause/block/resume/release/reassign/review/approve/reject/rework/pr/done ID --agent SESSIONE | add/unlock ID (solo PM). Leggi docs/AGENT_COORDINATION.md.',
     ];
   if (extra.length) throw Error('Troppi argomenti');
   const snapshot = d.readRegistry();
@@ -88,6 +107,7 @@ export function run(argv, deps = {}) {
     );
   }
   if (!item) throw Error('Specifica il task');
+  if (cmd === 'review-pack') return reviewPack(item, o.base, d.remoteHead);
   if (cmd === 'done') o.verified = d.verifyIntegration(item);
   transition(tasks, cmd, id, o);
   if (cmd === 'pr') checkPullRequest(item, d.gh);
