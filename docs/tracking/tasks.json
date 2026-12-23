@@ -204,10 +204,10 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-23T07:39:14.796Z",
+    "updatedAt": "2026-12-23T07:44:48.394Z",
     "issue": 2,
     "branch": "codex/t-102",
-    "commit": null,
+    "commit": "5fe6ddf3ba43620c42869f475107c492963f95df",
     "pr": null,
     "checkpoint": null,
     "reason": null,
@@ -235,9 +235,17 @@
         "command": "start",
         "from": "CLAIMED",
         "to": "IN_PROGRESS"
+      },
+      {
+        "at": "2026-12-23T07:44:48.394Z",
+        "agent": "sol-102-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "5fe6ddf3ba43620c42869f475107c492963f95df"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-102",
     "title": "Schema Room dell’indice locale",
