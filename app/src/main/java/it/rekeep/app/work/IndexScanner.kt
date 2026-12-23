@@ -14,8 +14,10 @@ import it.rekeep.app.media.MediaSnapshot
 import it.rekeep.app.media.MediaSource
 import it.rekeep.app.permissions.MediaAccess
 import java.util.UUID
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 internal class IndexScanner(
     private val source: MediaSource,
@@ -104,7 +106,7 @@ internal class IndexScanner(
             full = !selected && !canDelta,
         ).also {
             verifyAccess(grants)
-            if (!dao.begin(old, it)) throw MediaReadException.SnapshotChanged()
+            if (!commit { dao.begin(old, it) }) throw MediaReadException.SnapshotChanged()
         }
 
         val changedSince = checkpoint.completedGeneration.takeUnless { checkpoint.full || selected }
@@ -124,7 +126,7 @@ internal class IndexScanner(
                     row.dateModified, row.generation, checkpoint.reconciliationToken,
                 )
             }
-            if (!dao.applyPage(checkpoint, rows)) throw MediaReadException.SnapshotChanged()
+            if (!commit { dao.applyPage(checkpoint, rows) }) throw MediaReadException.SnapshotChanged()
             checkpoint = checkpoint.copy(lastId = rows.last().id)
             progress(rows.size)
         }
@@ -140,9 +142,15 @@ internal class IndexScanner(
             verifyMembership(scope, kind, checkpoint.reconciliationToken, grants)
         }
         verifySnapshot(scope, snapshot, grants)
-        if (!dao.finish(checkpoint)) throw MediaReadException.SnapshotChanged()
+        if (!commit { dao.finish(checkpoint) }) throw MediaReadException.SnapshotChanged()
         return indexed
     }
+
+    /**
+     * Room 2.7 can leave the write transaction open when it is cancelled, which locks the index until
+     * the process ends. Pausing therefore takes effect between commits.
+     */
+    private suspend fun commit(write: suspend () -> Boolean): Boolean = withContext(NonCancellable) { write() }
 
     // Selected grants and legacy providers can change visible membership without a generation change.
     private suspend fun verifyMembership(

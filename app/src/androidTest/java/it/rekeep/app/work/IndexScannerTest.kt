@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import it.rekeep.app.index.MediaKind as IndexKind
 import it.rekeep.app.index.ReKeepIndexDatabase
+import it.rekeep.app.index.ScanCheckpoint
 import it.rekeep.app.media.GrantedMedia
 import it.rekeep.app.media.MediaCoverage
 import it.rekeep.app.media.MediaKind
@@ -17,6 +18,11 @@ import it.rekeep.app.media.MediaSource
 import it.rekeep.app.permissions.MediaAccess
 import it.rekeep.app.permissions.MediaAccessStatus
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -101,6 +107,46 @@ class IndexScannerTest {
             fail("Expected a detached volume")
         } catch (_: MediaReadException.VolumeUnavailable) {
             assertTrue(requireNotNull(dao.checkpoint("synthetic", IndexKind.IMAGE)).pending)
+        }
+    }
+
+    @Test
+    fun cancelledScansNeverLeaveTheIndexLocked() = runBlocking {
+        val name = "cancelled-scan-test.db"
+        source.items = List(4_000) { row(it + 1L) }
+        try {
+            repeat(20) { attempt ->
+                val interrupted = CoroutineScope(Dispatchers.IO).launch { scanFile(name) }
+                delay(20L + attempt * 5)
+                interrupted.cancelAndJoin()
+                // A separate connection fails here if the cancelled transaction is still open.
+                val database = openFile(name)
+                try {
+                    val old = database.indexDao().checkpoint("synthetic", IndexKind.IMAGE)
+                    val next = ScanCheckpoint(
+                        "synthetic", IndexKind.IMAGE, "FULL", "other-version", 1, null, "probe-$attempt", full = true,
+                    )
+                    assertTrue(database.indexDao().begin(old, next))
+                } finally {
+                    database.close()
+                }
+            }
+            assertEquals(4_000L, scanFile(name).totals.photoCount)
+        } finally {
+            context.deleteDatabase(name)
+        }
+        Unit
+    }
+
+    private fun openFile(name: String) =
+        Room.databaseBuilder(context, ReKeepIndexDatabase::class.java, name).build()
+
+    private suspend fun scanFile(name: String): ScanResult {
+        val database = openFile(name)
+        try {
+            return IndexScanner(source, database.indexDao(), { access }, pageSize = 64).scan {}
+        } finally {
+            database.close()
         }
     }
 

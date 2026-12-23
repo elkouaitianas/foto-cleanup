@@ -411,9 +411,22 @@ jobs:
           sys.exit(1)
           PY
           }
+          # The Android 8 image can crash its own System UI. Close only that dialog, and report it.
+          close_system_ui_error() {
+            local position x y
+            if "$adb" shell dumpsys window | grep -q 'mCurrentFocus=.*Application Error: com.android.systemui'; then
+              echo "Closing a System UI crash dialog of the emulator" >&2
+              "$adb" logcat -b crash -d -t 15 >&2 || true
+              if position=$(find_node 'Close app') || position=$(find_node 'Open app again'); then
+                read -r x y <<< "$position"
+                "$adb" shell input tap "$x" "$y"
+              fi
+            fi
+          }
           wait_for_node() {
             for attempt in {1..20}; do
               if find_node "$1"; then return 0; fi
+              close_system_ui_error
               sleep 1
             done
             capture_failure "$2"
@@ -502,7 +515,7 @@ jobs:
             "$adb" shell pm grant "$app" android.permission.READ_MEDIA_VISUAL_USER_SELECTED
             select_media() {
               "$adb" shell content call --uri content://media --method grant_media_read_for_package \
-                --extra "uri:s:content://media/external/$1/media/$2" \
+                --extra "'uri:s:content\\://media/external/$1/media/$2'" \
                 --extra "android.intent.extra.PACKAGE_NAME:s:$app"
             }
             media_ids() {
