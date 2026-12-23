@@ -1,5 +1,6 @@
 package it.rekeep.app
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -47,9 +48,24 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import it.rekeep.app.permissions.MediaAccess
+import it.rekeep.app.permissions.MediaAccessStatus
+import it.rekeep.app.permissions.MediaPermissions
 
 class MainActivity : ComponentActivity() {
     private var appearance by mutableStateOf(Appearance.DARK)
+    internal var readMediaPermissions: (Context) -> MediaAccess = MediaPermissions::read
+    internal var mediaAccess by mutableStateOf(MediaAccess(false, false, false, MediaAccessStatus.DENIED))
+        private set
+
+    override fun onResume() {
+        super.onResume()
+        refreshMediaAccess()
+    }
+
+    private fun refreshMediaAccess() {
+        mediaAccess = readMediaPermissions(this)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

@@ -1,7 +1,10 @@
 package it.rekeep.app.permissions
 
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import it.rekeep.app.MainActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -9,6 +12,29 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class MediaPermissionsDeviceTest {
+    @Test
+    fun resumingTheActivityRefreshesItsObservableAccessState() {
+        val full = MediaAccess(true, true, false, MediaAccessStatus.GRANTED)
+        val revoked = MediaAccess(false, false, false, MediaAccessStatus.REVOKED)
+        var current = full
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.readMediaPermissions = { current }
+            }
+            scenario.moveToState(Lifecycle.State.STARTED)
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            scenario.onActivity { activity -> assertEquals(full, activity.mediaAccess) }
+
+            scenario.moveToState(Lifecycle.State.STARTED)
+            scenario.onActivity { activity ->
+                current = revoked
+                assertEquals(full, activity.mediaAccess)
+            }
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            scenario.onActivity { activity -> assertEquals(revoked, activity.mediaAccess) }
+        }
+    }
+
     @Test
     fun reflectsCurrentPlatformGrants() {
         val expected = InstrumentationRegistry.getArguments().getString("expectedMediaAccess")
