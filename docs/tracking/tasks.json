@@ -444,16 +444,16 @@
     ]
   },
   {
-    "owner": "sol-105-a",
-    "developer": "sol-105-a",
+    "owner": "claude-105-a",
+    "developer": "claude-105-a",
     "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-23T07:53:38.213Z",
+    "updatedAt": "2026-12-23T12:49:51.291Z",
     "issue": 5,
-    "branch": "codex/t-105",
+    "branch": "claude/gallant-wright-vhiq9r",
     "commit": null,
     "pr": null,
     "checkpoint": null,
@@ -482,9 +482,20 @@
         "command": "start",
         "from": "CLAIMED",
         "to": "IN_PROGRESS"
+      },
+      {
+        "at": "2026-12-23T12:49:51.291Z",
+        "agent": "codex-pm",
+        "command": "reassign",
+        "from": "IN_PROGRESS",
+        "approval": "OK-T105-2026-12-23",
+        "reason": "Titolare inattivo. Sviluppo affidato dall'utente a Claude Code, che registra il passaggio su sua richiesta",
+        "assignee": "claude-105-a",
+        "to": "CLAIMED",
+        "branch": "claude/gallant-wright-vhiq9r"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "CLAIMED",
     "gated": false,
     "id": "T-105",
     "title": "Dashboard della scansione",
