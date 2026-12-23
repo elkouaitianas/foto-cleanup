@@ -1,5 +1,7 @@
 package it.rekeep.app.permissions
 
+import android.Manifest.permission
+import android.content.pm.PackageManager
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -42,6 +44,10 @@ class MediaPermissionsDeviceTest {
         assumeTrue(expected != null)
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val access = MediaPermissions.read(context)
+        assertEquals(
+            PackageManager.PERMISSION_DENIED,
+            context.checkSelfPermission(permission.WRITE_EXTERNAL_STORAGE),
+        )
         assertEquals(
             when (expected) {
                 "denied" -> MediaAccess(false, false, false, MediaAccessStatus.DENIED)
