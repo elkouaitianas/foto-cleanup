@@ -91,6 +91,18 @@ jobs:
             "$adb" shell settings --user 0 put secure user_setup_complete 1
           fi
 
+          # Retry once, only when a dependency download is throttled or unavailable. Test failures are never retried.
+          gradle_retrying_downloads() {
+            local log="$RUNNER_TEMP/rekeep-gradle.log"
+            if ! ./gradlew --no-daemon "$@" 2>&1 | tee "$log"; then
+              if ! grep -Ei 'Could not (GET|HEAD).*status code (429|502|503|504)([^0-9]|$)' "$log"; then
+                return 1
+              fi
+              sleep 45
+              ./gradlew --no-daemon "$@"
+            fi
+          }
+
           # Unlock once, before ReKeep starts. With the app in the foreground, MENU opens an
           # empty options panel on API 26 that takes focus and hides the UI from uiautomator.
           "$adb" shell input keyevent KEYCODE_WAKEUP
@@ -254,7 +266,7 @@ jobs:
           "$adb" shell input keyevent KEYCODE_HOME
           "$adb" shell am force-stop "$app"
           "$adb" shell pm clear "$app" | grep -Fx Success
-          REKEEP_VERSION_CODE=2 ./gradlew --no-daemon assembleDebugAndroidTest
+          REKEEP_VERSION_CODE=2 gradle_retrying_downloads assembleDebugAndroidTest
           "$adb" install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 
           check_media_access() {
@@ -283,7 +295,7 @@ jobs:
           check_media_access revoked
 
           "$adb" shell pm clear "$app" | grep -Fx Success
-          REKEEP_VERSION_CODE=2 ./gradlew --no-daemon connectedDebugAndroidTest
+          REKEEP_VERSION_CODE=2 gradle_retrying_downloads connectedDebugAndroidTest
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
