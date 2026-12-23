@@ -1,6 +1,6 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2026-12-23 20:54 UTC · **8/31 integrati** · 0 disponibili · 0 inattivi
+Aggiornamento del 2026-12-23 22:45 UTC · **8/31 integrati** · 0 disponibili · 0 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
@@ -56,7 +56,7 @@ Nessun task disponibile.
 | [T-103](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-103.md) | sol-103-a | sol-103-a | astra-rev-103 | 1 | 0 | sol-103-a | codex-pm | — | 2026-12-23 07:48 |
 | [T-104](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-104.md) | sol-104-a | sol-104-a | astra-rev-104 | 2 | 1 | sol-104-a | codex-pm | — | 2026-12-23 07:53 |
 | [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | sol-105-a → claude-105-a | claude-105-a | claude-review-105-b | 2 | 1 | claude-105-a | codex-pm | [#9](https://github.com/elkouaitianas/foto-cleanup/pull/9) | 2026-12-23 20:31 |
-| [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | claude-106-a | claude-106-a | — | — | 0 | — | — | — | 2026-12-23 20:54 |
+| [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | claude-106-a | claude-106-a | — | — | 0 | — | — | — | 2026-12-23 22:45 |
 | [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | — | — | — | — | 0 | — | — | — | 2026-12-23 07:39 |
 
 ## Passaggi di consegne
@@ -71,7 +71,7 @@ Nessun task disponibile.
 | [T-103](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-103.md) | codex/t-103 | — | — |
 | [T-104](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-104.md) | codex/t-104 | — | — |
 | [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | claude/gallant-wright-vhiq9r | PASS r2 di claude-review-105-b, sessione Claude scelta dall'utente al posto di Astra. Esito trascritto da claude-105-a su autorizzazione dell'utente. TalkBack provato dall'utente sulla build 22 | — |
-| [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | claude/gallant-wright-vhiq9r | Procedura e prove pronte. Misure con 30.000 elementi in corso sugli emulatori API 26, 35 e 37 | — |
+| [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | claude/gallant-wright-vhiq9r | Conteggi esatti su API 26, 35 e 37. Se MediaStore cambia durante la scansione l'app riprova e rilegge tutto&#58; rilievo da riportare. Ultima misura in corso | — |
 
 ## Attività per agente
 

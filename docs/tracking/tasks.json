@@ -599,12 +599,12 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-23T20:54:39.570Z",
+    "updatedAt": "2026-12-23T22:45:19.219Z",
     "issue": 10,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": null,
     "pr": null,
-    "checkpoint": "Procedura e prove pronte. Misure con 30.000 elementi in corso sugli emulatori API 26, 35 e 37",
+    "checkpoint": "Conteggi esatti su API 26, 35 e 37. Se MediaStore cambia durante la scansione l'app riprova e rilegge tutto: rilievo da riportare. Ultima misura in corso",
     "reason": null,
     "review": null,
     "history": [
@@ -646,6 +646,14 @@
         "from": "IN_PROGRESS",
         "to": "IN_PROGRESS",
         "checkpoint": "Procedura e prove pronte. Misure con 30.000 elementi in corso sugli emulatori API 26, 35 e 37"
+      },
+      {
+        "at": "2026-12-23T22:45:19.219Z",
+        "agent": "claude-106-a",
+        "command": "heartbeat",
+        "from": "IN_PROGRESS",
+        "to": "IN_PROGRESS",
+        "checkpoint": "Conteggi esatti su API 26, 35 e 37. Se MediaStore cambia durante la scansione l'app riprova e rilegge tutto: rilievo da riportare. Ultima misura in corso"
       }
     ],
     "status": "IN_PROGRESS",
