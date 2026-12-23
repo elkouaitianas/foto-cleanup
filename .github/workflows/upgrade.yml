@@ -1,6 +1,11 @@
 name: ReKeep Emulator
 on:
   workflow_dispatch:
+    inputs:
+      large_library:
+        description: Run only the test with 30,000 synthetic items
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: &android_paths
@@ -10,6 +15,7 @@ on:
       - gradle.properties
       - gradlew
       - gradlew.bat
+      - scripts/synthetic_media.py
       - .github/workflows/upgrade.yml
   pull_request:
     paths: *android_paths
@@ -18,6 +24,7 @@ permissions:
 jobs:
   upgrade:
     name: API ${{ matrix.api }}
+    if: ${{ !inputs.large_library }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -324,47 +331,7 @@ jobs:
           photo_total=1536
           video_total=3
           fixtures="$RUNNER_TEMP/ReKeepFixture"
-          python - "$fixtures" "$photo_total" "$video_total" <<'PY'
-          import base64
-          import pathlib
-          import struct
-          import sys
-          import zlib
-
-          def chunk(name, data):
-              return struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
-
-          def box(name, data):
-              return struct.pack(">I", len(data) + 8) + name + data
-
-          folder = pathlib.Path(sys.argv[1])
-          folder.mkdir()
-          for index in range(int(sys.argv[2])):
-              rows = (b"\0" + bytes((index % 256, index // 256 * 20, 200)) * 32) * 32
-              (folder / f"synthetic-{index:04}.png").write_bytes(
-                  b"\x89PNG\r\n\x1a\n"
-                  + chunk(b"IHDR", struct.pack(">IIBBBBB", 32, 32, 8, 2, 0, 0, 0))
-                  + chunk(b"IDAT", zlib.compress(rows))
-                  + chunk(b"IEND", b"")
-              )
-          # Two generated 32x32 H.264 frames without metadata. Android 8 ignores files without a video track.
-          video = base64.b64decode(
-              "AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAAIZnJlZQAAACxtZGF0AAAAFmWIhAQ8RigACYbHAAEOaOAAJesnXXgA"
-              "AAAGQZo4H+WAAAADBm1vb3YAAABsbXZoZAAAAAAAAAAAAAAAAAAAA+gAAAGQAAEAAAEAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAA"
-              "AAAAAQAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAJVdHJhawAAAFx0a2hkAAAAAwAAAAAA"
-              "AAAAAAAAAQAAAAAAAAGQAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAQAAAAAAgAAAAIAAA"
-              "AAAAJGVkdHMAAAAcZWxzdAAAAAAAAAABAAABkAAAAAAAAQAAAAABzW1kaWEAAAAgbWRoZAAAAAAAAAAAAAAAAAAAKAAAABAAVcQA"
-              "AAAAAC1oZGxyAAAAAAAAAAB2aWRlAAAAAAAAAAAAAAAAVmlkZW9IYW5kbGVyAAAAAXhtaW5mAAAAFHZtaGQAAAABAAAAAAAAAAAA"
-              "AAAkZGluZgAAABxkcmVmAAAAAAAAAAEAAAAMdXJsIAAAAAEAAAE4c3RibAAAALhzdHNkAAAAAAAAAAEAAACoYXZjMQAAAAAAAAAB"
-              "AAAAAAAAAAAAAAAAAAAAAAAgACAASAAAAEgAAAAAAAAAAQxMYXZjIGxpYngyNjQAAAAAAAAAAAAAAAAAAAAAAAAAABj//wAAAC5h"
-              "dmNDAULACv/hABZnQsAK2QlsBEAAAAMAQAAAAwKDxImSAQAFaMuDyyAAAAAQcGFzcAAAAAEAAAABAAAAFGJ0cnQAAAAAAAAC0AAA"
-              "AAAAAAAYc3R0cwAAAAAAAAABAAAAAgAACAAAAAAUc3RzcwAAAAAAAAABAAAAAQAAABxzdHNjAAAAAAAAAAEAAAABAAAAAgAAAAEA"
-              "AAAcc3RzegAAAAAAAAAAAAAAAgAAABoAAAAKAAAAFHN0Y28AAAAAAAAAAQAAADAAAAA9dWR0YQAAADVtZXRhAAAAAAAAACFoZGxy"
-              "AAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAAAhpbHN0"
-          )
-          for index in range(int(sys.argv[3])):
-              (folder / f"synthetic-{index:04}.mp4").write_bytes(video + box(b"free", bytes(1000 + index)))
-          PY
+          python scripts/synthetic_media.py "$fixtures" 0 "$photo_total" 0 "$video_total"
           "$adb" push "$fixtures" /sdcard/Pictures/ | tail -n 1
 
           instrument() {
@@ -382,7 +349,7 @@ jobs:
             fi
           }
           if [[ "${{ matrix.api }}" == 26 ]]; then
-            instrument registersPushedFixtures -e fixtureNames "png:$photo_total,mp4:$video_total"
+            instrument registersPushedFixtures -e fixtureNames "png:0:$photo_total,mp4:0:$video_total"
           else
             "$adb" shell content call --uri content://media --method scan_volume --arg external_primary
           fi
@@ -448,6 +415,7 @@ jobs:
           wait_for_node 'Accesso a tutte le foto e a tutti i video' access-granted
 
           instrument pausesAndResumesARealScan -e expectedPhotos "$photos" -e expectedVideos "$videos"
+          instrument survivesRapidPauses -e expectedPhotos "$photos" -e expectedVideos "$videos"
           # The completed scan must survive a new process.
           launch_and_verify 2
           wait_for_node 'Scansione completata' scan-restored
@@ -536,4 +504,70 @@ jobs:
             app/build/outputs/androidTest-results/connected/**/*.xml
             app/build/reports/androidTests/connected/
           if-no-files-found: warn
+          retention-days: 7
+
+  # Started by hand: see docs/testing/T-106.md.
+  large-library:
+    name: 30,000 items, API ${{ matrix.api }}
+    if: ${{ inputs.large_library }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 26
+            image_api: '26'
+          - api: 35
+            image_api: '35'
+          - api: 37
+            image_api: '37.0'
+    env:
+      SYSTEM_IMAGE: system-images;android-${{ matrix.image_api }};google_apis;x86_64
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Build the app and its tests
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools" "emulator" "$SYSTEM_IMAGE"
+          ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
+      - name: Measure the scan on a dedicated emulator
+        run: |
+          set -euo pipefail
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          mkdir -p "$ANDROID_AVD_HOME"
+          sudo chown "$(id -u)" /dev/kvm
+          sudo chmod u+rw /dev/kvm
+          "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name rekeep --package "$SYSTEM_IMAGE" <<< no
+          # The same panel, memory and processors on every version make the results comparable.
+          config="$ANDROID_AVD_HOME/rekeep.avd/config.ini"
+          sed -i -E '/^(hw\.mainKeys|hw\.lcd\.(width|height|density)|hw\.ramSize|hw\.cpu\.ncore|disk\.dataPartition\.size|skin\.(name|path))[[:space:]]*=/d' "$config"
+          printf '%s\n' hw.mainKeys=no hw.lcd.width=1080 hw.lcd.height=1920 hw.lcd.density=420 \
+            hw.ramSize=4096 hw.cpu.ncore=4 disk.dataPartition.size=8G >> "$config"
+          "$ANDROID_HOME/emulator/emulator" -avd rekeep -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'kill "$!" 2>/dev/null || true' EXIT
+          if ! timeout 300 bash -c 'until [[ $(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r") == 1 ]]; do sleep 2; done'; then
+            cat "$RUNNER_TEMP/emulator.log"
+            exit 1
+          fi
+          scripts/large-library.sh app/build/outputs/apk/debug/app-debug.apk \
+            app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$RUNNER_TEMP/large-library"
+      - name: Show the measurements
+        if: always()
+        run: cat "$RUNNER_TEMP/large-library/results.md" >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: rekeep-large-library-api-${{ matrix.api }}
+          path: |
+            ${{ runner.temp }}/large-library/*.*
+          if-no-files-found: ignore
           retention-days: 7
