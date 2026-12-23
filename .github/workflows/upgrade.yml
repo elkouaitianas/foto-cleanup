@@ -73,8 +73,9 @@ jobs:
             # The default 320x640 panel caps wm size at 640x1280. ReKeep then overflows, and focus on
             # the theme switch can scroll the title off screen. Use a phone-sized panel instead.
             avd_config="$ANDROID_AVD_HOME/rekeep.avd/config.ini"
-            sed -i -E '/^hw\.lcd\.(width|height|density)[[:space:]]*=/d; /^skin\.(name|path)[[:space:]]*=/d' "$avd_config"
-            printf '%s\n' hw.lcd.width=1080 hw.lcd.height=1920 hw.lcd.density=420 >> "$avd_config"
+            sed -i -E '/^hw\.mainKeys[[:space:]]*=/d; /^hw\.lcd\.(width|height|density)[[:space:]]*=/d; /^skin\.(name|path)[[:space:]]*=/d' "$avd_config"
+            # Without a navigation bar, System UI 8.0 crashes when the permission dialog opens.
+            printf '%s\n' hw.mainKeys=no hw.lcd.width=1080 hw.lcd.height=1920 hw.lcd.density=420 >> "$avd_config"
           fi
           "$ANDROID_HOME/emulator/emulator" -avd rekeep -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
           trap 'kill "$!" 2>/dev/null || true' EXIT
@@ -411,22 +412,9 @@ jobs:
           sys.exit(1)
           PY
           }
-          # The Android 8 image can crash its own System UI. Close only that dialog, and report it.
-          close_system_ui_error() {
-            local position x y
-            if "$adb" shell dumpsys window | grep -q 'mCurrentFocus=.*Application Error: com.android.systemui'; then
-              echo "Closing a System UI crash dialog of the emulator" >&2
-              "$adb" logcat -b crash -d -t 15 >&2 || true
-              if position=$(find_node 'Close app') || position=$(find_node 'Open app again'); then
-                read -r x y <<< "$position"
-                "$adb" shell input tap "$x" "$y"
-              fi
-            fi
-          }
           wait_for_node() {
             for attempt in {1..20}; do
               if find_node "$1"; then return 0; fi
-              close_system_ui_error
               sleep 1
             done
             capture_failure "$2"
@@ -508,14 +496,14 @@ jobs:
             "$adb" shell pm grant "$app" android.permission.READ_MEDIA_IMAGES
             instrument retriesAfterAccessChangesEvenWhenTappedTwice -e expectedPhotos "$photos" -e expectedVideos "$videos"
 
-            # Selected items only. The shell records the same grants as the system picker.
+            # Selected items only. The shell records the same grants as the system picker, with its URIs.
             "$adb" shell pm clear "$app" | grep -Fx Success
             # MediaProvider drops earlier grants when it hears that the data was cleared.
             sleep 5
             "$adb" shell pm grant "$app" android.permission.READ_MEDIA_VISUAL_USER_SELECTED
             select_media() {
               "$adb" shell content call --uri content://media --method grant_media_read_for_package \
-                --extra "'uri:s:content\\://media/external/$1/media/$2'" \
+                --extra "'uri:s:content\\://media/picker/0/com.android.providers.media.photopicker/media/$1'" \
                 --extra "android.intent.extra.PACKAGE_NAME:s:$app"
             }
             media_ids() {
@@ -524,11 +512,11 @@ jobs:
             }
             mapfile -t photo_ids < <(media_ids images)
             mapfile -t video_ids < <(media_ids video)
-            select_media images "${photo_ids[0]}"
-            select_media images "${photo_ids[1]}"
-            select_media video "${video_ids[0]}"
+            select_media "${photo_ids[0]}"
+            select_media "${photo_ids[1]}"
+            select_media "${video_ids[0]}"
             instrument scansTheVisibleGallery -e expectedPhotos 2 -e expectedVideos 1
-            select_media images "${photo_ids[2]}"
+            select_media "${photo_ids[2]}"
             launch_and_verify 2
             wait_for_node 'L’accesso a foto e video può essere cambiato' selection-changed
             absent_node '2 foto'
