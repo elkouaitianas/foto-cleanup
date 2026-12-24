@@ -751,7 +751,8 @@
     "role": "reviewer",
     "milestone": "M1",
     "deps": [
-      "T-106"
+      "T-106",
+      "T-108"
     ]
   },
   {
@@ -1320,5 +1321,30 @@
     "deps": [
       "T-990"
     ]
+  },
+  {
+    "id": "T-108",
+    "title": "Scansione durante le modifiche di MediaStore",
+    "role": "media_worker",
+    "milestone": "M1",
+    "deps": [
+      "T-106"
+    ],
+    "status": "TODO",
+    "owner": null,
+    "developer": null,
+    "reviewer": null,
+    "completedBy": null,
+    "integratedBy": null,
+    "rounds": 0,
+    "updatedAt": null,
+    "issue": null,
+    "branch": null,
+    "commit": null,
+    "pr": null,
+    "checkpoint": null,
+    "reason": null,
+    "review": null,
+    "history": []
   }
 ]
