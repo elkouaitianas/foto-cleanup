@@ -220,6 +220,10 @@ restart_device() {
   local before now
   before=$(boot_id)
   [[ -n "$before" ]] || fail "The device does not answer"
+  # "adb reboot" is abrupt and loses the last writes. A restart from the menu saves them first.
+  adb shell sync
+  # A slow emulator can report that System UI does not answer. ANRs of the app are still read from the log.
+  adb shell settings put global hide_error_dialogs 1
   adb reboot
   for attempt in {1..150}; do
     sleep 2

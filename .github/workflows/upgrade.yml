@@ -436,6 +436,10 @@ jobs:
           boot_id() { timeout 10 "$adb" shell cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -d '\r'; }
           first_boot=$(boot_id)
           [[ -n "$first_boot" ]]
+          # "adb reboot" is abrupt and loses the last writes. A restart from the menu saves them first.
+          "$adb" shell sync
+          # A slow emulator can report that System UI does not answer, on top of the app.
+          "$adb" shell settings put global hide_error_dialogs 1
           "$adb" reboot
           restarted=no
           for attempt in {1..150}; do
@@ -470,6 +474,11 @@ jobs:
             done
             "$adb" shell sm list-volumes public | grep ' mounted '
             "$adb" shell input keyevent KEYCODE_HOME
+            # Just after a restart the launcher opens late, and would then cover the app.
+            for attempt in {1..30}; do
+              if "$adb" shell dumpsys window | grep mCurrentFocus | grep -i launcher; then break; fi
+              sleep 1
+            done
             launch_and_verify 2
             wait_for_node 'La memoria del dispositivo' volume-issue
             absent_node 'Scansione completata'
