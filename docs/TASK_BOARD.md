@@ -43,7 +43,7 @@ Nessun task disponibile.
 | M9 · [T-902](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-902.md) | — | TODO · **APPROVAL PENDING** | — | [T-901](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-901.md) | reviewer · Prestazioni e verifica M9 |
 | M10 · [T-990](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-990.md) | — | TODO · **APPROVAL PENDING** | — | [T-902](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-902.md) | reviewer · Revisione privacy |
 | M10 · [T-991](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-991.md) | — | TODO · **APPROVAL PENDING** | — | [T-990](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-990.md) | architect · Preparazione e verifica del rilascio |
-| M1 · [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | [#12](https://github.com/elkouaitianas/foto-cleanup/issues/12) | APPROVED | claude-108-b | [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | media&#95;worker · Scansione durante le modifiche di MediaStore |
+| M1 · [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | [#12](https://github.com/elkouaitianas/foto-cleanup/issues/12) | PR_OPEN | claude-108-b | [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | media&#95;worker · Scansione durante le modifiche di MediaStore |
 
 ## Consegne
 
@@ -59,7 +59,7 @@ Nessun task disponibile.
 | [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | sol-105-a → claude-105-a | claude-105-a | claude-review-105-b | 2 | 1 | claude-105-a | codex-pm | [#9](https://github.com/elkouaitianas/foto-cleanup/pull/9) | 2026-12-23 20:31 |
 | [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | claude-106-a | claude-106-a | claude-review-106-a | 1 | 0 | claude-106-a | codex-pm | [#11](https://github.com/elkouaitianas/foto-cleanup/pull/11) | 2026-12-24 08:20 |
 | [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | — | — | — | — | 0 | — | — | — | 2026-12-23 07:39 |
-| [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | claude-108-a → claude-108-b | claude-108-b | claude-review-108-a | 1 | 0 | claude-108-b | — | — | 2026-12-24 14:14 |
+| [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | claude-108-a → claude-108-b | claude-108-b | claude-review-108-a | 1 | 0 | claude-108-b | — | [#13](https://github.com/elkouaitianas/foto-cleanup/pull/13) | 2026-12-24 14:14 |
 
 ## Passaggi di consegne
 

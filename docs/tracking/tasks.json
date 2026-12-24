@@ -1330,18 +1330,18 @@
     "deps": [
       "T-106"
     ],
-    "status": "APPROVED",
+    "status": "PR_OPEN",
     "owner": "claude-108-b",
     "developer": "claude-108-b",
     "reviewer": "claude-review-108-a",
     "completedBy": "claude-108-b",
     "integratedBy": null,
     "rounds": 1,
-    "updatedAt": "2026-12-24T14:14:32.560Z",
+    "updatedAt": "2026-12-24T14:14:37.168Z",
     "issue": 12,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "d8766c05bc019aea23d4d6f87ff14f035cdb6e13",
-    "pr": null,
+    "pr": 13,
     "checkpoint": "PASS r1 di claude-review-108-a, sessione Claude scelta dall'utente come eccezione. Esito trascritto da claude-108-b su autorizzazione dell'utente. Sei rilievi bassi aperti",
     "reason": null,
     "review": "docs/reviews/T-108-r1.md",
@@ -1440,6 +1440,15 @@
         "to": "APPROVED",
         "commit": "d8766c05bc019aea23d4d6f87ff14f035cdb6e13",
         "review": "docs/reviews/T-108-r1.md"
+      },
+      {
+        "at": "2026-12-24T14:14:37.168Z",
+        "agent": "claude-108-b",
+        "command": "pr",
+        "from": "APPROVED",
+        "to": "PR_OPEN",
+        "commit": "d8766c05bc019aea23d4d6f87ff14f035cdb6e13",
+        "pr": 13
       }
     ]
   }
