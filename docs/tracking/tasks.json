@@ -726,10 +726,10 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-24T20:09:51.522Z",
+    "updatedAt": "2026-12-24T20:24:27.311Z",
     "issue": 14,
     "branch": "claude/t-107-verifica-m1",
-    "commit": null,
+    "commit": "bf00bfc66abda8224e6e6d1a834f6ebea0cf7f6a",
     "pr": null,
     "checkpoint": "Collaudo riuscito su API 35, in corso su 26 e 37. Verbale in stesura.",
     "reason": null,
@@ -773,9 +773,17 @@
         "from": "IN_PROGRESS",
         "to": "IN_PROGRESS",
         "checkpoint": "Collaudo riuscito su API 35, in corso su 26 e 37. Verbale in stesura."
+      },
+      {
+        "at": "2026-12-24T20:24:27.311Z",
+        "agent": "claude-107-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "bf00bfc66abda8224e6e6d1a834f6ebea0cf7f6a"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-107",
     "title": "Verifica e chiusura M1",
