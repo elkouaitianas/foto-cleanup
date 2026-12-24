@@ -61,6 +61,7 @@ import it.rekeep.app.permissions.MediaAccess
 import it.rekeep.app.permissions.MediaAccessStatus
 import it.rekeep.app.permissions.MediaPermissions
 import it.rekeep.app.work.ScanCoordinator
+import kotlinx.coroutines.Dispatchers
 
 class MainActivity : ComponentActivity() {
     private var appearance by mutableStateOf(Appearance.DARK)
@@ -109,7 +110,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             val lightTheme = appearance == Appearance.LIGHT
             MaterialTheme(colorScheme = if (lightTheme) LightColors else DarkColors) {
-                val scan by remember { scans.observe() }.collectAsState(initial = null)
+                // The Compose test rule would otherwise deliver these states on background threads.
+                val scan by remember { scans.observe() }
+                    .collectAsState(initial = null, context = Dispatchers.Main.immediate)
                 HomeScreen(
                     lightTheme = lightTheme,
                     onLightThemeChange = { enabled ->
