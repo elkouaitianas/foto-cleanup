@@ -1498,5 +1498,30 @@
         "commit": "d8766c05bc019aea23d4d6f87ff14f035cdb6e13"
       }
     ]
+  },
+  {
+    "id": "T-109",
+    "title": "Esito della scansione dopo un giorno e senza memoria",
+    "role": "android_worker",
+    "milestone": "M1",
+    "deps": [
+      "T-108"
+    ],
+    "status": "TODO",
+    "owner": null,
+    "developer": null,
+    "reviewer": null,
+    "completedBy": null,
+    "integratedBy": null,
+    "rounds": 0,
+    "updatedAt": null,
+    "issue": null,
+    "branch": null,
+    "commit": null,
+    "pr": null,
+    "checkpoint": null,
+    "reason": null,
+    "review": null,
+    "history": []
   }
 ]

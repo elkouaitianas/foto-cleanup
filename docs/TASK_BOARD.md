@@ -1,12 +1,12 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2026-12-24 20:24 UTC · **10/32 integrati** · 0 disponibili · 0 inattivi
+Aggiornamento del 2026-12-24 21:40 UTC · **10/33 integrati** · 1 disponibili · 1 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
 ## Disponibili
 
-Nessun task disponibile.
+- **[T-109](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-109.md)** · android&#95;worker · Esito della scansione dopo un giorno e senza memoria
 
 ## Piano
 
@@ -21,7 +21,7 @@ Nessun task disponibile.
 | M1 · [T-104](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-104.md) | [#4](https://github.com/elkouaitianas/foto-cleanup/issues/4) | DONE | sol-104-a | [T-102](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-102.md), [T-103](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-103.md) | media&#95;worker · Scansione incrementale e ripresa |
 | M1 · [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | [#5](https://github.com/elkouaitianas/foto-cleanup/issues/5) | DONE | claude-105-a | [T-104](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-104.md) | android&#95;worker · Dashboard della scansione |
 | M1 · [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | [#10](https://github.com/elkouaitianas/foto-cleanup/issues/10) | DONE | claude-106-a | [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | media&#95;worker · Collaudo con 30.000 elementi sintetici |
-| M1 · [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | [#14](https://github.com/elkouaitianas/foto-cleanup/issues/14) | IN_REVIEW | claude-107-a | [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md), [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | reviewer · Verifica e chiusura M1 |
+| M1 · [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | [#14](https://github.com/elkouaitianas/foto-cleanup/issues/14) | IN_REVIEW · **STALE** | claude-107-a | [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md), [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | reviewer · Verifica e chiusura M1 |
 | M2 · [T-201](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-201.md) | — | TODO · **APPROVAL PENDING** | — | [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | media&#95;worker · Duplicati esatti |
 | M2 · [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | — | TODO · **APPROVAL PENDING** | — | [T-201](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-201.md) | media&#95;worker · Screenshot, provenienza WhatsApp e video |
 | M2 · [T-203](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-203.md) | — | TODO · **APPROVAL PENDING** | — | [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | reviewer · Verifica categorie M2 |
@@ -44,6 +44,7 @@ Nessun task disponibile.
 | M10 · [T-990](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-990.md) | — | TODO · **APPROVAL PENDING** | — | [T-902](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-902.md) | reviewer · Revisione privacy |
 | M10 · [T-991](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-991.md) | — | TODO · **APPROVAL PENDING** | — | [T-990](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-990.md) | architect · Preparazione e verifica del rilascio |
 | M1 · [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | [#12](https://github.com/elkouaitianas/foto-cleanup/issues/12) | DONE | claude-108-b | [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | media&#95;worker · Scansione durante le modifiche di MediaStore |
+| M1 · [T-109](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-109.md) | — | TODO | — | [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | android&#95;worker · Esito della scansione dopo un giorno e senza memoria |
 
 ## Consegne
 
