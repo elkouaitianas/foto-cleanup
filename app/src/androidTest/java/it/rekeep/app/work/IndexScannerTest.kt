@@ -17,6 +17,7 @@ import it.rekeep.app.media.MediaSnapshot
 import it.rekeep.app.media.MediaSource
 import it.rekeep.app.permissions.MediaAccess
 import it.rekeep.app.permissions.MediaAccessStatus
+import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,8 +59,10 @@ class IndexScannerTest {
         assertEquals(2L to null, source.queries.first())
 
         source.queries.clear()
-        assertEquals(3L, scanner.scan {}.totals.photoCount)
-        assertEquals(listOf(-1L to 1L), source.queries)
+        val unchanged = scanner.scan {}
+        assertEquals(3L, unchanged.totals.photoCount)
+        assertEquals(0L, unchanged.processed)
+        assertEquals(setOf(-1L to 1L), source.queries.toSet())
 
         source.generation = 2
         source.items = listOf(row(1), row(3), row(4, 2))
@@ -138,6 +141,195 @@ class IndexScannerTest {
         Unit
     }
 
+    @Test
+    fun unrelatedChangesNeitherStopNorRepeatTheScan() = runBlocking {
+        source.items = List(9) { row(it + 1L) }
+        source.videos = List(3) { row(it + 20L) }
+        access = MediaAccess(true, true, false, MediaAccessStatus.GRANTED)
+        source.afterQuery = { source.generation++ }
+        assertEquals(12L, scanner.scan {}.processed)
+        assertIndexMatchesSource()
+        assertEquals(0L, scanner.scan {}.processed)
+
+        // The same holds for selected items.
+        access = MediaAccess(false, false, true, MediaAccessStatus.PARTIAL)
+        source.coverage = MediaCoverage.SELECTED
+        assertEquals(12L, scanner.scan {}.processed)
+    }
+
+    @Test
+    fun readsOnlyWhatChangedDuringTheScan() = runBlocking {
+        source.items = List(6) { row(it + 1L) }
+        val result = scanner.scan { processed ->
+            if (processed == 4L) {
+                source.generation = 3
+                source.items = listOf(row(1), MediaRow(2, 200, null, 2)) + source.items.drop(2) + row(7, 3)
+            }
+        }
+        assertEquals(ScanTotals(7, 0, 226, 0), result.totals)
+        // Six items and a new one, then the two changes.
+        assertEquals(9L, result.processed)
+        assertIndexMatchesSource()
+    }
+
+    @Test
+    fun reconcilesItemsRemovedDuringTheScan() = runBlocking {
+        source.items = List(6) { row(it + 1L) }
+        var removed = false
+        val result = scanner.scan { processed ->
+            if (processed == 4L && !removed) {
+                removed = true
+                source.generation++
+                source.items = source.items.drop(1)
+            }
+        }
+        assertEquals(5L, result.totals.photoCount)
+        assertIndexMatchesSource()
+    }
+
+    @Test
+    fun noticesPhotosChangedWhileVideosAreRead() = runBlocking {
+        access = MediaAccess(true, true, false, MediaAccessStatus.GRANTED)
+        for (change in listOf<(List<MediaRow>) -> List<MediaRow>>(
+            { it + row(9, ++source.generation) },
+            { it.drop(1) },
+        )) {
+            source.items = List(3) { row(it + 1L) }
+            source.videos = List(3) { row(it + 20L, ++source.generation) }
+            var pending = true
+            source.afterQuery = { scope ->
+                if (pending && scope.kind == MediaKind.VIDEO) {
+                    pending = false
+                    source.items = change(source.items)
+                }
+            }
+            val totals = scanner.scan {}.totals
+            assertTrue(!pending)
+            assertEquals(source.items.size.toLong(), totals.photoCount)
+            assertIndexMatchesSource()
+        }
+    }
+
+    @Test
+    fun resumesFromTheSavedPositionAfterOtherChanges() = runBlocking {
+        source.items = List(6) { row(it + 1L) }
+        try {
+            scanner.scan { if (it == 4L) throw CancellationException() }
+            fail("Expected interruption")
+        } catch (_: CancellationException) {
+        }
+        source.generation = 2
+        source.items = listOf(MediaRow(1, 100, null, 2)) + source.items.drop(1)
+        source.queries.clear()
+        val result = scanner.scan {}
+        assertEquals(4L to null, source.queries.first())
+        assertEquals(3L, result.processed)
+        assertEquals(ScanTotals(6, 0, 120, 0), result.totals)
+        assertIndexMatchesSource()
+    }
+
+    @Test
+    fun readsASelectionAgainWhenItChanges() = runBlocking {
+        access = MediaAccess(false, false, true, MediaAccessStatus.PARTIAL)
+        source.coverage = MediaCoverage.SELECTED
+        source.items = List(4) { row(it + 1L) }
+        val result = scanner.scan { processed ->
+            if (processed == 4L) {
+                source.generation = 2
+                source.items = listOf(MediaRow(1, 100, null, 2)) + source.items.drop(1)
+            }
+        }
+        assertEquals(ScanTotals(4, 0, 109, 0), result.totals)
+    }
+
+    @Test
+    fun givesUpWhenPhotosNeverStopChangingAndKeepsItsWork() = runBlocking {
+        source.items = List(6) { row(it + 1L) }
+        source.afterQuery = {
+            source.generation++
+            source.items = listOf(row(1, source.generation)) + source.items.drop(1)
+        }
+        try {
+            scanner.scan {}
+            fail("Expected an unstable source")
+        } catch (_: MediaReadException.SnapshotChanged) {
+        }
+        source.afterQuery = {}
+        assertTrue(scanner.scan {}.processed <= 2)
+        assertIndexMatchesSource()
+    }
+
+    @Test
+    fun aRebuiltProviderStillStopsTheScan() = runBlocking {
+        source.items = List(6) { row(it + 1L) }
+        try {
+            scanner.scan { source.version = "rebuilt" }
+            fail("Expected another provider version")
+        } catch (_: MediaReadException.SnapshotChanged) {
+        }
+        assertEquals(6L, scanner.scan {}.processed)
+        assertIndexMatchesSource()
+    }
+
+    /** Whatever changes and wherever the scan stops, a finished scan holds a state that really existed. */
+    @Test
+    fun randomChangesAndInterruptionsNeverLeaveAWrongIndex() = runBlocking {
+        access = MediaAccess(true, true, false, MediaAccessStatus.GRANTED)
+        for (seed in 0 until 60) {
+            val random = Random(seed)
+            var nextId = 1_000L * (seed + 1)
+            source.version = "seed-$seed"
+            source.afterQuery = {}
+            source.items = List(random.nextInt(12)) { row(nextId++, source.generation) }
+            source.videos = List(random.nextInt(6)) { row(nextId++, source.generation) }
+            var changes = 0
+            val states = mutableSetOf(source.rows())
+            source.afterQuery = {
+                if (changes > 0 && random.nextInt(3) == 0) {
+                    changes--
+                    source.generation++
+                    fun List<MediaRow>.changed(): List<MediaRow> {
+                        val at = if (isEmpty()) -1 else random.nextInt(size)
+                        return when (random.nextInt(4)) {
+                            0 -> this + row(nextId++, source.generation)
+                            1 -> filterIndexed { index, _ -> index != at }
+                            2 -> mapIndexed { index, item ->
+                                if (index == at) MediaRow(item.id, nextId, null, source.generation) else item
+                            }
+                            else -> this
+                        }
+                    }
+                    if (random.nextBoolean()) source.items = source.items.changed()
+                    else source.videos = source.videos.changed()
+                    states += source.rows()
+                }
+            }
+            repeat(4) {
+                changes = random.nextInt(8)
+                states.clear()
+                states += source.rows()
+                val stopAt = random.nextInt(24)
+                try {
+                    scanner.scan { if (it >= stopAt && random.nextBoolean()) throw CancellationException() }
+                    val indexed = indexRows()
+                    assertTrue("Seed $seed: $indexed is none of $states", indexed in states)
+                } catch (_: CancellationException) {
+                } catch (_: MediaReadException.SnapshotChanged) {
+                }
+            }
+            changes = 0
+            scanner.scan {}
+            assertEquals("Seed $seed", source.rows(), indexRows())
+        }
+    }
+
+    private fun assertIndexMatchesSource() = assertEquals(source.rows(), indexRows())
+
+    private fun indexRows(): List<String> =
+        database.openHelper.readableDatabase.query("SELECT kind || ':' || id || ':' || size FROM indexed_media").use {
+            buildList { while (it.moveToNext()) add(it.getString(0)) }.sorted()
+        }
+
     private fun openFile(name: String) =
         Room.databaseBuilder(context, ReKeepIndexDatabase::class.java, name).build()
 
@@ -155,6 +347,10 @@ class IndexScannerTest {
 
     private class SyntheticSource : MediaSource {
         var items = emptyList<MediaRow>()
+        var videos = emptyList<MediaRow>()
+        var version = "synthetic-version"
+        /** Runs after each answer, when the real provider could change too. */
+        var afterQuery: (MediaScope) -> Unit = {}
         var generation = 1L
         var coverage = MediaCoverage.FULL
         var mounted = true
@@ -164,7 +360,7 @@ class IndexScannerTest {
 
         override fun snapshot(scope: MediaScope): MediaSnapshot {
             if (!mounted) throw MediaReadException.VolumeUnavailable()
-            return MediaSnapshot("synthetic-version", generation, coverage)
+            return MediaSnapshot(version, generation, coverage)
         }
 
         override fun page(
@@ -172,13 +368,18 @@ class IndexScannerTest {
         ): List<MediaRow> {
             if (!mounted) throw MediaReadException.VolumeUnavailable()
             queries += afterId to changedSince
-            if (scope.kind != MediaKind.IMAGE) return emptyList()
-            return items.filter { it.id > afterId && (changedSince == null || it.generation!! > changedSince) }
+            return items(scope)
+                .filter { it.id > afterId && (changedSince == null || it.generation!! > changedSince) }
                 .take(limit)
+                .also { afterQuery(scope) }
         }
 
         override fun count(scope: MediaScope): Long =
-            if (scope.kind == MediaKind.IMAGE) items.size.toLong() else 0L
+            items(scope).size.toLong().also { afterQuery(scope) }
+
+        fun rows() = (items.map { "IMAGE:${it.id}:${it.size}" } + videos.map { "VIDEO:${it.id}:${it.size}" }).sorted()
+
+        private fun items(scope: MediaScope) = if (scope.kind == MediaKind.IMAGE) items else videos
 
         override fun readGrantedUri(uri: Uri): GrantedMedia? = null
     }

@@ -128,8 +128,8 @@ run() {
     -e scenario "$scenario" -e expectedLibrary "$(reference)" "$@") || true
   sed -n 's/^REKEEP //p' <<< "$result" | tee -a "$output/results.jsonl"
   passed "$result" || fail "$scenario: $result"
-  # Android changed MediaStore during the scan. Repeated first scans still give the totals and times.
-  if [[ "$scenario" != initial-* && "$scenario" != recovery ]] && ! grep -Fq '"mediaStoreChanges":0' <<< "$result"; then
+  # Photos or videos changed during the scan. Repeated first scans still give the totals and times.
+  if [[ "$scenario" != initial-* && "$scenario" != recovery ]] && ! grep -Eq '"changedMedia":0[,}]' <<< "$result"; then
     disturbed+=" $scenario"
   fi
 }
@@ -197,6 +197,12 @@ run "removed-$removed" scansTheLibrary -e expectedProcessed "$expected"
 fresh_app
 run resume resumesWithoutReadingAgain
 
+# Files that are neither photos nor videos change all the time and must not slow the scan down.
+if (( api >= 30 )); then
+  fresh_app
+  run other-files scansTheLibrary -e unrelatedChanges true -e expectedProcessed $((left + videos))
+fi
+
 fresh_app
 result=$(instrument dashboard.ScanFlowDeviceTest#survivesRapidPauses \
   -e expectedPhotos "$left" -e expectedVideos "$videos") || true
@@ -255,6 +261,6 @@ PY
 if [[ -n "$disturbed" ]]; then
   adb logcat -d | grep -E 'MediaProvider|MediaService|ModernMediaScanner|IdleService' | tail -n 100 > "$output/media-events.txt" || true
   tail -n 40 "$output/media-events.txt"
-  echo "Not valid, repeat the procedure. MediaStore changed during:$disturbed" >&2
+  echo "Not valid, repeat the procedure. Photos or videos changed during:$disturbed" >&2
   exit 1
 fi

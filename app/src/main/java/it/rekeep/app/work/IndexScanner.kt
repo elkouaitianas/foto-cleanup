@@ -16,6 +16,7 @@ import it.rekeep.app.permissions.MediaAccess
 import java.util.UUID
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
@@ -34,30 +35,30 @@ internal class IndexScanner(
         if (coverages.values.all { it == null }) throw MediaReadException.AccessChanged()
 
         val volumes = source.volumes()
-        val snapshots = mutableMapOf<MediaScope, MediaSnapshot>()
-        val totals = mutableListOf<MediaTotal>()
+        val scopes = volumes.sorted().flatMap { volume ->
+            coverages.mapNotNull { (kind, coverage) -> coverage?.let { MediaScope(volume, kind) to it } }
+        }.toMap()
+        val collected = mutableMapOf<MediaScope, Collected>()
         var processed = 0L
         suspend fun progress(count: Int) {
             processed = cappedAdd(processed, count.toLong())
             onProgress(processed)
         }
-        for (volume in volumes.sorted()) {
-            for ((kind, coverage) in coverages) {
-                if (coverage == null) continue
-                val scope = MediaScope(volume, kind)
-                val snapshot = source.snapshot(scope)
-                if (coverage != snapshot.coverage) throw MediaReadException.AccessChanged()
-                snapshots[scope] = snapshot
-                val scopedTotal = collect(scope, snapshot, grants, forceFull = false, ::progress)
-                    ?: collect(scope, snapshot, grants, forceFull = true, ::progress)
-                    ?: throw MediaReadException.SnapshotChanged()
-                totals += scopedTotal
+        // A collection can change while the others are read. Repeat only those that did.
+        var outdated = scopes.keys.toList()
+        for (round in 1..MAX_ROUNDS) {
+            for (scope in outdated) {
+                collected[scope] = collect(scope, scopes.getValue(scope), grants, ::progress)
             }
+            outdated = scopes.keys.filterNot { isCurrent(it, collected.getValue(it)) }
+            if (outdated.isEmpty()) break
         }
+        if (outdated.isNotEmpty()) throw MediaReadException.SnapshotChanged()
 
         verifyAccess(grants)
         if (source.volumes() != volumes) throw MediaReadException.VolumeUnavailable()
-        for ((scope, snapshot) in snapshots) verifySnapshot(scope, snapshot, grants)
+        for ((scope, result) in collected) verifySnapshot(scope, result.snapshot, grants)
+        val totals = collected.values.map { it.total }
 
         fun sum(kind: IndexKind, value: (MediaTotal) -> Long): Long =
             totals.filter { it.kind == kind }.fold(0L) { total, part -> cappedAdd(total, value(part)) }
@@ -74,13 +75,51 @@ internal class IndexScanner(
         )
     }
 
+    private class Collected(val snapshot: MediaSnapshot, val total: MediaTotal)
+
+    private sealed interface Pass {
+        data class Complete(val total: MediaTotal) : Pass
+        /** Items of this collection changed after the pass started. */
+        data object Changed : Pass
+        /** The index holds a different number of items although none changed: some were removed. */
+        data object Removed : Pass
+    }
+
+    /** Reads the collection, then what changed meanwhile, until the index matches it. */
     private suspend fun collect(
+        scope: MediaScope,
+        coverage: MediaCoverage,
+        grants: MediaAccess,
+        progress: suspend (Int) -> Unit,
+    ): Collected {
+        var forceFull = false
+        var removals = 0
+        for (attempt in 1..MAX_PASSES) {
+            val snapshot = source.snapshot(scope)
+            if (snapshot.coverage != coverage) throw MediaReadException.AccessChanged()
+            when (val pass = readPass(scope, snapshot, grants, forceFull, progress)) {
+                is Pass.Complete -> return Collected(snapshot, pass.total)
+                Pass.Changed -> {
+                    forceFull = false
+                    // Changes often come in bursts.
+                    if (attempt > 1) delay(CATCH_UP_DELAY_MS)
+                }
+                Pass.Removed -> {
+                    if (++removals == MAX_REMOVALS) break
+                    forceFull = true
+                }
+            }
+        }
+        throw MediaReadException.SnapshotChanged()
+    }
+
+    private suspend fun readPass(
         scope: MediaScope,
         snapshot: MediaSnapshot,
         grants: MediaAccess,
         forceFull: Boolean,
         progress: suspend (Int) -> Unit,
-    ): MediaTotal? {
+    ): Pass {
         val kind = when (scope.kind) {
             MediaKind.IMAGE -> IndexKind.IMAGE
             MediaKind.VIDEO -> IndexKind.VIDEO
@@ -89,8 +128,9 @@ internal class IndexScanner(
         val old = dao.checkpoint(scope.volume, kind)
         val sameProvider = snapshot.version != null && snapshot.version == old?.mediaStoreVersion
         val versionedFull = !selected && sameProvider && snapshot.generation != null && old?.scope == FULL_SCOPE
+        // Everything after the target of the interrupted scan is read again below, so its position stays valid.
         val resume = !forceFull && versionedFull && old?.pending == true &&
-            old.targetGeneration == snapshot.generation
+            old.targetGeneration?.let { it <= requireNotNull(snapshot.generation) } == true
         val previousGeneration = old?.completedGeneration
         val canDelta = !forceFull && versionedFull && old?.pending == false &&
             previousGeneration != null && snapshot.generation?.let { it >= previousGeneration } == true
@@ -115,11 +155,6 @@ internal class IndexScanner(
             val page = source.page(scope, checkpoint.lastId, pageSize, changedSince)
             verifySnapshot(scope, snapshot, grants)
             if (page.isEmpty()) break
-            if (page.any { row ->
-                    val generation = row.generation
-                    snapshot.generation != null && generation != null && generation > snapshot.generation
-                }
-            ) throw MediaReadException.SnapshotChanged()
             val rows = page.map { row ->
                 IndexedMedia(
                     scope.volume, row.id, kind, row.size?.takeIf { it >= 0 },
@@ -133,17 +168,31 @@ internal class IndexScanner(
 
         val token = checkpoint.reconciliationToken.takeIf { checkpoint.full || selected }
         val indexed = dao.collectionTotal(scope.volume, kind, token)
-        if (indexed.count != source.count(scope)) {
-            verifySnapshot(scope, snapshot, grants)
-            if (changedSince != null) return null
-            throw MediaReadException.SnapshotChanged()
+        // Count first: an item added before the count is then still visible as a change.
+        val count = source.count(scope)
+        val changed = checkpoint.targetGeneration?.let { hasChanged(scope, it) } == true
+        verifySnapshot(scope, snapshot, grants)
+        if (!changed && indexed.count != count) {
+            if (snapshot.generation == null) throw MediaReadException.SnapshotChanged()
+            return Pass.Removed
         }
+        // Selected items have no completed generation to continue from, so they are read again.
+        if (changed && selected) return Pass.Changed
         if (selected || snapshot.generation == null) {
             verifyMembership(scope, kind, checkpoint.reconciliationToken, grants)
+            verifySnapshot(scope, snapshot, grants)
         }
-        verifySnapshot(scope, snapshot, grants)
         if (!commit { dao.finish(checkpoint) }) throw MediaReadException.SnapshotChanged()
-        return indexed
+        return if (changed) Pass.Changed else Pass.Complete(indexed)
+    }
+
+    private fun hasChanged(scope: MediaScope, generation: Long): Boolean =
+        source.page(scope, afterId = -1, limit = 1, changedSince = generation).isNotEmpty()
+
+    // Providers without generations cannot tell, as before Android 11.
+    private fun isCurrent(scope: MediaScope, result: Collected): Boolean {
+        val generation = result.snapshot.generation ?: return true
+        return source.count(scope) == result.total.count && !hasChanged(scope, generation)
     }
 
     /**
@@ -169,11 +218,12 @@ internal class IndexScanner(
         }
     }
 
+    /** The generation covers the whole volume, also files that are not media, so it may advance during a scan. */
     private suspend fun verifySnapshot(scope: MediaScope, expected: MediaSnapshot, grants: MediaAccess) {
         verifyAccess(grants)
         val current = source.snapshot(scope)
         if (current.coverage != expected.coverage) throw MediaReadException.AccessChanged()
-        if (current != expected) throw MediaReadException.SnapshotChanged()
+        if (current.version != expected.version) throw MediaReadException.SnapshotChanged()
         verifyAccess(grants)
     }
 
@@ -193,6 +243,10 @@ internal class IndexScanner(
 
     private companion object {
         const val FULL_SCOPE = "FULL"
+        const val MAX_ROUNDS = 5
+        const val MAX_PASSES = 20
+        const val MAX_REMOVALS = 3
+        const val CATCH_UP_DELAY_MS = 250L
     }
 }
 

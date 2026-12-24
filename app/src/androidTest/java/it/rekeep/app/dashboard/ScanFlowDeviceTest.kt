@@ -1,8 +1,12 @@
 package it.rekeep.app.dashboard
 
 import android.Manifest.permission
+import android.content.ContentValues
+import android.graphics.Bitmap
 import android.media.MediaScannerConnection
+import android.net.Uri
 import android.os.Environment
+import android.provider.MediaStore
 import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -15,19 +19,27 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
+import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import it.rekeep.app.MainActivity
 import it.rekeep.app.R
+import it.rekeep.app.index.ReKeepIndexDatabase
+import it.rekeep.app.media.MediaStoreSource
+import it.rekeep.app.permissions.MediaPermissions
 import it.rekeep.app.work.IndexScanWorker
+import it.rekeep.app.work.IndexScanner
 import it.rekeep.app.work.PROCESSED
 import it.rekeep.app.work.SCAN_WORK_NAME
 import it.rekeep.app.work.ScanCoordinator
 import java.io.File
+import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -125,6 +137,74 @@ class ScanFlowDeviceTest {
         coordinator.startOrResume()
         awaitTotals(photos, videos)
         assertEquals("Attempts", listOf(1), workInfos().map { it.runAttemptCount })
+    }
+
+    /** Adds a file that is neither a photo nor a video after every page, as Android and other apps can do. */
+    @Test
+    fun ignoresUnrelatedMediaStoreChanges() {
+        val (photos, videos) = expected()
+        withScanner { scanner ->
+            val before = MediaStore.getGeneration(compose.activity, MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val added = mutableListOf<Uri>()
+            try {
+                val result = scanner.scan {
+                    added += insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, "text/plain", "txt", pending = true)
+                }
+                assertTrue(added.size > 1)
+                assertTrue(MediaStore.getGeneration(compose.activity, MediaStore.VOLUME_EXTERNAL_PRIMARY) > before)
+                assertEquals("Items read", (photos + videos).toLong(), result.processed)
+                assertEquals(photos.toLong() to videos.toLong(), result.totals.photoCount to result.totals.videoCount)
+            } finally {
+                added.forEach { resolver.delete(it, null, null) }
+            }
+        }
+    }
+
+    /** Adds a synthetic photo to the real gallery during the scan, then removes it. */
+    @Test
+    fun findsAPhotoAddedDuringTheScan() {
+        val (photos, _) = expected()
+        withScanner { scanner ->
+            var added: Uri? = null
+            try {
+                val result = scanner.scan {
+                    if (added == null) {
+                        added = insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/png", "png", pending = false)
+                    }
+                }
+                assertEquals(photos + 1L, result.totals.photoCount)
+            } finally {
+                added?.let { assertEquals(1, resolver.delete(it, null, null)) }
+            }
+            assertEquals(photos.toLong(), scanner.scan {}.totals.photoCount)
+        }
+    }
+
+    private val resolver get() = compose.activity.contentResolver
+
+    private fun withScanner(block: suspend (IndexScanner) -> Unit) {
+        val activity = compose.activity
+        val database = Room.inMemoryDatabaseBuilder(activity, ReKeepIndexDatabase::class.java).build()
+        try {
+            val scanner = IndexScanner(MediaStoreSource(activity), database.indexDao(), { MediaPermissions.read(activity) })
+            runBlocking(Dispatchers.IO) { block(scanner) }
+        } finally {
+            database.close()
+        }
+    }
+
+    private fun insert(collection: Uri, type: String, extension: String, pending: Boolean): Uri {
+        val uri = requireNotNull(resolver.insert(collection, ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "synthetic-live-${UUID.randomUUID()}.$extension")
+            put(MediaStore.MediaColumns.MIME_TYPE, type)
+            if (pending) put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }))
+        if (!pending) {
+            requireNotNull(resolver.openOutputStream(uri)).use {
+                Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        return uri
     }
 
     @Test
