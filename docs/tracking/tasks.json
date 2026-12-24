@@ -594,19 +594,19 @@
   {
     "owner": "claude-106-a",
     "developer": "claude-106-a",
-    "reviewer": null,
-    "completedBy": null,
+    "reviewer": "claude-review-106-a",
+    "completedBy": "claude-106-a",
     "integratedBy": null,
-    "rounds": 0,
+    "rounds": 1,
     "rejections": 0,
-    "updatedAt": "2026-12-24T07:59:59.012Z",
+    "updatedAt": "2026-12-24T08:00:02.029Z",
     "issue": 10,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "e0117488aebf1177afe7175aea40d2280c7f21e2",
     "pr": null,
     "checkpoint": "PASS r1 di claude-review-106-a, sessione Claude scelta dall'utente come eccezione. Esito trascritto da claude-106-a su autorizzazione dell'utente. Rilievo medio 1 da correggere prima di chiudere M1",
     "reason": null,
-    "review": null,
+    "review": "docs/reviews/T-106-r1.md",
     "history": [
       {
         "at": "2026-12-23T07:39:14.792Z",
@@ -680,9 +680,18 @@
         "to": "IN_REVIEW",
         "commit": "e0117488aebf1177afe7175aea40d2280c7f21e2",
         "checkpoint": "PASS r1 di claude-review-106-a, sessione Claude scelta dall'utente come eccezione. Esito trascritto da claude-106-a su autorizzazione dell'utente. Rilievo medio 1 da correggere prima di chiudere M1"
+      },
+      {
+        "at": "2026-12-24T08:00:02.029Z",
+        "agent": "claude-review-106-a",
+        "command": "approve",
+        "from": "IN_REVIEW",
+        "to": "APPROVED",
+        "commit": "e0117488aebf1177afe7175aea40d2280c7f21e2",
+        "review": "docs/reviews/T-106-r1.md"
       }
     ],
-    "status": "IN_REVIEW",
+    "status": "APPROVED",
     "gated": false,
     "id": "T-106",
     "title": "Collaudo con 30.000 elementi sintetici",
