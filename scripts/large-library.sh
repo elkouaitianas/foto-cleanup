@@ -191,7 +191,10 @@ await_screen() {
 
 # Start a scan with the app open, then run a command while it reads.
 interrupt_scan() {
-  local log="$output/interrupted.txt" pid
+  local log="$output/interrupted-by-$1.txt" pid
+  # A signal left by an earlier scan would interrupt this one before it starts.
+  [[ ! -e "$log" ]] || fail "$log already exists"
+  : > "$log"
   instrument work.LargeLibraryDeviceTest#waitsForAnInterruption -e expectedLibrary "$(reference)" > "$log" 2>&1 &
   pid=$!
   for attempt in {1..600}; do
@@ -220,8 +223,6 @@ restart_device() {
   local before now
   before=$(boot_id)
   [[ -n "$before" ]] || fail "The device does not answer"
-  # "adb reboot" is abrupt and loses the last writes. A restart from the menu saves them first.
-  adb shell sync
   # A slow emulator can report that System UI does not answer. ANRs of the app are still read from the log.
   adb shell settings put global hide_error_dialogs 1
   adb reboot

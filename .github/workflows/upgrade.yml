@@ -436,8 +436,6 @@ jobs:
           boot_id() { timeout 10 "$adb" shell cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -d '\r'; }
           first_boot=$(boot_id)
           [[ -n "$first_boot" ]]
-          # "adb reboot" is abrupt and loses the last writes. A restart from the menu saves them first.
-          "$adb" shell sync
           # A slow emulator can report that System UI does not answer, on top of the app.
           "$adb" shell settings put global hide_error_dialogs 1
           "$adb" reboot
