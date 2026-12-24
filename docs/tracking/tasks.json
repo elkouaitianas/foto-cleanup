@@ -1337,12 +1337,12 @@
     "completedBy": null,
     "integratedBy": null,
     "rounds": 0,
-    "updatedAt": "2026-12-24T09:21:24.736Z",
+    "updatedAt": "2026-12-24T09:47:18.055Z",
     "issue": 12,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "7d7e0a5b16e775e4c96fe42857ae23c93ef81cc1",
     "pr": null,
-    "checkpoint": "Suite riuscita. Collaudo riuscito su API 26 e 35, interrotto su API 37 da adb. Ripetizione in corso",
+    "checkpoint": "Collaudo riuscito su API 35 e 37. Su API 26 il sistema dell'emulatore e' terminato nella prova di recupero. Due ripetizioni con diagnosi in corso",
     "reason": null,
     "review": null,
     "history": [
@@ -1378,6 +1378,15 @@
         "to": "IN_PROGRESS",
         "commit": "7d7e0a5b16e775e4c96fe42857ae23c93ef81cc1",
         "checkpoint": "Suite riuscita. Collaudo riuscito su API 26 e 35, interrotto su API 37 da adb. Ripetizione in corso"
+      },
+      {
+        "at": "2026-12-24T09:47:18.055Z",
+        "agent": "claude-108-a",
+        "command": "heartbeat",
+        "from": "IN_PROGRESS",
+        "to": "IN_PROGRESS",
+        "commit": "7d7e0a5b16e775e4c96fe42857ae23c93ef81cc1",
+        "checkpoint": "Collaudo riuscito su API 35 e 37. Su API 26 il sistema dell'emulatore e' terminato nella prova di recupero. Due ripetizioni con diagnosi in corso"
       }
     ]
   }
