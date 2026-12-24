@@ -1,6 +1,6 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2026-12-24 08:53 UTC · **9/32 integrati** · 0 disponibili · 0 inattivi
+Aggiornamento del 2026-12-24 08:54 UTC · **9/32 integrati** · 0 disponibili · 0 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
@@ -43,7 +43,7 @@ Nessun task disponibile.
 | M9 · [T-902](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-902.md) | — | TODO · **APPROVAL PENDING** | — | [T-901](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-901.md) | reviewer · Prestazioni e verifica M9 |
 | M10 · [T-990](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-990.md) | — | TODO · **APPROVAL PENDING** | — | [T-902](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-902.md) | reviewer · Revisione privacy |
 | M10 · [T-991](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-991.md) | — | TODO · **APPROVAL PENDING** | — | [T-990](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-990.md) | architect · Preparazione e verifica del rilascio |
-| M1 · [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | — | IN_PROGRESS | claude-108-a | [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | media&#95;worker · Scansione durante le modifiche di MediaStore |
+| M1 · [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | [#12](https://github.com/elkouaitianas/foto-cleanup/issues/12) | IN_PROGRESS | claude-108-a | [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | media&#95;worker · Scansione durante le modifiche di MediaStore |
 
 ## Consegne
 
