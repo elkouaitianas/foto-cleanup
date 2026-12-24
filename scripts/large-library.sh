@@ -20,7 +20,11 @@ disturbed=
 
 fail() {
   echo "$1" >&2
-  adb logcat -d 2>/dev/null | grep -E 'WM-|AndroidRuntime|ReKeep' | tail -n 80 >&2 || true
+  adb logcat -b all -d > "$output/failure-events.txt" 2>/dev/null || true
+  grep -E 'WM-|AndroidRuntime|ReKeep' "$output/failure-events.txt" | tail -n 80 >&2 || true
+  # Why the system itself or another process ended.
+  grep -E 'F DEBUG|F libc|Fatal signal|Watchdog|lowmemorykiller|lmkd|Zygote.*(exit|signal)|SYSTEM PROCESS|am_(crash|kill|proc_died|wtf)' \
+    "$output/failure-events.txt" | tail -n 80 >&2 || true
   adb exec-out screencap -p > "$output/failure.png" 2>/dev/null || true
   exit 1
 }
@@ -94,18 +98,28 @@ fresh_app() {
   grant
 }
 
+# Restart adbd as "root" (user 0) or "unroot" (user 2000). The connection can close while it restarts.
+switch_user() {
+  local attempt
+  for attempt in {1..10}; do
+    adb "$1" || true
+    adb wait-for-device
+    if [[ "$(adb shell id -u | tr -d '\r')" == "$2" ]]; then return; fi
+    sleep 2
+  done
+  fail "adb $1 did not take effect"
+}
+
 # Copy a folder into Pictures as one archive. Copying each file through shared storage took 49 minutes on API 37.
 # The emulator image must allow root, which only this step uses.
 copy() {
   tar -C "$(dirname "$1")" -cf "$output/$2.tar" ReKeepFixture
   adb push "$output/$2.tar" "/data/local/tmp/$2.tar" | tail -n 1
-  adb root
-  adb wait-for-device
+  switch_user root 0
   adb shell "cd /data/media/0/Pictures && tar -xf /data/local/tmp/$2.tar &&
     chown -R media_rw:media_rw ReKeepFixture && chmod -R u+rwX,g+rwX,o-rwx ReKeepFixture &&
     restorecon -R ReKeepFixture"
-  adb unroot
-  adb wait-for-device
+  switch_user unroot 2000
 }
 
 # Register copied files. Android 8 has no shell command that scans a folder.
@@ -128,8 +142,8 @@ run() {
     -e scenario "$scenario" -e expectedLibrary "$(reference)" "$@") || true
   sed -n 's/^REKEEP //p' <<< "$result" | tee -a "$output/results.jsonl"
   passed "$result" || fail "$scenario: $result"
-  # Android changed MediaStore during the scan. Repeated first scans still give the totals and times.
-  if [[ "$scenario" != initial-* && "$scenario" != recovery ]] && ! grep -Fq '"mediaStoreChanges":0' <<< "$result"; then
+  # Photos or videos changed during the scan. Repeated first scans still give the totals and times.
+  if [[ "$scenario" != initial-* && "$scenario" != recovery ]] && ! grep -Eq '"changedMedia":0[,}]' <<< "$result"; then
     disturbed+=" $scenario"
   fi
 }
@@ -197,6 +211,12 @@ run "removed-$removed" scansTheLibrary -e expectedProcessed "$expected"
 fresh_app
 run resume resumesWithoutReadingAgain
 
+# Files that are neither photos nor videos change all the time and must not slow the scan down.
+if (( api >= 30 )); then
+  fresh_app
+  run other-files scansTheLibrary -e unrelatedChanges true -e expectedProcessed $((left + videos))
+fi
+
 fresh_app
 result=$(instrument dashboard.ScanFlowDeviceTest#survivesRapidPauses \
   -e expectedPhotos "$left" -e expectedVideos "$videos") || true
@@ -255,6 +275,6 @@ PY
 if [[ -n "$disturbed" ]]; then
   adb logcat -d | grep -E 'MediaProvider|MediaService|ModernMediaScanner|IdleService' | tail -n 100 > "$output/media-events.txt" || true
   tail -n 40 "$output/media-events.txt"
-  echo "Not valid, repeat the procedure. MediaStore changed during:$disturbed" >&2
+  echo "Not valid, repeat the procedure. Photos or videos changed during:$disturbed" >&2
   exit 1
 fi

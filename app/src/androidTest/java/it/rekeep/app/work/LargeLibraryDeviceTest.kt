@@ -1,6 +1,7 @@
 package it.rekeep.app.work
 
 import android.app.Instrumentation
+import android.content.ContentValues
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -25,6 +26,8 @@ import java.util.Collections
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -50,10 +53,14 @@ class LargeLibraryDeviceTest {
         val expected = expected()
         awaitQuietMediaStore()
         observed("scan") { result ->
-            val work = result.measure { startScan() }
+            val work = if (arguments.getString("unrelatedChanges") == "true") {
+                whileAddingFiles { result.measure { startScan() } }
+            } else {
+                result.measure { startScan() }
+            }
             verify(work, expected)
             val processed = requireNotNull(arguments.getString("expectedProcessed")).toLong()
-            if (result.getLong("mediaStoreChanges") == 0L) assertEquals("Items read", processed, work.processed())
+            result.assertUndisturbed(processed, work)
         }
     }
 
@@ -73,9 +80,7 @@ class LargeLibraryDeviceTest {
             result.put("savedBefore", saved)
             verify(work, expected)
             // Without MediaStore generations (before Android 11) a scan cannot trust the earlier position.
-            if (result.getLong("mediaStoreChanges") == 0L) {
-                assertEquals("Items read", if (canResume) expected.items - saved else expected.items, work.processed())
-            }
+            result.assertUndisturbed(if (canResume) expected.items - saved else expected.items, work)
         }
     }
 
@@ -179,12 +184,51 @@ class LargeLibraryDeviceTest {
         put("waitedMs", waited)
         put("processed", info.processed())
         put("attempts", info.runAttemptCount)
-        // Android itself can change MediaStore during a scan, which then starts again. The totals must still be
-        // exact, but the number of items read is no longer predictable: the script rejects such a measurement.
         put("mediaStoreChanges", generation() - generation)
-        if (canResume && generation() != generation) put("changedMedia", changedSince(generation))
+        put("changedMedia", if (canResume) changedSince(generation) else 0)
         put("peakPssKb", peakPss).put("peakJavaHeapKb", peakHeap)
         return info
+    }
+
+    /**
+     * Only a changed photo or video may cause another attempt or a repeated read. The totals must be exact even
+     * then, but the script rejects the measurement because the number of items read is no longer predictable.
+     */
+    private fun JSONObject.assertUndisturbed(processed: Long, work: WorkInfo) {
+        if (getInt("changedMedia") > 0) return
+        assertEquals("Attempts", 1, work.runAttemptCount)
+        assertEquals("Items read", processed, work.processed())
+    }
+
+    /** Adds and removes a file that is neither a photo nor a video, about ten times a second. */
+    private fun <T> whileAddingFiles(block: () -> T): T {
+        val active = AtomicBoolean(true)
+        val before = generation()
+        val failure = AtomicReference<Throwable>()
+        val worker = thread(name = "unrelated-changes") {
+            runCatching {
+                while (active.get()) {
+                    val uri = requireNotNull(context.contentResolver.insert(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                        ContentValues().apply {
+                            put(MediaStore.MediaColumns.DISPLAY_NAME, "synthetic-live-${UUID.randomUUID()}.txt")
+                            put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+                            put(MediaStore.MediaColumns.IS_PENDING, 1)
+                        },
+                    ))
+                    context.contentResolver.delete(uri, null, null)
+                    Thread.sleep(100)
+                }
+            }.onFailure(failure::set)
+        }
+        try {
+            return block()
+        } finally {
+            active.set(false)
+            worker.join()
+            failure.get()?.let { throw AssertionError("The unrelated changes stopped", it) }
+            assertTrue("MediaStore did not change", generation() - before > 10)
+        }
     }
 
     private fun generation() =

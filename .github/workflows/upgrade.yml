@@ -417,6 +417,10 @@ jobs:
           instrument pausesAndResumesARealScan -e expectedPhotos "$photos" -e expectedVideos "$videos"
           instrument survivesRapidPauses -e expectedPhotos "$photos" -e expectedVideos "$videos"
           instrument waitsForAStoppedScan -e expectedPhotos "$photos" -e expectedVideos "$videos"
+          if [[ "${{ matrix.api }}" != 26 ]]; then
+            instrument ignoresUnrelatedMediaStoreChanges -e expectedPhotos "$photos" -e expectedVideos "$videos"
+            instrument findsAPhotoAddedDuringTheScan -e expectedPhotos "$photos" -e expectedVideos "$videos"
+          fi
           # The completed scan must survive a new process.
           launch_and_verify 2
           wait_for_node 'Scansione completata' scan-restored
