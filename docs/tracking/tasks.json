@@ -1337,12 +1337,12 @@
     "completedBy": null,
     "integratedBy": null,
     "rounds": 0,
-    "updatedAt": "2026-12-24T08:59:30.325Z",
+    "updatedAt": "2026-12-24T09:21:24.736Z",
     "issue": 12,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "7d7e0a5b16e775e4c96fe42857ae23c93ef81cc1",
     "pr": null,
-    "checkpoint": "Correzione pubblicata, prove locali riuscite. In corso suite e collaudo su emulatori",
+    "checkpoint": "Suite riuscita. Collaudo riuscito su API 26 e 35, interrotto su API 37 da adb. Ripetizione in corso",
     "reason": null,
     "review": null,
     "history": [
@@ -1369,6 +1369,15 @@
         "to": "IN_PROGRESS",
         "commit": "7d7e0a5b16e775e4c96fe42857ae23c93ef81cc1",
         "checkpoint": "Correzione pubblicata, prove locali riuscite. In corso suite e collaudo su emulatori"
+      },
+      {
+        "at": "2026-12-24T09:21:24.736Z",
+        "agent": "claude-108-a",
+        "command": "heartbeat",
+        "from": "IN_PROGRESS",
+        "to": "IN_PROGRESS",
+        "commit": "7d7e0a5b16e775e4c96fe42857ae23c93ef81cc1",
+        "checkpoint": "Suite riuscita. Collaudo riuscito su API 26 e 35, interrotto su API 37 da adb. Ripetizione in corso"
       }
     ]
   }
