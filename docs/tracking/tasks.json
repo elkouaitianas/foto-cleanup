@@ -727,7 +727,7 @@
     "rounds": 0,
     "rejections": 0,
     "updatedAt": "2026-12-24T19:58:16.361Z",
-    "issue": null,
+    "issue": 14,
     "branch": "claude/t-107-verifica-m1",
     "commit": null,
     "pr": null,
