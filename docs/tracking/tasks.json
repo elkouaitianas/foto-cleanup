@@ -1330,17 +1330,17 @@
     "deps": [
       "T-106"
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "owner": "claude-108-b",
     "developer": "claude-108-b",
     "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 0,
-    "updatedAt": "2026-12-24T11:26:41.995Z",
+    "updatedAt": "2026-12-24T11:54:51.381Z",
     "issue": 12,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": "a4f148bfab378a61eec01d8ac24db5b3f210575e",
+    "commit": "d8766c05bc019aea23d4d6f87ff14f035cdb6e13",
     "pr": null,
     "checkpoint": "Collaudo riuscito su API 35 e 37. Su API 26 il sistema dell'emulatore e' terminato nella prova di recupero. Due ripetizioni con diagnosi in corso",
     "reason": null,
@@ -1414,6 +1414,14 @@
         "from": "CLAIMED",
         "to": "IN_PROGRESS",
         "commit": "a4f148bfab378a61eec01d8ac24db5b3f210575e"
+      },
+      {
+        "at": "2026-12-24T11:54:51.381Z",
+        "agent": "claude-108-b",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "d8766c05bc019aea23d4d6f87ff14f035cdb6e13"
       }
     ]
   }
