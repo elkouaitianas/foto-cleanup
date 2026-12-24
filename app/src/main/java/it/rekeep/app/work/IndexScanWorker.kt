@@ -61,7 +61,7 @@ class IndexScanWorker(context: Context, parameters: WorkerParameters) :
 
     private fun failed(issue: ScanIssue): Result = Result.failure(workDataOf(ISSUE to issue.name))
 
-    private companion object {
+    internal companion object {
         val running = Mutex()
     }
 }

@@ -21,7 +21,10 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import it.rekeep.app.MainActivity
 import it.rekeep.app.R
+import it.rekeep.app.work.IndexScanWorker
+import it.rekeep.app.work.PROCESSED
 import it.rekeep.app.work.SCAN_WORK_NAME
+import it.rekeep.app.work.ScanCoordinator
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -49,12 +52,12 @@ class ScanFlowDeviceTest {
         @Suppress("DEPRECATION")
         val folder = File(Environment.getExternalStorageDirectory(), "Pictures/ReKeepFixture")
         val paths = names!!.split(",").flatMap { group ->
-            val (extension, count) = group.split(":")
-            List(count.toInt()) { "$folder/synthetic-${it.toString().padStart(4, '0')}.$extension" }
+            val (extension, first, count) = group.split(":")
+            List(count.toInt()) { "$folder/synthetic-${(first.toInt() + it).toString().padStart(5, '0')}.$extension" }
         }
         val scanned = CountDownLatch(paths.size)
         MediaScannerConnection.scanFile(compose.activity, paths.toTypedArray(), null) { _, _ -> scanned.countDown() }
-        assertTrue("${scanned.count} files left", scanned.await(180, TimeUnit.SECONDS))
+        assertTrue("${scanned.count} files left", scanned.await(900, TimeUnit.SECONDS))
     }
 
     @Test
@@ -70,21 +73,58 @@ class ScanFlowDeviceTest {
         // A fast device can finish before the tap. Start again from an empty index in that case.
         var paused = false
         for (attempt in 1..5) {
+            val earlier = workInfos().map { it.id }
             startAnyScan()
-            compose.waitUntil(TIMEOUT) { exists(R.string.scan_pause) || exists(R.string.scan_complete) }
+            // The screen can still show the earlier result, so follow the new work instead.
+            fun current() = workInfos().singleOrNull { it.id !in earlier }
+            compose.waitUntil(TIMEOUT) {
+                current()?.let { it.state.isFinished || exists(R.string.scan_pause) } == true
+            }
             if (exists(R.string.scan_pause)) {
                 runCatching { compose.onNode(text(R.string.scan_pause)).performScrollTo().performClick() }
             }
-            compose.waitUntil(TIMEOUT) { exists(R.string.scan_paused) || exists(R.string.scan_complete) }
-            paused = exists(R.string.scan_paused)
+            compose.waitUntil(TIMEOUT) { current()?.state?.isFinished == true }
+            paused = current()?.state == WorkInfo.State.CANCELLED
             if (paused) break
             compose.activity.deleteDatabase("rekeep-index.db")
         }
         assertTrue("The scan always finished before the pause", paused)
         assertEquals(listOf(WorkInfo.State.CANCELLED), works())
+        await(text(R.string.scan_paused))
 
         compose.onNode(text(R.string.scan_resume)).performScrollTo().performClick()
         awaitTotals(photos, videos)
+    }
+
+    /** Holds the turn of a stopped scan that has not closed the index yet. */
+    @Test
+    fun waitsForAStoppedScan() {
+        val (photos, videos) = expected()
+        assertTrue(IndexScanWorker.running.tryLock())
+        try {
+            startAnyScan()
+            compose.waitUntil(TIMEOUT) { works() == listOf(WorkInfo.State.RUNNING) }
+            Thread.sleep(5_000)
+            assertEquals(listOf(WorkInfo.State.RUNNING), works())
+            assertEquals(0L, workInfos().single().progress.getLong(PROCESSED, 0))
+        } finally {
+            IndexScanWorker.running.unlock()
+        }
+        awaitTotals(photos, videos)
+    }
+
+    @Test
+    fun survivesRapidPauses() {
+        val (photos, videos) = expected()
+        val coordinator = ScanCoordinator(compose.activity)
+        repeat(12) { round ->
+            coordinator.startOrResume()
+            Thread.sleep(40L + round * 25)
+            coordinator.pause()
+        }
+        coordinator.startOrResume()
+        awaitTotals(photos, videos)
+        assertEquals("Attempts", listOf(1), workInfos().map { it.runAttemptCount })
     }
 
     @Test
