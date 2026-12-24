@@ -20,7 +20,11 @@ disturbed=
 
 fail() {
   echo "$1" >&2
-  adb logcat -d 2>/dev/null | grep -E 'WM-|AndroidRuntime|ReKeep' | tail -n 80 >&2 || true
+  adb logcat -b all -d > "$output/failure-events.txt" 2>/dev/null || true
+  grep -E 'WM-|AndroidRuntime|ReKeep' "$output/failure-events.txt" | tail -n 80 >&2 || true
+  # Why the system itself or another process ended.
+  grep -E 'F DEBUG|F libc|Fatal signal|Watchdog|lowmemorykiller|lmkd|Zygote.*(exit|signal)|SYSTEM PROCESS|am_(crash|kill|proc_died|wtf)' \
+    "$output/failure-events.txt" | tail -n 80 >&2 || true
   adb exec-out screencap -p > "$output/failure.png" 2>/dev/null || true
   exit 1
 }
