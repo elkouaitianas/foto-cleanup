@@ -94,6 +94,44 @@ class LargeLibraryDeviceTest {
         Process.killProcess(Process.myPid())
     }
 
+    /** Holds the app open while the scan runs, until the script restarts the device or revokes the access. */
+    @Test
+    fun waitsForAnInterruption() {
+        val expected = expected()
+        ActivityScenario.launch(MainActivity::class.java)
+        val processed = awaitProgress(startScan(), expected.items / 4)
+        diedAt.writeText(processed.toString())
+        instrumentation.sendStatus(
+            0, Bundle().apply { putString(Instrumentation.REPORT_KEY_STREAMRESULT, "\nREKEEP-READY\n") },
+        )
+        Thread.sleep(120_000)
+        throw AssertionError("Nothing interrupted the scan")
+    }
+
+    /** The scan that Android stopped by revoking the access must end without totals. */
+    @Test
+    fun failsAfterTheAccessWasRevoked() {
+        assumeTrue(diedAt.exists())
+        val work = awaitEnd(works().single().id)
+        assertEquals(WorkInfo.State.FAILED, work.state)
+        assertEquals(mapOf(ISSUE to ScanIssue.ACCESS_CHANGED.name), work.outputData.keyValueMap)
+        assertTrue("Finished", indexRows("SELECT COUNT(*) FROM scan_checkpoint WHERE pending").single().toLong() > 0)
+    }
+
+    @Test
+    fun scansAgainAfterTheAccessReturned() {
+        val expected = expected()
+        val saved = diedAt.readText().toLong()
+        assertTrue("Stopped after $saved of ${expected.items}", saved in 1 until expected.items)
+        observed("revoked") { result ->
+            val work = result.measure { startScan() }
+            result.put("savedBefore", saved)
+            verify(work, expected)
+            assertRead(work, saved, expected)
+        }
+        diedAt.delete()
+    }
+
     @Test
     fun recoversAfterTheProcessDied() {
         val expected = expected()
@@ -105,13 +143,18 @@ class LargeLibraryDeviceTest {
             result.put("sinceProcessStartMs", SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime())
             result.put("savedBefore", saved)
             verify(work, expected)
-            if (canResume) {
-                assertTrue("Read ${work.processed()} after $saved", work.processed() in 1..expected.items - saved)
-            } else {
-                assertEquals("Items read", expected.items, work.processed())
-            }
+            assertTrue("The scan was not interrupted", work.runAttemptCount > 1)
+            assertRead(work, saved, expected)
         }
         diedAt.delete()
+    }
+
+    private fun assertRead(work: WorkInfo, saved: Long, expected: Expected) {
+        if (canResume) {
+            assertTrue("Read ${work.processed()} after $saved", work.processed() in 1..expected.items - saved)
+        } else {
+            assertEquals("Items read", expected.items, work.processed())
+        }
     }
 
     private class Expected(val photos: Long, val videos: Long, val photoBytes: Long, val videoBytes: Long) {

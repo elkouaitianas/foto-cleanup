@@ -17,6 +17,7 @@ extra="$output/extra/ReKeepFixture"
 # Photos with a lower number are no longer on the device.
 first_photo=0
 disturbed=
+starts=0
 
 fail() {
   echo "$1" >&2
@@ -143,9 +144,92 @@ run() {
   sed -n 's/^REKEEP //p' <<< "$result" | tee -a "$output/results.jsonl"
   passed "$result" || fail "$scenario: $result"
   # Photos or videos changed during the scan. Repeated first scans still give the totals and times.
-  if [[ "$scenario" != initial-* && "$scenario" != recovery ]] && ! grep -Eq '"changedMedia":0[,}]' <<< "$result"; then
+  if [[ "$scenario" != initial-* && "$scenario" != recovery && "$scenario" != revoked && "$scenario" != reboot ]] && ! grep -Eq '"changedMedia":0[,}]' <<< "$result"; then
     disturbed+=" $scenario"
   fi
+}
+
+# Prepare the screen and the log. A restart of the device undoes both.
+prepare_device() {
+  adb logcat -G 16M
+  adb shell svc power stayon true
+  adb shell input keyevent KEYCODE_WAKEUP
+  if (( api == 26 )); then
+    adb shell input keyevent KEYCODE_MENU
+  else
+    adb shell wm dismiss-keyguard
+  fi
+}
+
+# The same log must contain the starts of the app, so that a missing line really means no ANR.
+check_anr() {
+  local found
+  adb logcat -b events -d > "$output/$1"
+  found=$(grep -Ec "am_proc_start.*$app" "$output/$1" || true)
+  (( found > 0 )) || fail "The event log does not cover the test"
+  if grep -E "am_anr.*$app" "$output/$1"; then fail "The app stopped responding"; fi
+  starts=$(( starts + found ))
+  echo "No ANR across $found process starts"
+}
+
+# Wait until every pattern is on the dashboard of a newly opened app.
+await_screen() {
+  local pattern missing screen
+  adb shell am start -W -n "$app/.MainActivity" > /dev/null
+  for attempt in {1..20}; do
+    adb shell uiautomator dump /data/local/tmp/rekeep-ui.xml > /dev/null 2>&1 || true
+    screen=$(adb shell cat /data/local/tmp/rekeep-ui.xml || true)
+    missing=
+    for pattern in "$@"; do
+      grep -Eq "$pattern" <<< "$screen" || missing=yes
+    done
+    if [[ -z "$missing" ]]; then return; fi
+    sleep 1
+  done
+  fail "The dashboard does not show: $*"
+}
+
+# Start a scan with the app open, then run a command while it reads.
+interrupt_scan() {
+  local log="$output/interrupted.txt" pid
+  instrument work.LargeLibraryDeviceTest#waitsForAnInterruption -e expectedLibrary "$(reference)" > "$log" 2>&1 &
+  pid=$!
+  for attempt in {1..600}; do
+    if grep -Fq REKEEP-READY "$log"; then break; fi
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.1
+  done
+  grep -Fq REKEEP-READY "$log" || fail "The scan never started: $(cat "$log")"
+  "$@"
+  wait "$pid" || true
+  if grep -Eq '^OK|Nothing interrupted' "$log"; then fail "The scan was not interrupted: $(cat "$log")"; fi
+}
+
+revoke() {
+  if (( api < 33 )); then
+    adb shell pm revoke "$app" android.permission.READ_EXTERNAL_STORAGE
+  else
+    adb shell pm revoke "$app" android.permission.READ_MEDIA_IMAGES
+    adb shell pm revoke "$app" android.permission.READ_MEDIA_VIDEO
+  fi
+}
+
+boot_id() { timeout 10 adb shell cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -d '\r'; }
+
+restart_device() {
+  local before now
+  before=$(boot_id)
+  [[ -n "$before" ]] || fail "The device does not answer"
+  adb reboot
+  for attempt in {1..150}; do
+    sleep 2
+    now=$(boot_id) || true
+    if [[ -n "$now" && "$now" != "$before" && "$(property sys.boot_completed)" == 1 ]]; then
+      echo "The device restarted"
+      return
+    fi
+  done
+  fail "The device did not restart"
 }
 
 [[ ! -e "$output" ]] || { echo "Use a new output folder" >&2; exit 1; }
@@ -164,14 +248,7 @@ done
 mkdir -p "$output"
 api=$(property ro.build.version.sdk)
 
-adb logcat -G 16M
-adb shell svc power stayon true
-adb shell input keyevent KEYCODE_WAKEUP
-if (( api == 26 )); then
-  adb shell input keyevent KEYCODE_MENU
-else
-  adb shell wm dismiss-keyguard
-fi
+prepare_device
 adb install -r "$app_apk"
 adb install -r "$test_apk"
 
@@ -229,27 +306,32 @@ grep -Fq 'Process crashed' <<< "$result" || fail "The process did not die: $resu
 run recovery recoversAfterTheProcessDied
 
 # The dashboard shows the recovered result in one more new process.
-adb shell am start -W -n "$app/.MainActivity" > /dev/null
-shown=no
-for attempt in {1..20}; do
-  adb shell uiautomator dump /data/local/tmp/rekeep-ui.xml > /dev/null 2>&1 || true
-  screen=$(adb shell cat /data/local/tmp/rekeep-ui.xml || true)
-  if grep -Fq 'Scansione completata' <<< "$screen" &&
-    grep -Eq "text=\"${left:0:2}[^0-9]?${left:2} foto\"" <<< "$screen"; then
-    shown=yes
-    break
-  fi
-  sleep 1
-done
-[[ "$shown" == yes ]] || fail "The dashboard does not show the recovered totals"
+totals="text=\"${left:0:2}[^0-9]?${left:2} foto\""
+await_screen 'Scansione completata' "$totals"
 adb exec-out screencap -p > "$output/dashboard.png"
 
-# The same log must contain the starts of the app, so that a missing line really means no ANR.
-adb logcat -b events -d > "$output/events.txt"
-starts=$(grep -Ec "am_proc_start.*$app" "$output/events.txt" || true)
-(( starts > 0 )) || fail "The event log does not cover the test"
-if grep -E "am_anr.*$app" "$output/events.txt"; then fail "The app stopped responding"; fi
-echo "No ANR across $starts process starts"
+# Android ends the app when the user revokes the access while a scan reads.
+fresh_app
+interrupt_scan revoke
+await_screen 'stato revocato'
+if adb shell cat /data/local/tmp/rekeep-ui.xml | grep -Eq "Scansione completata|$totals"; then
+  fail "The dashboard shows totals without access"
+fi
+result=$(instrument work.LargeLibraryDeviceTest#failsAfterTheAccessWasRevoked) || true
+passed "$result" || fail "revoked: $result"
+grant
+run revoked scansAgainAfterTheAccessReturned
+check_anr events.txt
+
+# The restart also empties the log.
+fresh_app
+interrupt_scan restart_device
+prepare_device
+await_media
+run reboot recoversAfterTheProcessDied
+await_screen 'Scansione completata' "$totals"
+adb exec-out screencap -p > "$output/reboot.png"
+check_anr reboot-events.txt
 
 python3 - "$output" "$(property ro.build.fingerprint)" "$(adb shell cat /proc/cpuinfo | grep -c '^processor')" \
   "$(adb shell cat /proc/meminfo | awk '/MemTotal/ {print int($2 / 1024)}')" "$starts" <<'PY'

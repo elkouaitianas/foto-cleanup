@@ -16,7 +16,8 @@ La compressione video M7 segue M3. Ogni fase richiede conferma esplicita, anche 
 | M1 | [T-105 · Dashboard della scansione](tasks/T-105.md) | `android_worker` | T-104 |
 | M1 | [T-106 · Collaudo con 30.000 elementi sintetici](tasks/T-106.md) | `media_worker` | T-105 |
 | M1 | [T-108 · Scansione durante le modifiche di MediaStore](tasks/T-108.md) | `media_worker` | T-106 |
-| M1 | [T-107 · Verifica e chiusura M1](tasks/T-107.md) | `reviewer` | T-106, T-108 |
+| M1 | [T-109 · Esito della scansione dopo un giorno e senza memoria](tasks/T-109.md) | `android_worker` | T-108 |
+| M1 | [T-107 · Verifica e chiusura M1](tasks/T-107.md) | `reviewer` | T-106, T-108, T-109 |
 | M2 | [T-201 · Duplicati esatti](tasks/T-201.md) | `media_worker` | T-107 |
 | M2 | [T-202 · Screenshot, provenienza WhatsApp e video](tasks/T-202.md) | `media_worker` | T-201 |
 | M2 | [T-203 · Verifica categorie M2](tasks/T-203.md) | `reviewer` | T-202 |

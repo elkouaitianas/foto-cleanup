@@ -39,6 +39,7 @@ class IndexScanWorker(context: Context, parameters: WorkerParameters) :
                     ACCESS_KEY to requestedKey,
                     VOLUMES to report.volumes.signature(),
                     PROCESSED to report.processed,
+                    COMPLETED_AT to System.currentTimeMillis(),
                     PHOTO_COUNT to report.totals.photoCount,
                     VIDEO_COUNT to report.totals.videoCount,
                     PHOTO_BYTES to report.totals.photoBytes,

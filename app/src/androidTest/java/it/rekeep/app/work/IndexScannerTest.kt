@@ -114,6 +114,24 @@ class IndexScannerTest {
     }
 
     @Test
+    fun missingStorageIsNotAnEmptyGallery() = runBlocking {
+        source.items = listOf(row(1), row(2), row(3))
+        scanner.scan {}
+        source.mounted = false
+        try {
+            scanner.scan {}
+            fail("Expected missing storage")
+        } catch (_: MediaReadException.VolumeUnavailable) {
+            assertIndexMatchesSource()
+        }
+
+        source.mounted = true
+        source.items = emptyList()
+        source.generation = 2
+        assertEquals(0L, scanner.scan {}.totals.photoCount)
+    }
+
+    @Test
     fun cancelledScansNeverLeaveTheIndexLocked() = runBlocking {
         val name = "cancelled-scan-test.db"
         source.items = List(4_000) { row(it + 1L) }

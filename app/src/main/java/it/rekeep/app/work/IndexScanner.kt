@@ -35,6 +35,8 @@ internal class IndexScanner(
         if (coverages.values.all { it == null }) throw MediaReadException.AccessChanged()
 
         val volumes = source.volumes()
+        // Without storage there is nothing to read, which is not the same as an empty gallery.
+        if (volumes.isEmpty()) throw MediaReadException.VolumeUnavailable()
         val scopes = volumes.sorted().flatMap { volume ->
             coverages.mapNotNull { (kind, coverage) -> coverage?.let { MediaScope(volume, kind) to it } }
         }.toMap()
