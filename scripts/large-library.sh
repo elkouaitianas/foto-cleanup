@@ -94,18 +94,28 @@ fresh_app() {
   grant
 }
 
+# Restart adbd as "root" (user 0) or "unroot" (user 2000). The connection can close while it restarts.
+switch_user() {
+  local attempt
+  for attempt in {1..10}; do
+    adb "$1" || true
+    adb wait-for-device
+    if [[ "$(adb shell id -u | tr -d '\r')" == "$2" ]]; then return; fi
+    sleep 2
+  done
+  fail "adb $1 did not take effect"
+}
+
 # Copy a folder into Pictures as one archive. Copying each file through shared storage took 49 minutes on API 37.
 # The emulator image must allow root, which only this step uses.
 copy() {
   tar -C "$(dirname "$1")" -cf "$output/$2.tar" ReKeepFixture
   adb push "$output/$2.tar" "/data/local/tmp/$2.tar" | tail -n 1
-  adb root
-  adb wait-for-device
+  switch_user root 0
   adb shell "cd /data/media/0/Pictures && tar -xf /data/local/tmp/$2.tar &&
     chown -R media_rw:media_rw ReKeepFixture && chmod -R u+rwX,g+rwX,o-rwx ReKeepFixture &&
     restorecon -R ReKeepFixture"
-  adb unroot
-  adb wait-for-device
+  switch_user unroot 2000
 }
 
 # Register copied files. Android 8 has no shell command that scans a folder.
