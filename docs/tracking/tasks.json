@@ -1337,12 +1337,12 @@
     "completedBy": null,
     "integratedBy": null,
     "rounds": 0,
-    "updatedAt": "2026-12-24T08:53:43.560Z",
+    "updatedAt": "2026-12-24T08:59:30.325Z",
     "issue": 12,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": null,
+    "commit": "7d7e0a5b16e775e4c96fe42857ae23c93ef81cc1",
     "pr": null,
-    "checkpoint": null,
+    "checkpoint": "Correzione pubblicata, prove locali riuscite. In corso suite e collaudo su emulatori",
     "reason": null,
     "review": null,
     "history": [
@@ -1360,6 +1360,15 @@
         "command": "start",
         "from": "CLAIMED",
         "to": "IN_PROGRESS"
+      },
+      {
+        "at": "2026-12-24T08:59:30.325Z",
+        "agent": "claude-108-a",
+        "command": "heartbeat",
+        "from": "IN_PROGRESS",
+        "to": "IN_PROGRESS",
+        "commit": "7d7e0a5b16e775e4c96fe42857ae23c93ef81cc1",
+        "checkpoint": "Correzione pubblicata, prove locali riuscite. In corso suite e collaudo su emulatori"
       }
     ]
   }
