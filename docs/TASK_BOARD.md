@@ -1,12 +1,12 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2026-12-24 14:34 UTC · **10/32 integrati** · 1 disponibili · 0 inattivi
+Aggiornamento del 2026-12-24 19:58 UTC · **10/32 integrati** · 0 disponibili · 0 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
 ## Disponibili
 
-- **[T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md)** · reviewer · Verifica e chiusura M1
+Nessun task disponibile.
 
 ## Piano
 
@@ -21,7 +21,7 @@ Questo file è generato. Prima di scegliere un task esegui `npm run agent -- lis
 | M1 · [T-104](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-104.md) | [#4](https://github.com/elkouaitianas/foto-cleanup/issues/4) | DONE | sol-104-a | [T-102](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-102.md), [T-103](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-103.md) | media&#95;worker · Scansione incrementale e ripresa |
 | M1 · [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | [#5](https://github.com/elkouaitianas/foto-cleanup/issues/5) | DONE | claude-105-a | [T-104](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-104.md) | android&#95;worker · Dashboard della scansione |
 | M1 · [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | [#10](https://github.com/elkouaitianas/foto-cleanup/issues/10) | DONE | claude-106-a | [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | media&#95;worker · Collaudo con 30.000 elementi sintetici |
-| M1 · [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | — | TODO | — | [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md), [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | reviewer · Verifica e chiusura M1 |
+| M1 · [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | — | CLAIMED | claude-107-a | [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md), [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | reviewer · Verifica e chiusura M1 |
 | M2 · [T-201](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-201.md) | — | TODO · **APPROVAL PENDING** | — | [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | media&#95;worker · Duplicati esatti |
 | M2 · [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | — | TODO · **APPROVAL PENDING** | — | [T-201](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-201.md) | media&#95;worker · Screenshot, provenienza WhatsApp e video |
 | M2 · [T-203](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-203.md) | — | TODO · **APPROVAL PENDING** | — | [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | reviewer · Verifica categorie M2 |
@@ -58,7 +58,7 @@ Questo file è generato. Prima di scegliere un task esegui `npm run agent -- lis
 | [T-104](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-104.md) | sol-104-a | sol-104-a | astra-rev-104 | 2 | 1 | sol-104-a | codex-pm | — | 2026-12-23 07:53 |
 | [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | sol-105-a → claude-105-a | claude-105-a | claude-review-105-b | 2 | 1 | claude-105-a | codex-pm | [#9](https://github.com/elkouaitianas/foto-cleanup/pull/9) | 2026-12-23 20:31 |
 | [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | claude-106-a | claude-106-a | claude-review-106-a | 1 | 0 | claude-106-a | codex-pm | [#11](https://github.com/elkouaitianas/foto-cleanup/pull/11) | 2026-12-24 08:20 |
-| [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | — | — | — | — | 0 | — | — | — | 2026-12-23 07:39 |
+| [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | claude-107-a | claude-107-a | — | — | 0 | — | — | — | 2026-12-24 19:58 |
 | [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | claude-108-a → claude-108-b | claude-108-b | claude-review-108-a | 1 | 0 | claude-108-b | codex-pm | [#13](https://github.com/elkouaitianas/foto-cleanup/pull/13) | 2026-12-24 14:34 |
 
 ## Passaggi di consegne
@@ -74,6 +74,7 @@ Questo file è generato. Prima di scegliere un task esegui `npm run agent -- lis
 | [T-104](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-104.md) | codex/t-104 | — | — |
 | [T-105](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-105.md) | claude/gallant-wright-vhiq9r | PASS r2 di claude-review-105-b, sessione Claude scelta dall'utente al posto di Astra. Esito trascritto da claude-105-a su autorizzazione dell'utente. TalkBack provato dall'utente sulla build 22 | — |
 | [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | claude/gallant-wright-vhiq9r | PASS r1 di claude-review-106-a, sessione Claude scelta dall'utente come eccezione. Esito trascritto da claude-106-a su autorizzazione dell'utente. Rilievo medio 1 da correggere prima di chiudere M1 | — |
+| [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | claude/t-107-verifica-m1 | — | — |
 | [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | claude/gallant-wright-vhiq9r | PASS r1 di claude-review-108-a, sessione Claude scelta dall'utente come eccezione. Esito trascritto da claude-108-b su autorizzazione dell'utente. Sei rilievi bassi aperti | — |
 
 ## Attività per agente
@@ -86,6 +87,7 @@ Questo file è generato. Prima di scegliere un task esegui `npm run agent -- lis
 | astra-rev-104 | 0 | 0 | 1 | 0 | 0 |
 | claude-105-a | 0 | 1 | 0 | 1 | 0 |
 | claude-106-a | 0 | 1 | 0 | 1 | 0 |
+| claude-107-a | 1 | 1 | 0 | 0 | 0 |
 | claude-108-b | 0 | 1 | 0 | 1 | 0 |
 | claude-review-105-b | 0 | 0 | 1 | 0 | 0 |
 | claude-review-106-a | 0 | 0 | 1 | 0 | 0 |
