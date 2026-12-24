@@ -1330,14 +1330,14 @@
     "deps": [
       "T-106"
     ],
-    "status": "IN_REVIEW",
-    "owner": "claude-108-a",
-    "developer": "claude-108-a",
+    "status": "CLAIMED",
+    "owner": "claude-108-b",
+    "developer": "claude-108-b",
     "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 0,
-    "updatedAt": "2026-12-24T10:15:05.162Z",
+    "updatedAt": "2026-12-24T11:26:39.157Z",
     "issue": 12,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "a4f148bfab378a61eec01d8ac24db5b3f210575e",
@@ -1394,6 +1394,17 @@
         "command": "review",
         "from": "IN_PROGRESS",
         "to": "IN_REVIEW",
+        "commit": "a4f148bfab378a61eec01d8ac24db5b3f210575e"
+      },
+      {
+        "at": "2026-12-24T11:26:39.157Z",
+        "agent": "codex-pm",
+        "command": "reassign",
+        "from": "IN_REVIEW",
+        "approval": "OK-T-108-RIAPERTURA-2026-12-24",
+        "reason": "Prove dell'interfaccia fallite sul commit consegnato a4f148b. Stessa sessione Claude di claude-108-a",
+        "assignee": "claude-108-b",
+        "to": "CLAIMED",
         "commit": "a4f148bfab378a61eec01d8ac24db5b3f210575e"
       }
     ]
