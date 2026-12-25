@@ -1680,21 +1680,21 @@
     "deps": [
       "T-107"
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "owner": "claude-110-a",
     "developer": "claude-110-a",
-    "reviewer": "claude-110-r",
+    "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 1,
-    "updatedAt": "2026-12-25T21:24:15.560Z",
+    "updatedAt": "2026-12-25T21:54:23.040Z",
     "issue": 17,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": "126cd28f392787935a1aa0538c3e15296c02cc30",
+    "commit": "3abae6cac9d33f7f7a7f71623434633ce941d1d7",
     "pr": null,
     "checkpoint": "Corretti D1-D4 di r1, prove locali riuscite. Suite e collaudo in corso",
-    "reason": "FAIL r1, verbale d3c4e10: D1 errore di MediaStore chiude l'app, D2 righe selezionate perse con scheda scollegata. Registrato dal coordinatore su OK dell'utente",
-    "review": "docs/reviews/T-110-r1.md",
+    "reason": null,
+    "review": null,
     "history": [
       {
         "at": "2026-12-25T17:53:52.633Z",
@@ -1746,6 +1746,14 @@
         "to": "IN_PROGRESS",
         "commit": "126cd28f392787935a1aa0538c3e15296c02cc30",
         "checkpoint": "Corretti D1-D4 di r1, prove locali riuscite. Suite e collaudo in corso"
+      },
+      {
+        "at": "2026-12-25T21:54:23.040Z",
+        "agent": "claude-110-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "3abae6cac9d33f7f7a7f71623434633ce941d1d7"
       }
     ],
     "rejections": 1
