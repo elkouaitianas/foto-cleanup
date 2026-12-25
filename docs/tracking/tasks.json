@@ -726,12 +726,12 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-25T15:39:13.073Z",
+    "updatedAt": "2026-12-25T15:39:30.851Z",
     "issue": 14,
     "branch": "claude/t-107-verifica-m1-r2",
     "commit": "dab39a49e409bd237505e86ff084439af484ff19",
     "pr": null,
-    "checkpoint": "Suite riuscita su API 26, 35 e 37 in due run. Collaudo con 30.000 elementi in corso. Verbale r2 in stesura.",
+    "checkpoint": "Verbale r2 pubblicato: chiusura di M1 raccomandata, D3 e D7 da decidere prima di M2. Collaudo riuscito su API 26, 35 e 37. Decisione all'utente.",
     "reason": null,
     "review": null,
     "history": [
@@ -827,6 +827,15 @@
         "from": "IN_PROGRESS",
         "to": "IN_REVIEW",
         "commit": "dab39a49e409bd237505e86ff084439af484ff19"
+      },
+      {
+        "at": "2026-12-25T15:39:30.851Z",
+        "agent": "claude-107-b",
+        "command": "heartbeat",
+        "from": "IN_REVIEW",
+        "to": "IN_REVIEW",
+        "commit": "dab39a49e409bd237505e86ff084439af484ff19",
+        "checkpoint": "Verbale r2 pubblicato: chiusura di M1 raccomandata, D3 e D7 da decidere prima di M2. Collaudo riuscito su API 26, 35 e 37. Decisione all'utente."
       }
     ],
     "status": "IN_REVIEW",
