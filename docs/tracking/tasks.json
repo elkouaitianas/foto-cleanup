@@ -1688,7 +1688,7 @@
     "integratedBy": null,
     "rounds": 0,
     "updatedAt": "2026-12-25T17:53:55.128Z",
-    "issue": null,
+    "issue": 17,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": null,
     "pr": null,
