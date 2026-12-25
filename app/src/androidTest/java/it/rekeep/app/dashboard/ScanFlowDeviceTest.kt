@@ -175,8 +175,7 @@ class ScanFlowDeviceTest {
     @Test
     fun indexesOnlyWhatTheUserStillShows() {
         val (photos, videos) = expected()
-        fun rows() = runBlocking { IndexScanWorker.running.withLock { indexedMedia() } }
-        compose.waitUntil(TIMEOUT) { rows().size == photos + videos }
+        fun rows() = runBlocking { IndexScanWorker.running.withLock { indexedMedia() } }.sorted()
         val visible = if (photos + videos == 0) emptyList() else listOf(
             "IMAGE" to MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
             "VIDEO" to MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
@@ -184,8 +183,12 @@ class ScanFlowDeviceTest {
             requireNotNull(resolver.query(uri, arrayOf(MediaStore.MediaColumns._ID), null, null, null)).use {
                 buildList { while (it.moveToNext()) add("$kind:${it.getLong(0)}") }
             }
-        }
-        assertEquals(visible.sorted(), rows().sorted())
+        }.sorted()
+        val grants = MediaPermissions.read(compose.activity)
+        assertEquals("Visible with $grants", photos + videos, visible.size)
+        runCatching { compose.waitUntil(TIMEOUT) { rows() == visible } }
+        val rows = rows()
+        assertTrue("${rows.size} rows with $grants, visible $visible", rows == visible)
         assertFalse(exists(R.string.scan_complete))
     }
 

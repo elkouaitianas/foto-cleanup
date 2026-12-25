@@ -554,6 +554,9 @@ jobs:
             instrument scansTheVisibleGallery -e expectedPhotos "$photos" -e expectedVideos "$videos"
             "$adb" shell pm revoke "$app" android.permission.READ_MEDIA_IMAGES
             "$adb" shell pm revoke "$app" android.permission.READ_MEDIA_VIDEO
+            "$adb" shell dumpsys package "$app" | grep -E 'READ_MEDIA_[A-Z_]+: granted'
+            # The user picks the items again when leaving full access.
+            for id in "${photo_ids[@]:0:3}" "${video_ids[0]}"; do select_media "$id"; done
             instrument indexesOnlyWhatTheUserStillShows -e expectedPhotos 3 -e expectedVideos 1
             launch_and_verify 2
             wait_for_node 'L’accesso a foto e video può essere cambiato' access-narrowed
