@@ -1680,17 +1680,17 @@
     "deps": [
       "T-107"
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "owner": "claude-110-a",
     "developer": "claude-110-a",
     "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 0,
-    "updatedAt": "2026-12-25T18:07:45.504Z",
+    "updatedAt": "2026-12-25T18:50:44.501Z",
     "issue": 17,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": "c14c86c5064056de8626f1a97256c5a1ef2b4e11",
+    "commit": "49601b8fba28da40f700124fe2f82e3ebec6aa76",
     "pr": null,
     "checkpoint": "Codice pronto, prove locali riuscite. Suite e collaudo in corso su API 26, 35 e 37",
     "reason": null,
@@ -1719,6 +1719,14 @@
         "to": "IN_PROGRESS",
         "commit": "c14c86c5064056de8626f1a97256c5a1ef2b4e11",
         "checkpoint": "Codice pronto, prove locali riuscite. Suite e collaudo in corso su API 26, 35 e 37"
+      },
+      {
+        "at": "2026-12-25T18:50:44.501Z",
+        "agent": "claude-110-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "49601b8fba28da40f700124fe2f82e3ebec6aa76"
       }
     ]
   }
