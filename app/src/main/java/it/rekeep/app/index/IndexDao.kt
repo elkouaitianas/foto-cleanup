@@ -74,14 +74,26 @@ abstract class IndexDao {
     protected abstract suspend fun deleteCheckpoint(volume: String, kind: MediaKind)
 
     /**
-     * Removes [ids], or the whole collection, after the user withdrew the access to them. Without its
-     * checkpoint the next scan reads the collection from the start instead of trusting what is left.
+     * Removes the whole collection after the user withdrew the access to it. Without its checkpoint
+     * the next scan reads it from the start.
      */
     @Transaction
-    open suspend fun forget(volume: String, kind: MediaKind, ids: List<Long>?) {
-        if (ids == null) deleteCollection(volume, kind)
-        else ids.chunked(MAX_ARGUMENTS).forEach { deleteRows(volume, kind, it) }
+    open suspend fun forget(volume: String, kind: MediaKind) {
+        deleteCollection(volume, kind)
         deleteCheckpoint(volume, kind)
+    }
+
+    /**
+     * Removes the [hidden] items of a collection just compared with the selection. The new checkpoint records
+     * that only selected items are left, and still makes the next scan read the collection from the start.
+     */
+    @Transaction
+    open suspend fun keepSelection(volume: String, kind: MediaKind, hidden: List<Long>, token: String) {
+        hidden.chunked(MAX_ARGUMENTS).forEach { deleteRows(volume, kind, it) }
+        writeCheckpoint(ScanCheckpoint(
+            volume = volume, kind = kind, scope = SELECTED_SCAN_SCOPE, mediaStoreVersion = null,
+            targetGeneration = null, completedGeneration = null, reconciliationToken = token, full = false,
+        ))
     }
 
     /**

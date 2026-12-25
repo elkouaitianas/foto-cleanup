@@ -70,8 +70,12 @@ class MediaStoreSource internal constructor(private val backend: MediaStoreBacke
         backend.count(scope).withCursor { it.count.toLong() }
     }
 
-    override fun readGrantedUri(uri: Uri): GrantedMedia? = protectAccess {
+    override fun readGrantedUri(uri: Uri): GrantedMedia? {
         require(uri.scheme == ContentResolver.SCHEME_CONTENT)
+        return protectAccess { readUri(uri) }
+    }
+
+    private fun readUri(uri: Uri): GrantedMedia? {
         if (!backend.hasUriGrant(uri)) throw MediaReadException.AccessChanged()
         val media = backend.grantedUri(uri).withCursor { cursor ->
             if (!cursor.moveToFirst()) null else {
@@ -80,7 +84,7 @@ class MediaStoreSource internal constructor(private val backend: MediaStoreBacke
             }
         }
         if (!backend.hasUriGrant(uri)) throw MediaReadException.AccessChanged()
-        media
+        return media
     }
 
     private fun <T> readCollection(scope: MediaScope, read: (MediaCoverage) -> T): T = protectAccess {
@@ -118,10 +122,13 @@ class MediaStoreSource internal constructor(private val backend: MediaStoreBacke
         }
     }
 
+    /** The provider runs in another process and can fail in many ways, for example before it attaches a volume. */
     private inline fun <T> protectAccess(operation: () -> T): T = try {
         operation()
     } catch (failure: SecurityException) {
         throw MediaReadException.AccessChanged(failure)
+    } catch (failure: RuntimeException) {
+        throw MediaReadException.ProviderFailed(failure)
     }
 
     private inline fun <T> Cursor?.withCursor(block: (Cursor) -> T): T =

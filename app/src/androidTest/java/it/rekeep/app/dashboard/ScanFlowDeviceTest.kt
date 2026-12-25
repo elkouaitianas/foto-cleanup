@@ -192,6 +192,34 @@ class ScanFlowDeviceTest {
         assertFalse(exists(R.string.scan_complete))
     }
 
+    /** Only the comparison before a scan can remove this row: nothing else reads a detached volume. */
+    @Test
+    fun aScanAlsoForgetsWhatIsNoLongerShown() {
+        val (photos, videos) = expected()
+        awaitTotals(photos, videos)
+        // The comparison made on opening the app must not be the one that removes the row.
+        Thread.sleep(3_000)
+        runBlocking {
+            IndexScanWorker.running.withLock {
+                val database = ReKeepIndexDatabase.open(compose.activity)
+                try {
+                    database.openHelper.writableDatabase.execSQL(
+                        "INSERT INTO indexed_media (volume, id, kind, reconciliationToken) " +
+                            "VALUES ('detached-card', 1, 'IMAGE', 'earlier')",
+                    )
+                } finally {
+                    database.close()
+                }
+                assertEquals(photos + videos + 1, indexedMedia().size)
+            }
+        }
+        val earlier = workInfos().single().id
+        startAnyScan()
+        compose.waitUntil(TIMEOUT) { workInfos().all { it.id != earlier && it.state == WorkInfo.State.SUCCEEDED } }
+        awaitTotals(photos, videos)
+        assertEquals(photos + videos, runBlocking { IndexScanWorker.running.withLock { indexedMedia() } }.size)
+    }
+
     private fun returnToTheApp() {
         compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)

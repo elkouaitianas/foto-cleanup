@@ -132,21 +132,24 @@ class IndexDatabaseTest {
 
     /** More rows than SQLite accepts as arguments of one statement. */
     @Test
-    fun forgetsManyRowsTogetherWithTheirCheckpoint() = runBlocking {
+    fun keepsOnlyTheSelectedRowsAmongMany() = runBlocking {
         val dao = database.indexDao()
         val image = scan("external_primary", "image")
         val video = scan("external_primary", "video", MediaKind.VIDEO)
         complete(dao, image, List(2_500) { row(image, it + 1L, 1) })
         complete(dao, video, listOf(row(video, 9_000, 1)))
 
-        dao.forget(image.volume, MediaKind.IMAGE, List(2_499) { it + 1L })
+        dao.keepSelection(image.volume, MediaKind.IMAGE, List(2_499) { it + 1L }, "selection")
         assertEquals(listOf(2_500L), dao.ids(image.volume, MediaKind.IMAGE))
-        assertEquals(null, dao.checkpoint(image.volume, MediaKind.IMAGE))
+        val checkpoint = requireNotNull(dao.checkpoint(image.volume, MediaKind.IMAGE))
+        assertEquals(SELECTED_SCAN_SCOPE, checkpoint.scope)
+        assertTrue(checkpoint.pending)
         assertEquals(listOf(9_000L), dao.ids(video.volume, MediaKind.VIDEO))
         assertFalse(requireNotNull(dao.checkpoint(video.volume, MediaKind.VIDEO)).pending)
 
-        dao.forget(video.volume, MediaKind.VIDEO, null)
+        dao.forget(video.volume, MediaKind.VIDEO)
         assertEquals(emptyList<String>(), dao.volumes(MediaKind.VIDEO))
+        assertEquals(null, dao.checkpoint(video.volume, MediaKind.VIDEO))
     }
 
     private fun scan(volume: String, token: String, kind: MediaKind = MediaKind.IMAGE) =

@@ -2,7 +2,6 @@ package it.rekeep.app.work
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.database.SQLException
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
@@ -17,6 +16,7 @@ import it.rekeep.app.permissions.MediaAccess
 import it.rekeep.app.permissions.MediaPermissions
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -98,10 +98,10 @@ class ScanCoordinator(context: Context) {
             } finally {
                 database.close()
             }
-        } catch (_: MediaReadException) {
-            // The gallery cannot be compared now.
-        } catch (_: SQLException) {
-            // For example, no space is left.
+        } catch (stop: CancellationException) {
+            throw stop
+        } catch (_: Exception) {
+            // The gallery cannot be read now or the index cannot be written. Nothing here may close the app.
         }
         access.indexEpoch() != before
     }

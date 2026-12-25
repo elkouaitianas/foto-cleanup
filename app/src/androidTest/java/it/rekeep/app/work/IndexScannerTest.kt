@@ -196,6 +196,48 @@ class IndexScannerTest {
     }
 
     @Test
+    fun keepsWhatIsStillSelectedOnACardDetachedAfterAComparison() = runBlocking {
+        source.card = true
+        source.items = listOf(row(1), row(2), row(3))
+        select(row(1), row(2), row(3))
+        scanner.scan {}
+        select(row(1), row(2))
+        assertEquals(2, prune())
+        source.card = false
+        assertEquals(0, prune())
+        assertEquals(List(2) { listOf("IMAGE:1:1", "IMAGE:2:2") }.flatten().sorted(), indexRows())
+
+        // The same after full access, also when nothing had to be removed, and with no storage at all.
+        access = FULL
+        source.coverage = MediaCoverage.FULL
+        source.card = true
+        scanner.scan {}
+        select(row(1), row(2))
+        assertEquals(0, prune())
+        source.mounted = false
+        assertEquals(0, prune())
+        assertEquals(4, indexRows().size)
+
+        source.mounted = true
+        assertEquals(4L, scanner.scan {}.totals.photoCount)
+    }
+
+    /** Before T-110 a scan of a selection could keep other rows. They cannot be told apart on a detached card. */
+    @Test
+    fun doesNotTrustTheSelectionOfAnEarlierVersion() = runBlocking {
+        source.card = true
+        select(row(1))
+        scanner.scan {}
+        database.openHelper.writableDatabase.execSQL("UPDATE scan_checkpoint SET scope = 'SELECTED'")
+        source.card = false
+        assertEquals("Photos and videos of the card", 2, prune())
+        assertIndexMatchesSource()
+        source.mounted = false
+        assertEquals(0, prune())
+        assertEquals(1, indexRows().size)
+    }
+
+    @Test
     fun aFailedComparisonRemovesNothing() = runBlocking {
         source.items = listOf(row(1), row(2))
         scanner.scan {}

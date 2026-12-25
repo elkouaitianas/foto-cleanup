@@ -8,6 +8,7 @@ import it.rekeep.app.media.MediaKind
 import it.rekeep.app.media.MediaScope
 import it.rekeep.app.media.MediaSource
 import it.rekeep.app.permissions.MediaAccess
+import java.util.UUID
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
@@ -40,17 +41,23 @@ internal class IndexPruner(
             if (volume in mounted) {
                 val visible = source.visibleIds(MediaScope(volume, kind)).toHashSet()
                 val hidden = dao.ids(volume, kind.indexed()).filterNot(visible::contains)
-                if (hidden.isNotEmpty()) remove(volume, kind.indexed(), hidden)
-            } else if (dao.checkpoint(volume, kind.indexed())?.scope != SELECTED_SCAN_SCOPE) {
-                // Read with a wider access than the current one, and impossible to compare now.
+                if (hidden.isEmpty() && holdsOnlySelected(volume, kind)) continue
+                if (hidden.isNotEmpty()) beforeRemoval()
+                // Later the volume can be detached, and nothing else would tell that these rows were compared.
+                dao.keepSelection(volume, kind.indexed(), hidden, UUID.randomUUID().toString())
+            } else if (!holdsOnlySelected(volume, kind)) {
+                // Perhaps read with a wider access than the current one, and impossible to compare now.
                 remove(volume, kind.indexed())
             }
         }
     }
 
-    private suspend fun remove(volume: String, kind: IndexKind, ids: List<Long>? = null) {
+    private suspend fun holdsOnlySelected(volume: String, kind: MediaKind): Boolean =
+        dao.checkpoint(volume, kind.indexed())?.scope == SELECTED_SCAN_SCOPE
+
+    private suspend fun remove(volume: String, kind: IndexKind) {
         beforeRemoval()
-        dao.forget(volume, kind, ids)
+        dao.forget(volume, kind)
     }
 }
 
