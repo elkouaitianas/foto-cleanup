@@ -20,6 +20,7 @@
     <string name="scan_running">Scansione in corso</string>
     <string name="scan_paused">Scansione in pausa</string>
     <string name="scan_complete">Scansione completata</string>
+    <string name="scan_completed_at">Conteggi aggiornati: %1$s</string>
     <string name="issue_access">L’accesso a foto e video può essere cambiato. Ripeti la scansione per aggiornare i conteggi.</string>
     <string name="issue_volume">La memoria del dispositivo è cambiata. Verifica che la scheda sia inserita e riprova.</string>
     <string name="issue_source">Non è stato possibile leggere la galleria. Riprova.</string>

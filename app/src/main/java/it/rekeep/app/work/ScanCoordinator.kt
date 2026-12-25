@@ -11,6 +11,7 @@ import it.rekeep.app.media.MediaStoreSource
 import it.rekeep.app.permissions.MediaAccess
 import it.rekeep.app.permissions.MediaPermissions
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +35,8 @@ data class ScanState(
     val processed: Long = 0,
     val totals: ScanTotals? = null,
     val issue: ScanIssue? = null,
+    /** When the totals were read, in milliseconds. Null for scans made before this value was saved. */
+    val completedAt: Long? = null,
 )
 
 class ScanCoordinator(context: Context) {
@@ -53,6 +56,8 @@ class ScanCoordinator(context: Context) {
         val request = OneTimeWorkRequestBuilder<IndexScanWorker>()
             .addTag(ACCESS_TAG + key)
             .setInputData(workDataOf(ACCESS_KEY to key))
+            // The outcome lives only here. By default WorkManager deletes it after one day.
+            .keepResultsForAtLeast(KEEP_DAYS, TimeUnit.DAYS)
             .build()
         manager.enqueueUniqueWork(SCAN_WORK_NAME, ExistingWorkPolicy.KEEP, request)
     }
@@ -100,7 +105,7 @@ class ScanCoordinator(context: Context) {
         } catch (_: MediaReadException) {
             return ScanState(ScanStatus.FAILED, issue = ScanIssue.SOURCE_UNAVAILABLE)
         }
-        if (output.getString(VOLUMES) != volumes) {
+        if (volumes.isEmpty() || output.getString(VOLUMES) != volumes) {
             return ScanState(ScanStatus.FAILED, issue = ScanIssue.VOLUME_CHANGED)
         }
         return ScanState(
@@ -112,10 +117,12 @@ class ScanCoordinator(context: Context) {
                 photoBytes = output.getLong(PHOTO_BYTES, 0),
                 videoBytes = output.getLong(VIDEO_BYTES, 0),
             ),
+            completedAt = output.getLong(COMPLETED_AT, 0).takeIf { it > 0 },
         )
     }
 
     private companion object {
+        const val KEEP_DAYS = 36_500L
         val refreshes = MutableStateFlow(0L)
     }
 }
@@ -147,6 +154,7 @@ internal const val ACCESS_KEY = "access"
 internal const val VOLUMES = "volumes"
 internal const val PROCESSED = "processed"
 internal const val ISSUE = "issue"
+internal const val COMPLETED_AT = "completed_at"
 internal const val PHOTO_COUNT = "photo_count"
 internal const val VIDEO_COUNT = "video_count"
 internal const val PHOTO_BYTES = "photo_bytes"

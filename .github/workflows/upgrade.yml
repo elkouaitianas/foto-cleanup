@@ -113,12 +113,15 @@ jobs:
 
           # Unlock once, before ReKeep starts. With the app in the foreground, MENU opens an
           # empty options panel on API 26 that takes focus and hides the UI from uiautomator.
-          "$adb" shell input keyevent KEYCODE_WAKEUP
-          if [[ "${{ matrix.api }}" == 26 ]]; then
-            "$adb" shell input keyevent KEYCODE_MENU
-          else
-            "$adb" shell wm dismiss-keyguard
-          fi
+          unlock_screen() {
+            "$adb" shell input keyevent KEYCODE_WAKEUP
+            if [[ "${{ matrix.api }}" == 26 ]]; then
+              "$adb" shell input keyevent KEYCODE_MENU
+            else
+              "$adb" shell wm dismiss-keyguard
+            fi
+          }
+          unlock_screen
 
           dump_ui() {
             local destination="$1"
@@ -421,10 +424,38 @@ jobs:
             instrument ignoresUnrelatedMediaStoreChanges -e expectedPhotos "$photos" -e expectedVideos "$videos"
             instrument findsAPhotoAddedDuringTheScan -e expectedPhotos "$photos" -e expectedVideos "$videos"
           fi
+          # WorkManager deletes finished works after a day, but the result of the scan must stay.
+          instrument agesTheFinishedScan -e expectedPhotos "$photos" -e expectedVideos "$videos"
+          instrument keepsAnOldScan -e expectedPhotos "$photos" -e expectedVideos "$videos"
           # The completed scan must survive a new process.
           launch_and_verify 2
           wait_for_node 'Scansione completata' scan-restored
           screenshot scan-complete
+
+          # It must also survive a restart of the device.
+          boot_id() { timeout 10 "$adb" shell cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -d '\r'; }
+          first_boot=$(boot_id)
+          [[ -n "$first_boot" ]]
+          # A slow emulator can report that System UI does not answer, on top of the app.
+          "$adb" shell settings put global hide_error_dialogs 1
+          "$adb" reboot
+          restarted=no
+          for attempt in {1..150}; do
+            sleep 2
+            this_boot=$(boot_id) || true
+            if [[ -n "$this_boot" && "$this_boot" != "$first_boot" ]] &&
+              [[ $("$adb" shell getprop sys.boot_completed | tr -d '\r') == 1 ]] &&
+              [[ $(media_count images 2>/dev/null) == "$photos" ]]; then
+              restarted=yes
+              break
+            fi
+          done
+          [[ "$restarted" == yes ]]
+          unlock_screen
+          launch_and_verify 2
+          wait_for_node 'Scansione completata' scan-after-restart
+          wait_for_node "${photos:0:1},${photos:1} foto" totals-after-restart
+          screenshot scan-after-restart
 
           if [[ "${{ matrix.api }}" != 26 ]]; then
             # A new storage volume invalidates the totals until the scan is repeated.
@@ -441,6 +472,11 @@ jobs:
             done
             "$adb" shell sm list-volumes public | grep ' mounted '
             "$adb" shell input keyevent KEYCODE_HOME
+            # Just after a restart the launcher opens late, and would then cover the app.
+            for attempt in {1..30}; do
+              if "$adb" shell dumpsys window | grep mCurrentFocus | grep -i launcher; then break; fi
+              sleep 1
+            done
             launch_and_verify 2
             wait_for_node 'La memoria del dispositivo' volume-issue
             absent_node 'Scansione completata'

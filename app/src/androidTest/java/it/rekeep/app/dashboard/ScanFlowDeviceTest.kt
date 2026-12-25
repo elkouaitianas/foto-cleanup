@@ -2,6 +2,7 @@ package it.rekeep.app.dashboard
 
 import android.Manifest.permission
 import android.content.ContentValues
+import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
 import android.media.MediaScannerConnection
 import android.net.Uri
@@ -22,6 +23,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import it.rekeep.app.MainActivity
@@ -180,6 +183,34 @@ class ScanFlowDeviceTest {
         }
     }
 
+    /**
+     * Makes the finished scan look 400 days old, together with a finished work that has no retention.
+     * [keepsAnOldScan] must run next in a new process, because WorkManager cleans up when it opens its database.
+     */
+    @Test
+    fun agesTheFinishedScan() {
+        val (photos, videos) = expected()
+        awaitTotals(photos, videos)
+        val control = OneTimeWorkRequestBuilder<IndexScanWorker>().build()
+        WorkManager.getInstance(compose.activity).enqueueUniqueWork(CONTROL_WORK, ExistingWorkPolicy.REPLACE, control)
+        compose.waitUntil(TIMEOUT) { workInfos(CONTROL_WORK).singleOrNull()?.state == WorkInfo.State.FAILED }
+
+        val file = File(compose.activity.noBackupFilesDir, "androidx.work.workdb")
+        val flags = SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING
+        SQLiteDatabase.openDatabase(file.path, null, flags).use { database ->
+            database.compileStatement("UPDATE workspec SET last_enqueue_time = last_enqueue_time - 34560000000").use {
+                assertEquals("Aged works", 2, it.executeUpdateDelete())
+            }
+        }
+    }
+
+    @Test
+    fun keepsAnOldScan() {
+        val (photos, videos) = expected()
+        assertEquals("WorkManager did not clean up", emptyList<WorkInfo>(), workInfos(CONTROL_WORK))
+        awaitTotals(photos, videos)
+    }
+
     private val resolver get() = compose.activity.contentResolver
 
     private fun withScanner(block: suspend (IndexScanner) -> Unit) {
@@ -251,8 +282,8 @@ class ScanFlowDeviceTest {
 
     private fun works() = workInfos().map { it.state }
 
-    private fun workInfos() = WorkManager.getInstance(compose.activity)
-        .getWorkInfosForUniqueWork(SCAN_WORK_NAME).get()
+    private fun workInfos(name: String = SCAN_WORK_NAME) = WorkManager.getInstance(compose.activity)
+        .getWorkInfosForUniqueWork(name).get()
 
     private fun await(matcher: SemanticsMatcher) = try {
         compose.waitUntilExactlyOneExists(matcher, TIMEOUT)
@@ -272,5 +303,6 @@ class ScanFlowDeviceTest {
 
     private companion object {
         const val TIMEOUT = 60_000L
+        const val CONTROL_WORK = "retention-control"
     }
 }

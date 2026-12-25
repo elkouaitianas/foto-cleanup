@@ -1,5 +1,6 @@
 package it.rekeep.app.dashboard
 
+import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
@@ -89,6 +90,7 @@ private fun ScanStatusContent(access: MediaAccess, scan: ScanState, actions: Sca
         ScanStatus.FAILED -> Action(R.string.scan_retry, actions.retry)
         ScanStatus.COMPLETE -> {
             scan.totals?.let { Totals(access, it) }
+            scan.completedAt?.let { DetailText(stringResource(R.string.scan_completed_at, dateText(it))) }
             SecondaryAction(R.string.scan_update, actions.start)
         }
     }
@@ -112,6 +114,13 @@ private fun Total(count: Int, value: Long, bytes: Long) {
 @Composable
 private fun countText(plural: Int, value: Long): String =
     pluralStringResource(plural, value.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), value)
+
+@Composable
+private fun dateText(time: Long): String = DateUtils.formatDateTime(
+    LocalContext.current,
+    time,
+    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_SHOW_TIME,
+)
 
 @Composable
 private fun Action(@StringRes label: Int, onClick: () -> Unit) {

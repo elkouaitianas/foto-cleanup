@@ -181,6 +181,17 @@ class ScanDashboardTest {
     }
 
     @Test
+    fun totalsSayWhenTheyWereRead() {
+        val label = text(R.string.scan_completed_at).substringBefore("%")
+        scan = ScanState(ScanStatus.COMPLETE, totals = totals)
+        compose.onNode(hasText(label, substring = true)).assertDoesNotExist()
+
+        scan = ScanState(ScanStatus.COMPLETE, totals = totals, completedAt = 1_000_000_000_000)
+        compose.onNode(hasText(label, substring = true) and hasText("2001", substring = true))
+            .performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun noTextIsClippedAtDoubleSizeOnANarrowScreen() {
         fontScale = 2f
         narrow = true
@@ -191,7 +202,7 @@ class ScanDashboardTest {
             ScanState(ScanStatus.QUEUED),
             ScanState(ScanStatus.RUNNING, processed = 1_234_567),
             ScanState(ScanStatus.PAUSED),
-            ScanState(ScanStatus.COMPLETE, totals = large),
+            ScanState(ScanStatus.COMPLETE, totals = large, completedAt = 1_000_000_000_000),
         ) + ScanIssue.entries.map { ScanState(ScanStatus.FAILED, issue = it) }
         val scopes = listOf(
             full,
