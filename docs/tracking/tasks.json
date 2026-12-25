@@ -1514,12 +1514,12 @@
     "completedBy": null,
     "integratedBy": null,
     "rounds": 0,
-    "updatedAt": "2026-12-24T23:08:15.685Z",
+    "updatedAt": "2026-12-25T11:37:47.860Z",
     "issue": 15,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "83f6afd1a6a6e5953552fdebc36ec9f2b26f534f",
     "pr": null,
-    "checkpoint": "Suite verde due volte su API 26, 35 e 37. Corretto lo script che riavviava prima della scansione. Collaudo da ripetere",
+    "checkpoint": "PASS r1 di claude-review-109-a, sessione Claude scelta dall'utente come eccezione. Esito trascritto da claude-109-a su autorizzazione dell'utente. Dieci rilievi non bloccanti aperti",
     "reason": null,
     "review": null,
     "history": [
@@ -1561,6 +1561,15 @@
         "from": "IN_PROGRESS",
         "to": "IN_REVIEW",
         "commit": "83f6afd1a6a6e5953552fdebc36ec9f2b26f534f"
+      },
+      {
+        "at": "2026-12-25T11:37:47.860Z",
+        "agent": "claude-109-a",
+        "command": "heartbeat",
+        "from": "IN_REVIEW",
+        "to": "IN_REVIEW",
+        "commit": "83f6afd1a6a6e5953552fdebc36ec9f2b26f534f",
+        "checkpoint": "PASS r1 di claude-review-109-a, sessione Claude scelta dall'utente come eccezione. Esito trascritto da claude-109-a su autorizzazione dell'utente. Dieci rilievi non bloccanti aperti"
       }
     ]
   }
