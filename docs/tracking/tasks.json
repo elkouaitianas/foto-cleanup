@@ -890,7 +890,8 @@
     "role": "media_worker",
     "milestone": "M2",
     "deps": [
-      "T-107"
+      "T-107",
+      "T-110"
     ]
   },
   {
@@ -1670,5 +1671,30 @@
         "commit": "83f6afd1a6a6e5953552fdebc36ec9f2b26f534f"
       }
     ]
+  },
+  {
+    "id": "T-110",
+    "title": "Indice e risultati con accesso parziale o revocato",
+    "role": "android_worker",
+    "milestone": "M1",
+    "deps": [
+      "T-107"
+    ],
+    "status": "TODO",
+    "owner": null,
+    "developer": null,
+    "reviewer": null,
+    "completedBy": null,
+    "integratedBy": null,
+    "rounds": 0,
+    "updatedAt": null,
+    "issue": null,
+    "branch": null,
+    "commit": null,
+    "pr": null,
+    "checkpoint": null,
+    "reason": null,
+    "review": null,
+    "history": []
   }
 ]
