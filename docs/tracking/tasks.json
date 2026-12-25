@@ -1507,14 +1507,14 @@
     "deps": [
       "T-108"
     ],
-    "status": "PR_OPEN",
+    "status": "DONE",
     "owner": "claude-109-a",
     "developer": "claude-109-a",
     "reviewer": "claude-review-109-a",
     "completedBy": "claude-109-a",
-    "integratedBy": null,
+    "integratedBy": "codex-pm",
     "rounds": 1,
-    "updatedAt": "2026-12-25T11:37:54.841Z",
+    "updatedAt": "2026-12-25T12:12:30.532Z",
     "issue": 15,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "83f6afd1a6a6e5953552fdebc36ec9f2b26f534f",
@@ -1588,6 +1588,14 @@
         "to": "PR_OPEN",
         "commit": "83f6afd1a6a6e5953552fdebc36ec9f2b26f534f",
         "pr": 16
+      },
+      {
+        "at": "2026-12-25T12:12:30.532Z",
+        "agent": "codex-pm",
+        "command": "done",
+        "from": "PR_OPEN",
+        "to": "DONE",
+        "commit": "83f6afd1a6a6e5953552fdebc36ec9f2b26f534f"
       }
     ]
   }
