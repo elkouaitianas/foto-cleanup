@@ -15,7 +15,7 @@ import kotlinx.coroutines.withContext
 class IndexScanWorker(context: Context, parameters: WorkerParameters) :
     CoroutineWorker(context, parameters) {
 
-    // WorkManager can start the next scan while a stopped one is still closing the index.
+    // WorkManager can start the next scan while a stopped one is still closing the index. Pruning waits too.
     override suspend fun doWork(): Result = running.withLock { scan() }
 
     private suspend fun scan(): Result = withContext(Dispatchers.IO) {
@@ -24,8 +24,10 @@ class IndexScanWorker(context: Context, parameters: WorkerParameters) :
         try {
             val database = ReKeepIndexDatabase.open(applicationContext)
             try {
+                val source = MediaStoreSource(applicationContext)
+                IndexPruner(source, database.indexDao(), access::grants, access::invalidateResults).prune()
                 val scanner = IndexScanner(
-                    MediaStoreSource(applicationContext),
+                    source,
                     database.indexDao(),
                     access = {
                         val grants = access.grants()
@@ -38,6 +40,8 @@ class IndexScanWorker(context: Context, parameters: WorkerParameters) :
                 Result.success(workDataOf(
                     ACCESS_KEY to requestedKey,
                     VOLUMES to report.volumes.signature(),
+                    SELECTION to report.selection,
+                    INDEX_EPOCH to access.indexEpoch(),
                     PROCESSED to report.processed,
                     COMPLETED_AT to System.currentTimeMillis(),
                     PHOTO_COUNT to report.totals.photoCount,

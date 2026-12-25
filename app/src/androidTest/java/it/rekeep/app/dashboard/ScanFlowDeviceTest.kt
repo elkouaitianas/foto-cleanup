@@ -2,12 +2,14 @@ package it.rekeep.app.dashboard
 
 import android.Manifest.permission
 import android.content.ContentValues
+import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
+import android.text.format.DateUtils
 import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -32,6 +34,7 @@ import it.rekeep.app.R
 import it.rekeep.app.index.ReKeepIndexDatabase
 import it.rekeep.app.media.MediaStoreSource
 import it.rekeep.app.permissions.MediaPermissions
+import it.rekeep.app.work.COMPLETED_AT
 import it.rekeep.app.work.IndexScanWorker
 import it.rekeep.app.work.IndexScanner
 import it.rekeep.app.work.PROCESSED
@@ -43,7 +46,10 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -78,32 +84,42 @@ class ScanFlowDeviceTest {
     @Test
     fun scansTheVisibleGallery() {
         val (photos, videos) = expected()
+        val before = System.currentTimeMillis()
         startAnyScan()
+        compose.waitUntil(TIMEOUT) { completedAt().let { it != null && it >= before } }
         awaitTotals(photos, videos)
     }
 
     @Test
     fun pausesAndResumesARealScan() {
         val (photos, videos) = expected()
-        // A fast device can finish before the tap. Start again from an empty index in that case.
-        var paused = false
+        var saved = 0
         for (attempt in 1..5) {
             val earlier = workInfos().map { it.id }
-            startAnyScan()
-            // The screen can still show the earlier result, so follow the new work instead.
-            fun current() = workInfos().singleOrNull { it.id !in earlier }
-            compose.waitUntil(TIMEOUT) {
-                current()?.let { it.state.isFinished || exists(R.string.scan_pause) } == true
+            // The scan waits here until its pause button is ready.
+            runBlocking { withTimeout(TIMEOUT) { IndexScanWorker.running.lock() } }
+            try {
+                compose.activity.deleteDatabase("rekeep-index.db")
+                indexedMedia()
+                startAnyScan()
+                compose.waitUntil(TIMEOUT) { works() == listOf(WorkInfo.State.RUNNING) && exists(R.string.scan_pause) }
+                compose.onNode(text(R.string.scan_pause)).performScrollTo()
+            } finally {
+                IndexScanWorker.running.unlock()
             }
-            if (exists(R.string.scan_pause)) {
-                runCatching { compose.onNode(text(R.string.scan_pause)).performScrollTo().performClick() }
+            val work = workInfos().single { it.id !in earlier }.id
+            fun state() = workInfos().single { it.id == work }.state
+            holdAfterTheFirstPage(finished = { state().isFinished }) {
+                compose.onNode(text(R.string.scan_pause)).performClick()
+                compose.waitUntil(TIMEOUT) { state().isFinished }
             }
-            compose.waitUntil(TIMEOUT) { current()?.state?.isFinished == true }
-            paused = current()?.state == WorkInfo.State.CANCELLED
-            if (paused) break
-            compose.activity.deleteDatabase("rekeep-index.db")
+            compose.waitUntil(TIMEOUT) { state().isFinished }
+            if (state() == WorkInfo.State.CANCELLED) {
+                runBlocking { withTimeout(TIMEOUT) { IndexScanWorker.running.withLock { saved = indexedMedia().size } } }
+                break
+            }
         }
-        assertTrue("The scan always finished before the pause", paused)
+        assertTrue("Paused with $saved items", saved in 1 until photos + videos)
         assertEquals(listOf(WorkInfo.State.CANCELLED), works())
         await(text(R.string.scan_paused))
 
@@ -111,11 +127,90 @@ class ScanFlowDeviceTest {
         awaitTotals(photos, videos)
     }
 
+    /**
+     * A fast device reads the synthetic gallery in less time than a tap takes. The scan cannot save its next
+     * page during [block], which must end before SQLite stops waiting, after about two seconds.
+     */
+    private fun holdAfterTheFirstPage(finished: () -> Boolean, block: () -> Unit) {
+        val flags = SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING
+        val file = compose.activity.getDatabasePath("rekeep-index.db")
+        SQLiteDatabase.openDatabase(file.path, null, flags).use { index ->
+            while (!finished()) {
+                index.beginTransactionNonExclusive()
+                try {
+                    if (DatabaseUtils.queryNumEntries(index, "indexed_media") > 0) return block()
+                } finally {
+                    index.endTransaction()
+                }
+                Thread.sleep(2)
+            }
+        }
+    }
+
+    /** Returning to the app must neither hide the result of an unchanged selection nor stop its scan. */
+    @Test
+    fun keepsAnUnchangedSelection() {
+        val (photos, videos) = expected()
+        awaitTotals(photos, videos)
+        val finished = workInfos().single().id
+        repeat(3) { returnToTheApp() }
+        Thread.sleep(3_000)
+        awaitTotals(photos, videos)
+        assertEquals(finished, workInfos().single().id)
+
+        runBlocking { withTimeout(TIMEOUT) { IndexScanWorker.running.lock() } }
+        try {
+            startAnyScan()
+            compose.waitUntil(TIMEOUT) { works() == listOf(WorkInfo.State.RUNNING) }
+            returnToTheApp()
+            Thread.sleep(1_000)
+            assertEquals(listOf(WorkInfo.State.RUNNING), works())
+        } finally {
+            IndexScanWorker.running.unlock()
+        }
+        awaitTotals(photos, videos)
+    }
+
+    /** Opening the app after the user withdrew an access must remove what it no longer shows. */
+    @Test
+    fun indexesOnlyWhatTheUserStillShows() {
+        val (photos, videos) = expected()
+        fun rows() = runBlocking { IndexScanWorker.running.withLock { indexedMedia() } }
+        compose.waitUntil(TIMEOUT) { rows().size == photos + videos }
+        val visible = if (photos + videos == 0) emptyList() else listOf(
+            "IMAGE" to MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            "VIDEO" to MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+        ).flatMap { (kind, uri) ->
+            requireNotNull(resolver.query(uri, arrayOf(MediaStore.MediaColumns._ID), null, null, null)).use {
+                buildList { while (it.moveToNext()) add("$kind:${it.getLong(0)}") }
+            }
+        }
+        assertEquals(visible.sorted(), rows().sorted())
+        assertFalse(exists(R.string.scan_complete))
+    }
+
+    private fun returnToTheApp() {
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+    }
+
+    /** Call while no scan runs, because each scan opens and closes the index. */
+    private fun indexedMedia(): List<String> {
+        val database = ReKeepIndexDatabase.open(compose.activity)
+        try {
+            return database.openHelper.readableDatabase.query("SELECT kind || ':' || id FROM indexed_media").use {
+                buildList { while (it.moveToNext()) add(it.getString(0)) }
+            }
+        } finally {
+            database.close()
+        }
+    }
+
     /** Holds the turn of a stopped scan that has not closed the index yet. */
     @Test
     fun waitsForAStoppedScan() {
         val (photos, videos) = expected()
-        assertTrue(IndexScanWorker.running.tryLock())
+        runBlocking { withTimeout(TIMEOUT) { IndexScanWorker.running.lock() } }
         try {
             startAnyScan()
             compose.waitUntil(TIMEOUT) { works() == listOf(WorkInfo.State.RUNNING) }
@@ -278,7 +373,13 @@ class ScanFlowDeviceTest {
         await(count(R.plurals.video_count, videos))
         await(text(R.string.scan_complete))
         assertEquals(listOf(WorkInfo.State.SUCCEEDED), works())
+        val flags = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_SHOW_TIME
+        val date = DateUtils.formatDateTime(compose.activity, requireNotNull(completedAt()), flags)
+        await(hasText(compose.activity.getString(R.string.scan_completed_at, date)))
     }
+
+    /** When the finished scan read its totals, as its worker saved it. */
+    private fun completedAt() = workInfos().singleOrNull()?.outputData?.getLong(COMPLETED_AT, 0)?.takeIf { it > 0 }
 
     private fun works() = workInfos().map { it.state }
 
