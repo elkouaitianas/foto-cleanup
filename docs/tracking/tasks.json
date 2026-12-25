@@ -1680,21 +1680,30 @@
     "deps": [
       "T-107"
     ],
-    "status": "TODO",
-    "owner": null,
-    "developer": null,
+    "status": "CLAIMED",
+    "owner": "claude-110-a",
+    "developer": "claude-110-a",
     "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 0,
-    "updatedAt": null,
+    "updatedAt": "2026-12-25T17:53:52.633Z",
     "issue": null,
-    "branch": null,
+    "branch": "claude/gallant-wright-vhiq9r",
     "commit": null,
     "pr": null,
     "checkpoint": null,
     "reason": null,
     "review": null,
-    "history": []
+    "history": [
+      {
+        "at": "2026-12-25T17:53:52.633Z",
+        "agent": "claude-110-a",
+        "command": "claim",
+        "from": "TODO",
+        "to": "CLAIMED",
+        "branch": "claude/gallant-wright-vhiq9r"
+      }
+    ]
   }
 ]
