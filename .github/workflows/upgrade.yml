@@ -409,6 +409,18 @@ jobs:
             fi
           }
 
+          # The app checks the access when it returns to the foreground, so it must leave it first.
+          leave_app() {
+            "$adb" shell input keyevent KEYCODE_HOME
+            # Just after a restart the launcher opens late, and would then cover the app.
+            for attempt in {1..30}; do
+              if "$adb" shell dumpsys window | grep mCurrentFocus | grep -i launcher; then return; fi
+              sleep 1
+            done
+            echo "The launcher did not open" >&2
+            return 1
+          }
+
           # The system dialog opens only after the tap, and its answer reaches the dashboard.
           "$adb" shell pm clear "$app" | grep -Fx Success
           launch_and_verify 2
@@ -471,12 +483,7 @@ jobs:
               sleep 1
             done
             "$adb" shell sm list-volumes public | grep ' mounted '
-            "$adb" shell input keyevent KEYCODE_HOME
-            # Just after a restart the launcher opens late, and would then cover the app.
-            for attempt in {1..30}; do
-              if "$adb" shell dumpsys window | grep mCurrentFocus | grep -i launcher; then break; fi
-              sleep 1
-            done
+            leave_app
             launch_and_verify 2
             wait_for_node 'La memoria del dispositivo' volume-issue
             absent_node 'Scansione completata'
@@ -533,6 +540,7 @@ jobs:
             wait_for_node 'Scansione completata' selection-restored
             wait_for_node '2 foto' selection-totals
             screenshot selection-restored
+            leave_app
             select_media "${photo_ids[2]}"
             launch_and_verify 2
             wait_for_node 'L’accesso a foto e video può essere cambiato' selection-changed
