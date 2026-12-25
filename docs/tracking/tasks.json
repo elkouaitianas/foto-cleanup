@@ -1680,21 +1680,21 @@
     "deps": [
       "T-107"
     ],
-    "status": "IN_REVIEW",
+    "status": "IN_PROGRESS",
     "owner": "claude-110-a",
     "developer": "claude-110-a",
-    "reviewer": null,
+    "reviewer": "claude-110-r",
     "completedBy": null,
     "integratedBy": null,
-    "rounds": 0,
-    "updatedAt": "2026-12-25T18:50:44.501Z",
+    "rounds": 1,
+    "updatedAt": "2026-12-25T21:20:08.155Z",
     "issue": 17,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "49601b8fba28da40f700124fe2f82e3ebec6aa76",
     "pr": null,
     "checkpoint": "Codice pronto, prove locali riuscite. Suite e collaudo in corso su API 26, 35 e 37",
-    "reason": null,
-    "review": null,
+    "reason": "FAIL r1, verbale d3c4e10: D1 errore di MediaStore chiude l'app, D2 righe selezionate perse con scheda scollegata. Registrato dal coordinatore su OK dell'utente",
+    "review": "docs/reviews/T-110-r1.md",
     "history": [
       {
         "at": "2026-12-25T17:53:52.633Z",
@@ -1727,7 +1727,18 @@
         "from": "IN_PROGRESS",
         "to": "IN_REVIEW",
         "commit": "49601b8fba28da40f700124fe2f82e3ebec6aa76"
+      },
+      {
+        "at": "2026-12-25T21:20:08.155Z",
+        "agent": "claude-110-r",
+        "command": "reject",
+        "from": "IN_REVIEW",
+        "reason": "FAIL r1, verbale d3c4e10: D1 errore di MediaStore chiude l'app, D2 righe selezionate perse con scheda scollegata. Registrato dal coordinatore su OK dell'utente",
+        "to": "IN_PROGRESS",
+        "commit": "49601b8fba28da40f700124fe2f82e3ebec6aa76",
+        "review": "docs/reviews/T-110-r1.md"
       }
-    ]
+    ],
+    "rejections": 1
   }
 ]
