@@ -1507,18 +1507,18 @@
     "deps": [
       "T-108"
     ],
-    "status": "APPROVED",
+    "status": "PR_OPEN",
     "owner": "claude-109-a",
     "developer": "claude-109-a",
     "reviewer": "claude-review-109-a",
     "completedBy": "claude-109-a",
     "integratedBy": null,
     "rounds": 1,
-    "updatedAt": "2026-12-25T11:37:50.472Z",
+    "updatedAt": "2026-12-25T11:37:54.841Z",
     "issue": 15,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "83f6afd1a6a6e5953552fdebc36ec9f2b26f534f",
-    "pr": null,
+    "pr": 16,
     "checkpoint": "PASS r1 di claude-review-109-a, sessione Claude scelta dall'utente come eccezione. Esito trascritto da claude-109-a su autorizzazione dell'utente. Dieci rilievi non bloccanti aperti",
     "reason": null,
     "review": "docs/reviews/T-109-r1.md",
@@ -1579,6 +1579,15 @@
         "to": "APPROVED",
         "commit": "83f6afd1a6a6e5953552fdebc36ec9f2b26f534f",
         "review": "docs/reviews/T-109-r1.md"
+      },
+      {
+        "at": "2026-12-25T11:37:54.841Z",
+        "agent": "claude-109-a",
+        "command": "pr",
+        "from": "APPROVED",
+        "to": "PR_OPEN",
+        "commit": "83f6afd1a6a6e5953552fdebc36ec9f2b26f534f",
+        "pr": 16
       }
     ]
   }
