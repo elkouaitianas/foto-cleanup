@@ -719,16 +719,16 @@
     ]
   },
   {
-    "owner": "claude-107-a",
-    "developer": "claude-107-a",
+    "owner": "claude-107-b",
+    "developer": "claude-107-b",
     "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-24T20:24:27.311Z",
+    "updatedAt": "2026-12-25T15:14:01.526Z",
     "issue": 14,
-    "branch": "claude/t-107-verifica-m1",
+    "branch": "claude/t-107-verifica-m1-r2",
     "commit": "bf00bfc66abda8224e6e6d1a834f6ebea0cf7f6a",
     "pr": null,
     "checkpoint": "Collaudo riuscito su API 35, in corso su 26 e 37. Verbale in stesura.",
@@ -781,9 +781,21 @@
         "from": "IN_PROGRESS",
         "to": "IN_REVIEW",
         "commit": "bf00bfc66abda8224e6e6d1a834f6ebea0cf7f6a"
+      },
+      {
+        "at": "2026-12-25T15:14:01.526Z",
+        "agent": "codex-pm",
+        "command": "reassign",
+        "from": "IN_REVIEW",
+        "approval": "OK-T-107-R2-2026-12-25",
+        "reason": "Il verbale r1 di claude-107-a sconsigliava la chiusura di M1. D1 e D2 corretti con T-109. L'utente ha autorizzato una nuova verifica con una sessione Claude nuova",
+        "assignee": "claude-107-b",
+        "to": "CLAIMED",
+        "branch": "claude/t-107-verifica-m1-r2",
+        "commit": "bf00bfc66abda8224e6e6d1a834f6ebea0cf7f6a"
       }
     ],
-    "status": "IN_REVIEW",
+    "status": "CLAIMED",
     "gated": false,
     "id": "T-107",
     "title": "Verifica e chiusura M1",
