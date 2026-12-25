@@ -1687,12 +1687,12 @@
     "completedBy": null,
     "integratedBy": null,
     "rounds": 1,
-    "updatedAt": "2026-12-25T21:20:08.155Z",
+    "updatedAt": "2026-12-25T21:24:15.560Z",
     "issue": 17,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": "49601b8fba28da40f700124fe2f82e3ebec6aa76",
+    "commit": "126cd28f392787935a1aa0538c3e15296c02cc30",
     "pr": null,
-    "checkpoint": "Codice pronto, prove locali riuscite. Suite e collaudo in corso su API 26, 35 e 37",
+    "checkpoint": "Corretti D1-D4 di r1, prove locali riuscite. Suite e collaudo in corso",
     "reason": "FAIL r1, verbale d3c4e10: D1 errore di MediaStore chiude l'app, D2 righe selezionate perse con scheda scollegata. Registrato dal coordinatore su OK dell'utente",
     "review": "docs/reviews/T-110-r1.md",
     "history": [
@@ -1737,6 +1737,15 @@
         "to": "IN_PROGRESS",
         "commit": "49601b8fba28da40f700124fe2f82e3ebec6aa76",
         "review": "docs/reviews/T-110-r1.md"
+      },
+      {
+        "at": "2026-12-25T21:24:15.560Z",
+        "agent": "claude-110-a",
+        "command": "heartbeat",
+        "from": "IN_PROGRESS",
+        "to": "IN_PROGRESS",
+        "commit": "126cd28f392787935a1aa0538c3e15296c02cc30",
+        "checkpoint": "Corretti D1-D4 di r1, prove locali riuscite. Suite e collaudo in corso"
       }
     ],
     "rejections": 1
