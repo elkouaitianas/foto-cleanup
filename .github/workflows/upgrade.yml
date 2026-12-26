@@ -389,6 +389,8 @@ jobs:
             done
             capture_failure "$2"
             echo "Not visible: $1" >&2
+            # What was there instead, because the artifacts are not always at hand.
+            grep -oE ' text="[^"]+"' "$RUNNER_TEMP/rekeep.xml" >&2 || true
             return 1
           }
           tap_node() {
@@ -490,7 +492,18 @@ jobs:
             screenshot scan-volume-issue
             tap_node 'Riprova' volume-retry
             wait_for_node 'Scansione completata' volume-recovered
+            # Removing it invalidates them too. Without another scan this would hide the totals below in any case.
             "$adb" shell sm set-virtual-disk false
+            for attempt in {1..60}; do
+              if ! "$adb" shell sm list-volumes public | grep -q ' mounted '; then break; fi
+              sleep 1
+            done
+            if "$adb" shell sm list-volumes public | grep ' mounted '; then exit 1; fi
+            leave_app
+            launch_and_verify 2
+            wait_for_node 'La memoria del dispositivo' volume-removed
+            tap_node 'Riprova' volume-removed-retry
+            wait_for_node 'Scansione completata' volume-removed-recovered
           fi
 
           # Revoked access hides earlier totals.
