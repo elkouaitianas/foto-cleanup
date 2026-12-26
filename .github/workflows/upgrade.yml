@@ -335,6 +335,8 @@ jobs:
           video_total=3
           fixtures="$RUNNER_TEMP/ReKeepFixture"
           python scripts/synthetic_media.py "$fixtures" 0 "$photo_total" 0 "$video_total"
+          # Three identical photos, among many that share only their size.
+          for copy in 00700 01535; do cp "$fixtures/synthetic-00000.png" "$fixtures/synthetic-$copy.png"; done
           "$adb" push "$fixtures" /sdcard/Pictures/ | tail -n 1
 
           instrument() {
@@ -441,6 +443,7 @@ jobs:
           # WorkManager deletes finished works after a day, but the result of the scan must stay.
           instrument agesTheFinishedScan -e expectedPhotos "$photos" -e expectedVideos "$videos"
           instrument keepsAnOldScan -e expectedPhotos "$photos" -e expectedVideos "$videos"
+          instrument findsRealCopies -e expectedCopies 3
           # The completed scan must survive a new process.
           launch_and_verify 2
           wait_for_node 'Scansione completata' scan-restored

@@ -52,6 +52,21 @@ abstract class IndexDao {
     @Query("SELECT id FROM indexed_media WHERE volume = :volume AND kind = :kind")
     abstract suspend fun ids(volume: String, kind: MediaKind): List<Long>
 
+    /** Items that share their size with another one, largest first. An empty or unknown size is no match. */
+    @Query("""
+        SELECT * FROM indexed_media
+        WHERE volume IN (:volumes) AND kind IN (:kinds) AND size IN (
+            SELECT size FROM indexed_media
+            WHERE volume IN (:volumes) AND kind IN (:kinds) AND size > 0
+            GROUP BY size HAVING COUNT(*) > 1
+        )
+        ORDER BY size DESC, volume, id
+    """)
+    abstract suspend fun sharingSize(volumes: Set<String>, kinds: Set<MediaKind>): List<IndexedMedia>
+
+    @Query("SELECT * FROM indexed_media WHERE volume = :volume AND id = :id")
+    abstract suspend fun item(volume: String, id: Long): IndexedMedia?
+
     @Upsert
     protected abstract suspend fun writeCheckpoint(checkpoint: ScanCheckpoint)
 
