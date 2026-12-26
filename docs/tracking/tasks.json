@@ -871,10 +871,10 @@
     "developer": "claude-201-a",
     "reviewer": "claude-201-r",
     "completedBy": "claude-201-a",
-    "integratedBy": null,
+    "integratedBy": "codex-pm",
     "rounds": 2,
     "rejections": 1,
-    "updatedAt": "2026-12-26T18:00:56.402Z",
+    "updatedAt": "2026-12-26T18:13:28.568Z",
     "issue": 21,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "d68ba17cb99f76b8ec2ade9485e6df522df99e8b",
@@ -949,9 +949,17 @@
         "to": "PR_OPEN",
         "commit": "d68ba17cb99f76b8ec2ade9485e6df522df99e8b",
         "pr": 22
+      },
+      {
+        "at": "2026-12-26T18:13:28.568Z",
+        "agent": "codex-pm",
+        "command": "done",
+        "from": "PR_OPEN",
+        "to": "DONE",
+        "commit": "d68ba17cb99f76b8ec2ade9485e6df522df99e8b"
       }
     ],
-    "status": "PR_OPEN",
+    "status": "DONE",
     "gated": false,
     "id": "T-201",
     "title": "Duplicati esatti",
