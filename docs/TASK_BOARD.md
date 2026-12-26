@@ -1,6 +1,6 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2026-12-26 22:41 UTC · **16/36 integrati** · 0 disponibili · 1 inattivi
+Aggiornamento del 2026-12-26 22:55 UTC · **17/36 integrati** · 0 disponibili · 1 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
@@ -47,7 +47,7 @@ Nessun task disponibile.
 | M1 · [T-109](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-109.md) | [#15](https://github.com/elkouaitianas/foto-cleanup/issues/15) | DONE | claude-109-a | [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | android&#95;worker · Esito della scansione dopo un giorno e senza memoria |
 | M1 · [T-110](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-110.md) | [#17](https://github.com/elkouaitianas/foto-cleanup/issues/17) | DONE | claude-110-a | [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | android&#95;worker · Indice e risultati con accesso parziale o revocato |
 | M1 · [T-111](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-111.md) | [#19](https://github.com/elkouaitianas/foto-cleanup/issues/19) | DONE | claude-111-a | [T-110](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-110.md) | android&#95;worker · Prova dei totali dopo la revoca e limiti noti prima di M2 |
-| M2 · [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | [#26](https://github.com/elkouaitianas/foto-cleanup/issues/26) | PR_OPEN | claude-204-a | [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | media&#95;worker · Risultati M2 completi e aggiornati |
+| M2 · [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | [#26](https://github.com/elkouaitianas/foto-cleanup/issues/26) | DONE | claude-204-a | [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | media&#95;worker · Risultati M2 completi e aggiornati |
 
 ## Consegne
 
@@ -70,7 +70,7 @@ Nessun task disponibile.
 | [T-109](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-109.md) | claude-109-a | claude-109-a | claude-review-109-a | 1 | 0 | claude-109-a | codex-pm | [#16](https://github.com/elkouaitianas/foto-cleanup/pull/16) | 2026-12-25 12:12 |
 | [T-110](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-110.md) | claude-110-a | claude-110-a | claude-110-r | 2 | 1 | claude-110-a | codex-pm | [#18](https://github.com/elkouaitianas/foto-cleanup/pull/18) | 2026-12-26 09:54 |
 | [T-111](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-111.md) | claude-111-a | claude-111-a | claude-111-r | 2 | 1 | claude-111-a | codex-pm | [#20](https://github.com/elkouaitianas/foto-cleanup/pull/20) | 2026-12-26 14:00 |
-| [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | claude-204-a | claude-204-a | claude-204-r | 2 | 1 | claude-204-a | — | [#27](https://github.com/elkouaitianas/foto-cleanup/pull/27) | 2026-12-26 22:41 |
+| [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | claude-204-a | claude-204-a | claude-204-r | 2 | 1 | claude-204-a | codex-pm | [#27](https://github.com/elkouaitianas/foto-cleanup/pull/27) | 2026-12-26 22:55 |
 
 ## Passaggi di consegne
 
@@ -117,13 +117,13 @@ Nessun task disponibile.
 | claude-202-a | 0 | 1 | 0 | 1 | 0 |
 | claude-202-r | 0 | 0 | 1 | 0 | 0 |
 | claude-203-r | 1 | 1 | 0 | 0 | 0 |
-| claude-204-a | 1 | 1 | 0 | 1 | 0 |
+| claude-204-a | 0 | 1 | 0 | 1 | 0 |
 | claude-204-r | 0 | 0 | 1 | 0 | 0 |
 | claude-review-105-b | 0 | 0 | 1 | 0 | 0 |
 | claude-review-106-a | 0 | 0 | 1 | 0 | 0 |
 | claude-review-108-a | 0 | 0 | 1 | 0 | 0 |
 | claude-review-109-a | 0 | 0 | 1 | 0 | 0 |
-| codex-pm | 0 | 0 | 1 | 0 | 16 |
+| codex-pm | 0 | 0 | 1 | 0 | 17 |
 | gpt-6.2-sol | 0 | 3 | 0 | 3 | 0 |
 | gpt-6.3-astra | 0 | 0 | 3 | 0 | 0 |
 | sol-101-a | 0 | 1 | 0 | 1 | 0 |
