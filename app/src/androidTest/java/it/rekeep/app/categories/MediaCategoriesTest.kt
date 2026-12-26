@@ -211,16 +211,21 @@ class MediaCategoriesTest {
         gallery.videos = mapOf(2L to MediaSignals(null, null))
         scan()
         for (read in listOf<suspend () -> Any>({ categories.provenance() }, { categories.videos(VideoOrder.NEWEST) })) {
-            for (changed in listOf(MediaAccess(true, false, false, MediaAccessStatus.PARTIAL), NONE)) {
-                access = FULL
+            val photosOnly = MediaAccess(true, false, false, MediaAccessStatus.PARTIAL)
+            // A wider access matters too: the videos would seem to be denied, or to be none.
+            for ((initial, changed) in listOf(FULL to photosOnly, FULL to NONE, photosOnly to FULL)) {
+                access = initial
                 gallery.afterRead = { access = changed }
+                gallery.afterVolumes = { access = changed }
                 try {
                     read()
                     fail("Expected to stop with $changed")
                 } catch (_: MediaReadException.AccessChanged) {
                 }
                 gallery.afterRead = {}
+                gallery.afterVolumes = {}
             }
+            access = NONE
             try {
                 read()
                 fail("Expected to stop without access")
@@ -240,8 +245,10 @@ class MediaCategoriesTest {
         var card = false
         var sizes = emptyMap<Long, Long>()
         var afterRead: () -> Unit = {}
+        var afterVolumes: () -> Unit = {}
 
-        override fun volumes() = if (card) setOf("synthetic", "card") else setOf("synthetic")
+        override fun volumes() =
+            (if (card) setOf("synthetic", "card") else setOf("synthetic")).also { afterVolumes() }
         override fun snapshot(scope: MediaScope) = MediaSnapshot("v", 1, access.coverage(scope.kind) ?: throw MediaReadException.AccessChanged())
         override fun count(scope: MediaScope) = visible(scope).size.toLong()
         override fun readGrantedUri(uri: Uri): GrantedMedia? = null

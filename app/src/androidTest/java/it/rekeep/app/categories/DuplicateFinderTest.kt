@@ -323,6 +323,11 @@ class DuplicateFinderTest {
         }
         writable.execSQL("UPDATE scan_checkpoint SET pending = 1 WHERE kind = 'IMAGE'")
         assertEquals(MissingMedia(unfinished = setOf(photos)), finder.find().missing)
+        // Or it only starts.
+        gallery.beforeOpen = {}
+        scan()
+        gallery.beforeOpen = { writable.execSQL("UPDATE scan_checkpoint SET pending = 1 WHERE kind = 'IMAGE'") }
+        assertEquals(MissingMedia(unfinished = setOf(photos)), finder.find().missing)
         gallery.beforeOpen = {}
         scan()
         writable.execSQL("UPDATE scan_checkpoint SET mediaStoreVersion = 'old' WHERE kind = 'IMAGE'")
