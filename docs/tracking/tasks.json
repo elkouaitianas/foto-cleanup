@@ -1064,12 +1064,12 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-26T18:57:39.581Z",
+    "updatedAt": "2026-12-26T19:05:39.566Z",
     "issue": 25,
     "branch": "claude/t-203-verifica-m2",
     "commit": null,
     "pr": null,
-    "checkpoint": null,
+    "checkpoint": "Raccolta sintetica eseguita, emulatori in corso, verbale da scrivere",
     "reason": null,
     "review": null,
     "history": [
@@ -1095,6 +1095,14 @@
         "command": "start",
         "from": "CLAIMED",
         "to": "IN_PROGRESS"
+      },
+      {
+        "at": "2026-12-26T19:05:39.566Z",
+        "agent": "claude-203-r",
+        "command": "heartbeat",
+        "from": "IN_PROGRESS",
+        "to": "IN_PROGRESS",
+        "checkpoint": "Raccolta sintetica eseguita, emulatori in corso, verbale da scrivere"
       }
     ],
     "status": "IN_PROGRESS",
