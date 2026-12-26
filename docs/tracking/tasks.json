@@ -1793,18 +1793,18 @@
     "deps": [
       "T-110"
     ],
-    "status": "APPROVED",
+    "status": "PR_OPEN",
     "owner": "claude-111-a",
     "developer": "claude-111-a",
     "reviewer": "claude-111-r",
     "completedBy": "claude-111-a",
     "integratedBy": null,
     "rounds": 2,
-    "updatedAt": "2026-12-26T13:46:24.043Z",
+    "updatedAt": "2026-12-26T13:46:28.029Z",
     "issue": 19,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "536a03e38123f555f9d7dbc3140e0bc29aa975da",
-    "pr": null,
+    "pr": 20,
     "checkpoint": null,
     "reason": null,
     "review": "docs/reviews/T-111-r2.md",
@@ -1858,6 +1858,15 @@
         "to": "APPROVED",
         "commit": "536a03e38123f555f9d7dbc3140e0bc29aa975da",
         "review": "docs/reviews/T-111-r2.md"
+      },
+      {
+        "at": "2026-12-26T13:46:28.029Z",
+        "agent": "claude-111-a",
+        "command": "pr",
+        "from": "APPROVED",
+        "to": "PR_OPEN",
+        "commit": "536a03e38123f555f9d7dbc3140e0bc29aa975da",
+        "pr": 20
       }
     ],
     "rejections": 1
