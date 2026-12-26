@@ -874,10 +874,10 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-26T16:15:28.861Z",
+    "updatedAt": "2026-12-26T16:44:19.618Z",
     "issue": 21,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": null,
+    "commit": "593fcb8d4b471481531b2cac6bd4677639f19688",
     "pr": null,
     "checkpoint": null,
     "reason": null,
@@ -905,9 +905,17 @@
         "command": "start",
         "from": "CLAIMED",
         "to": "IN_PROGRESS"
+      },
+      {
+        "at": "2026-12-26T16:44:19.618Z",
+        "agent": "claude-201-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "593fcb8d4b471481531b2cac6bd4677639f19688"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-201",
     "title": "Duplicati esatti",
