@@ -25,6 +25,7 @@ class IndexScanWorker(context: Context, parameters: WorkerParameters) :
             val database = ReKeepIndexDatabase.open(applicationContext)
             try {
                 val source = MediaStoreSource(applicationContext)
+                IndexPruner(source, database.indexDao(), access::grants, access::invalidateResults).prune()
                 val scanner = IndexScanner(
                     source,
                     database.indexDao(),
