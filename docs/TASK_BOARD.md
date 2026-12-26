@@ -1,6 +1,6 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2026-12-26 21:12 UTC · **16/36 integrati** · 0 disponibili · 1 inattivi
+Aggiornamento del 2026-12-26 21:13 UTC · **16/36 integrati** · 0 disponibili · 1 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
@@ -47,7 +47,7 @@ Nessun task disponibile.
 | M1 · [T-109](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-109.md) | [#15](https://github.com/elkouaitianas/foto-cleanup/issues/15) | DONE | claude-109-a | [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | android&#95;worker · Esito della scansione dopo un giorno e senza memoria |
 | M1 · [T-110](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-110.md) | [#17](https://github.com/elkouaitianas/foto-cleanup/issues/17) | DONE | claude-110-a | [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | android&#95;worker · Indice e risultati con accesso parziale o revocato |
 | M1 · [T-111](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-111.md) | [#19](https://github.com/elkouaitianas/foto-cleanup/issues/19) | DONE | claude-111-a | [T-110](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-110.md) | android&#95;worker · Prova dei totali dopo la revoca e limiti noti prima di M2 |
-| M2 · [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | — | IN_PROGRESS | claude-204-a | [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | media&#95;worker · Risultati M2 completi e aggiornati |
+| M2 · [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | [#26](https://github.com/elkouaitianas/foto-cleanup/issues/26) | IN_PROGRESS | claude-204-a | [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | media&#95;worker · Risultati M2 completi e aggiornati |
 
 ## Consegne
 
