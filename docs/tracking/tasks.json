@@ -891,7 +891,8 @@
     "milestone": "M2",
     "deps": [
       "T-107",
-      "T-110"
+      "T-110",
+      "T-111"
     ]
   },
   {
@@ -1783,5 +1784,30 @@
       }
     ],
     "rejections": 1
+  },
+  {
+    "id": "T-111",
+    "title": "Prova dei totali dopo la revoca e limiti noti prima di M2",
+    "role": "android_worker",
+    "milestone": "M1",
+    "deps": [
+      "T-110"
+    ],
+    "status": "TODO",
+    "owner": null,
+    "developer": null,
+    "reviewer": null,
+    "completedBy": null,
+    "integratedBy": null,
+    "rounds": 0,
+    "updatedAt": null,
+    "issue": null,
+    "branch": null,
+    "commit": null,
+    "pr": null,
+    "checkpoint": null,
+    "reason": null,
+    "review": null,
+    "history": []
   }
 ]
