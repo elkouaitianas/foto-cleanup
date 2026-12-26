@@ -21,6 +21,9 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import it.rekeep.app.MainActivity
 import it.rekeep.app.index.ReKeepIndexDatabase
+import it.rekeep.app.media.MediaKind
+import it.rekeep.app.media.MediaScope
+import it.rekeep.app.media.MediaStoreSource
 import java.io.File
 import java.util.Collections
 import java.util.UUID
@@ -59,6 +62,13 @@ class LargeLibraryDeviceTest {
                 result.measure { startScan() }
             }
             verify(work, expected)
+            // On each return a selection as large as this library would be listed in this time.
+            val source = MediaStoreSource(context)
+            val started = SystemClock.elapsedRealtime()
+            val listed = source.volumes().flatMap { volume -> MediaKind.entries.map { MediaScope(volume, it) } }
+                .sumOf { source.visibleIds(it).size }
+            result.put("listMs", SystemClock.elapsedRealtime() - started)
+            assertEquals("Items listed", expected.items, listed.toLong())
             val processed = requireNotNull(arguments.getString("expectedProcessed")).toLong()
             result.assertUndisturbed(processed, work)
         }
@@ -115,7 +125,9 @@ class LargeLibraryDeviceTest {
         val work = awaitEnd(works().single().id)
         assertEquals(WorkInfo.State.FAILED, work.state)
         assertEquals(mapOf(ISSUE to ScanIssue.ACCESS_CHANGED.name), work.outputData.keyValueMap)
-        assertTrue("Finished", indexRows("SELECT COUNT(*) FROM scan_checkpoint WHERE pending").single().toLong() > 0)
+        // Opening the app without access removes what the scan had already saved.
+        val stored = "SELECT (SELECT COUNT(*) FROM indexed_media) + (SELECT COUNT(*) FROM scan_checkpoint)"
+        assertEquals("Rows and positions left", listOf("0"), indexRows(stored))
     }
 
     @Test
@@ -127,7 +139,7 @@ class LargeLibraryDeviceTest {
             val work = result.measure { startScan() }
             result.put("savedBefore", saved)
             verify(work, expected)
-            assertRead(work, saved, expected)
+            assertEquals("Items read", expected.items, work.processed())
         }
         diedAt.delete()
     }

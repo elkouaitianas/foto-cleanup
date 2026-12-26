@@ -18,9 +18,10 @@ abstract class IndexDao {
             CAST(COALESCE(SUM(size >> 32) * 4294967296 + SUM(size & 4294967295), 0)
                 AS INTEGER) AS bytes
         FROM indexed_media
+        WHERE volume IN (:volumes) AND kind IN (:kinds)
         GROUP BY kind
     """)
-    abstract fun observeTotals(): Flow<List<MediaTotal>>
+    abstract fun observeTotals(volumes: Set<String>, kinds: Set<MediaKind>): Flow<List<MediaTotal>>
 
     @Query("""
         SELECT :kind AS kind, COUNT(*) AS count,
@@ -41,6 +42,16 @@ abstract class IndexDao {
         volume: String, kind: MediaKind, token: String, afterId: Long, limit: Int,
     ): List<Long>
 
+    /** All volumes with anything stored for this kind, also those now detached. */
+    @Query("""
+        SELECT volume FROM indexed_media WHERE kind = :kind
+        UNION SELECT volume FROM scan_checkpoint WHERE kind = :kind
+    """)
+    abstract suspend fun volumes(kind: MediaKind): List<String>
+
+    @Query("SELECT id FROM indexed_media WHERE volume = :volume AND kind = :kind")
+    abstract suspend fun ids(volume: String, kind: MediaKind): List<Long>
+
     @Upsert
     protected abstract suspend fun writeCheckpoint(checkpoint: ScanCheckpoint)
 
@@ -52,6 +63,38 @@ abstract class IndexDao {
         WHERE volume = :volume AND kind = :kind AND reconciliationToken != :token
     """)
     protected abstract suspend fun deleteObsolete(volume: String, kind: MediaKind, token: String)
+
+    @Query("DELETE FROM indexed_media WHERE volume = :volume AND kind = :kind")
+    protected abstract suspend fun deleteCollection(volume: String, kind: MediaKind)
+
+    @Query("DELETE FROM indexed_media WHERE volume = :volume AND kind = :kind AND id IN (:ids)")
+    protected abstract suspend fun deleteRows(volume: String, kind: MediaKind, ids: List<Long>)
+
+    @Query("DELETE FROM scan_checkpoint WHERE volume = :volume AND kind = :kind")
+    protected abstract suspend fun deleteCheckpoint(volume: String, kind: MediaKind)
+
+    /**
+     * Removes the whole collection after the user withdrew the access to it. Without its checkpoint
+     * the next scan reads it from the start.
+     */
+    @Transaction
+    open suspend fun forget(volume: String, kind: MediaKind) {
+        deleteCollection(volume, kind)
+        deleteCheckpoint(volume, kind)
+    }
+
+    /**
+     * Removes the [hidden] items of a collection just compared with the selection. The new checkpoint records
+     * that only selected items are left, and still makes the next scan read the collection from the start.
+     */
+    @Transaction
+    open suspend fun keepSelection(volume: String, kind: MediaKind, hidden: List<Long>, token: String) {
+        hidden.chunked(MAX_ARGUMENTS).forEach { deleteRows(volume, kind, it) }
+        writeCheckpoint(ScanCheckpoint(
+            volume = volume, kind = kind, scope = SELECTED_SCAN_SCOPE, mediaStoreVersion = null,
+            targetGeneration = null, completedGeneration = null, reconciliationToken = token, full = false,
+        ))
+    }
 
     /**
      * Starts or replaces a scan if the persisted checkpoint is still [expected].
@@ -100,12 +143,13 @@ abstract class IndexDao {
 
     /**
      * Commits a verified scan. The caller must reach the end of the source and verify the
-     * source scope and snapshot before calling. Delta completion retains unobserved rows.
+     * source scope and snapshot before calling. Delta completion retains unobserved rows. A finished
+     * selection drops them, because the user no longer shows them to the app.
      */
     @Transaction
     open suspend fun finish(expected: ScanCheckpoint): Boolean {
         if (!expected.pending || checkpoint(expected.volume, expected.kind) != expected) return false
-        if (expected.full) {
+        if (expected.full || expected.scope == SELECTED_SCAN_SCOPE) {
             deleteObsolete(expected.volume, expected.kind, expected.reconciliationToken)
         }
         writeCheckpoint(expected.copy(
@@ -113,5 +157,10 @@ abstract class IndexDao {
             pending = false,
         ))
         return true
+    }
+
+    private companion object {
+        /** SQLite accepts at most 999 arguments before Android 12. */
+        const val MAX_ARGUMENTS = 900
     }
 }

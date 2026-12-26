@@ -14,11 +14,15 @@ abstract class ReKeepIndexDatabase : RoomDatabase() {
     abstract fun indexDao(): IndexDao
 
     companion object {
+        private const val NAME = "rekeep-index.db"
+
+        fun exists(context: Context): Boolean = context.getDatabasePath(NAME).exists()
+
         fun open(context: Context): ReKeepIndexDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 ReKeepIndexDatabase::class.java,
-                "rekeep-index.db",
+                NAME,
             ).build()
     }
 }

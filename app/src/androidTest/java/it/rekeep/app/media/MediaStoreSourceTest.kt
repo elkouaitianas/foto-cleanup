@@ -1,6 +1,7 @@
 package it.rekeep.app.media
 
 import android.database.MatrixCursor
+import android.database.sqlite.SQLiteFullException
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import it.rekeep.app.permissions.MediaAccess
@@ -105,6 +106,19 @@ class MediaStoreSourceTest {
         val failure = IOException()
         backend.readPage = { _, _, _, _ -> throw failure }
         assertSame(failure, assertThrows(IOException::class.java) { source.page(photos, -1, 5) })
+    }
+
+    /** For example, the volume is mounted but the provider has not attached it yet. */
+    @Test
+    fun reportsAFailingProviderAsUnreadable() {
+        for (cause in listOf(IllegalArgumentException("Volume external_primary not found"),
+            SQLiteFullException(), IllegalStateException())) {
+            backend.readPage = { _, _, _, _ -> throw cause }
+            val stop = assertThrows(MediaReadException.ProviderFailed::class.java) { source.page(photos, -1, 5) }
+            assertSame(cause, stop.cause)
+            backend.readGeneration = { throw cause }
+            assertThrows(MediaReadException.ProviderFailed::class.java) { source.snapshot(photos) }
+        }
     }
 
     @Test

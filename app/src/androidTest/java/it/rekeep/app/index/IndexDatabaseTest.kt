@@ -53,7 +53,7 @@ class IndexDatabaseTest {
         assertTrue(dao.applyPage(resume, listOf(row(primary, 8, 3))))
         assertTrue(dao.finish(resume.copy(lastId = 8)))
 
-        assertEquals(listOf(MediaTotal(MediaKind.IMAGE, 3, 37)), dao.observeTotals().first())
+        assertEquals(listOf(MediaTotal(MediaKind.IMAGE, 3, 37)), dao.observeTotals(ALL_VOLUMES, MediaKind.entries.toSet()).first())
         assertEquals(
             primary.copy(lastId = 8, completedGeneration = 10, pending = false),
             dao.checkpoint(primary.volume, primary.kind),
@@ -79,13 +79,13 @@ class IndexDatabaseTest {
         assertTrue(dao.begin(completed, delta))
         assertTrue(dao.applyPage(delta, listOf(row(delta, 5, 25))))
         assertTrue(dao.finish(delta.copy(lastId = 5)))
-        assertEquals(MediaTotal(MediaKind.IMAGE, 3, 38), dao.observeTotals().first().imageTotal())
+        assertEquals(MediaTotal(MediaKind.IMAGE, 3, 38), dao.observeTotals(ALL_VOLUMES, MediaKind.entries.toSet()).first().imageTotal())
 
         val deltaDone = requireNotNull(dao.checkpoint(primary.volume, primary.kind))
         val full = scan(primary.volume, "primary-full").copy(targetGeneration = 12)
         assertTrue(dao.begin(deltaDone, full))
         assertTrue(dao.applyPage(full, listOf(row(full, 5, 25))))
-        assertEquals(MediaTotal(MediaKind.IMAGE, 3, 38), dao.observeTotals().first().imageTotal())
+        assertEquals(MediaTotal(MediaKind.IMAGE, 3, 38), dao.observeTotals(ALL_VOLUMES, MediaKind.entries.toSet()).first().imageTotal())
 
         val resume = full.copy(lastId = 5)
         val restart = full.copy(reconciliationToken = "primary-restarted")
@@ -95,7 +95,7 @@ class IndexDatabaseTest {
         assertTrue(dao.finish(restart.copy(lastId = 5)))
         assertEquals(
             setOf(MediaTotal(MediaKind.IMAGE, 2, 28), MediaTotal(MediaKind.VIDEO, 1, 17)),
-            dao.observeTotals().first().toSet(),
+            dao.observeTotals(ALL_VOLUMES, MediaKind.entries.toSet()).first().toSet(),
         )
     }
 
@@ -107,13 +107,49 @@ class IndexDatabaseTest {
         assertTrue(dao.applyPage(image, listOf(row(image, 1, Long.MAX_VALUE - 10), row(image, 2, null))))
         assertEquals(
             MediaTotal(MediaKind.IMAGE, 2, Long.MAX_VALUE - 10),
-            dao.observeTotals().first().imageTotal(),
+            dao.observeTotals(ALL_VOLUMES, MediaKind.entries.toSet()).first().imageTotal(),
         )
         assertTrue(dao.applyPage(image.copy(lastId = 2), listOf(row(image, 3, Long.MAX_VALUE))))
         assertEquals(
             MediaTotal(MediaKind.IMAGE, 3, Long.MAX_VALUE),
-            dao.observeTotals().first().imageTotal(),
+            dao.observeTotals(ALL_VOLUMES, MediaKind.entries.toSet()).first().imageTotal(),
         )
+    }
+
+    @Test
+    fun totalsCoverOnlyTheRequestedVolumesAndKinds() = runBlocking {
+        val dao = database.indexDao()
+        for (volume in ALL_VOLUMES) for (kind in MediaKind.entries) {
+            val scan = scan(volume, "$volume-$kind", kind)
+            complete(dao, scan, listOf(row(scan, if (kind == MediaKind.IMAGE) 1 else 2, 7)))
+        }
+        assertEquals(
+            listOf(MediaTotal(MediaKind.IMAGE, 1, 7)),
+            dao.observeTotals(setOf("external_primary"), setOf(MediaKind.IMAGE)).first(),
+        )
+        assertEquals(emptyList<MediaTotal>(), dao.observeTotals(emptySet(), MediaKind.entries.toSet()).first())
+    }
+
+    /** More rows than SQLite accepts as arguments of one statement. */
+    @Test
+    fun keepsOnlyTheSelectedRowsAmongMany() = runBlocking {
+        val dao = database.indexDao()
+        val image = scan("external_primary", "image")
+        val video = scan("external_primary", "video", MediaKind.VIDEO)
+        complete(dao, image, List(2_500) { row(image, it + 1L, 1) })
+        complete(dao, video, listOf(row(video, 9_000, 1)))
+
+        dao.keepSelection(image.volume, MediaKind.IMAGE, List(2_499) { it + 1L }, "selection")
+        assertEquals(listOf(2_500L), dao.ids(image.volume, MediaKind.IMAGE))
+        val checkpoint = requireNotNull(dao.checkpoint(image.volume, MediaKind.IMAGE))
+        assertEquals(SELECTED_SCAN_SCOPE, checkpoint.scope)
+        assertTrue(checkpoint.pending)
+        assertEquals(listOf(9_000L), dao.ids(video.volume, MediaKind.VIDEO))
+        assertFalse(requireNotNull(dao.checkpoint(video.volume, MediaKind.VIDEO)).pending)
+
+        dao.forget(video.volume, MediaKind.VIDEO)
+        assertEquals(emptyList<String>(), dao.volumes(MediaKind.VIDEO))
+        assertEquals(null, dao.checkpoint(video.volume, MediaKind.VIDEO))
     }
 
     private fun scan(volume: String, token: String, kind: MediaKind = MediaKind.IMAGE) =
@@ -137,5 +173,9 @@ class IndexDatabaseTest {
         assertTrue(dao.applyPage(scan, rows))
         assertTrue(dao.finish(scan.copy(lastId = rows.last().id)))
         return requireNotNull(dao.checkpoint(scan.volume, scan.kind))
+    }
+
+    private companion object {
+        val ALL_VOLUMES = setOf("external_primary", "synthetic_card")
     }
 }

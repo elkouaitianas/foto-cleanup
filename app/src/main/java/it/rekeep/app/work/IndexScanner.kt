@@ -28,10 +28,7 @@ internal class IndexScanner(
 ) {
     suspend fun scan(onProgress: suspend (Long) -> Unit): ScanResult {
         val grants = access()
-        val coverages = mapOf(
-            MediaKind.IMAGE to coverage(grants.photos, grants.selected),
-            MediaKind.VIDEO to coverage(grants.videos, grants.selected),
-        )
+        val coverages = MediaKind.entries.associateWith(grants::coverage)
         if (coverages.values.all { it == null }) throw MediaReadException.AccessChanged()
 
         val volumes = source.volumes()
@@ -74,16 +71,18 @@ internal class IndexScanner(
             ),
             processed,
             volumes,
+            selectionDigest(buildMap { for ((scope, result) in collected) result.selected?.let { put(scope, it) } }),
         )
     }
 
-    private class Collected(val snapshot: MediaSnapshot, val total: MediaTotal)
+    /** [selected] holds the IDs of a selection, whose changes MediaStore does not report. */
+    private class Collected(val snapshot: MediaSnapshot, val total: MediaTotal, val selected: List<Long>?)
 
     private sealed interface Pass {
-        data class Complete(val total: MediaTotal) : Pass
+        data class Complete(val total: MediaTotal, val selected: List<Long>?) : Pass
         /** Items of this collection changed after the pass started. */
         data object Changed : Pass
-        /** The index holds a different number of items although none changed: some were removed. */
+        /** The index holds different items although none changed: some were removed or deselected. */
         data object Removed : Pass
     }
 
@@ -100,7 +99,7 @@ internal class IndexScanner(
             val snapshot = source.snapshot(scope)
             if (snapshot.coverage != coverage) throw MediaReadException.AccessChanged()
             when (val pass = readPass(scope, snapshot, grants, forceFull, progress)) {
-                is Pass.Complete -> return Collected(snapshot, pass.total)
+                is Pass.Complete -> return Collected(snapshot, pass.total, pass.selected)
                 Pass.Changed -> {
                     forceFull = false
                     // Changes often come in bursts.
@@ -122,10 +121,7 @@ internal class IndexScanner(
         forceFull: Boolean,
         progress: suspend (Int) -> Unit,
     ): Pass {
-        val kind = when (scope.kind) {
-            MediaKind.IMAGE -> IndexKind.IMAGE
-            MediaKind.VIDEO -> IndexKind.VIDEO
-        }
+        val kind = scope.kind.indexed()
         val selected = snapshot.coverage == MediaCoverage.SELECTED
         val old = dao.checkpoint(scope.volume, kind)
         val sameProvider = snapshot.version != null && snapshot.version == old?.mediaStoreVersion
@@ -180,12 +176,17 @@ internal class IndexScanner(
         }
         // Selected items have no completed generation to continue from, so they are read again.
         if (changed && selected) return Pass.Changed
+        val ids = if (selected) mutableListOf<Long>() else null
         if (selected || snapshot.generation == null) {
-            verifyMembership(scope, kind, checkpoint.reconciliationToken, grants)
+            val matches = hasSameMembers(scope, kind, checkpoint.reconciliationToken, grants) { ids?.addAll(it) }
             verifySnapshot(scope, snapshot, grants)
+            if (!matches) {
+                if (selected) return Pass.Removed
+                throw MediaReadException.SnapshotChanged()
+            }
         }
         if (!commit { dao.finish(checkpoint) }) throw MediaReadException.SnapshotChanged()
-        return if (changed) Pass.Changed else Pass.Complete(indexed)
+        return if (changed) Pass.Changed else Pass.Complete(indexed, ids)
     }
 
     private fun hasChanged(scope: MediaScope, generation: Long): Boolean =
@@ -193,6 +194,7 @@ internal class IndexScanner(
 
     // Providers without generations cannot tell, as before Android 11.
     private fun isCurrent(scope: MediaScope, result: Collected): Boolean {
+        if (result.selected != null && source.visibleIds(scope) != result.selected) return false
         val generation = result.snapshot.generation ?: return true
         return source.count(scope) == result.total.count && !hasChanged(scope, generation)
     }
@@ -204,19 +206,21 @@ internal class IndexScanner(
     private suspend fun commit(write: suspend () -> Boolean): Boolean = withContext(NonCancellable) { write() }
 
     // Selected grants and legacy providers can change visible membership without a generation change.
-    private suspend fun verifyMembership(
+    private suspend fun hasSameMembers(
         scope: MediaScope,
         kind: IndexKind,
         token: String,
         grants: MediaAccess,
-    ) {
+        onPage: (List<Long>) -> Unit,
+    ): Boolean {
         var afterId = -1L
         while (true) {
             verifyAccess(grants)
             val visible = source.page(scope, afterId, pageSize).map { it.id }
             val indexed = dao.collectionIds(scope.volume, kind, token, afterId, pageSize)
-            if (visible != indexed) throw MediaReadException.SnapshotChanged()
-            afterId = visible.lastOrNull() ?: return
+            if (visible != indexed) return false
+            onPage(visible)
+            afterId = visible.lastOrNull() ?: return true
         }
     }
 
@@ -234,12 +238,6 @@ internal class IndexScanner(
         if (access() != grants) throw MediaReadException.AccessChanged()
     }
 
-    private fun coverage(full: Boolean, selected: Boolean): MediaCoverage? = when {
-        full -> MediaCoverage.FULL
-        selected -> MediaCoverage.SELECTED
-        else -> null
-    }
-
     private fun cappedAdd(left: Long, right: Long): Long =
         left + right.coerceAtMost(Long.MAX_VALUE - left)
 
@@ -252,4 +250,10 @@ internal class IndexScanner(
     }
 }
 
-internal data class ScanResult(val totals: ScanTotals, val processed: Long, val volumes: Set<String>)
+internal data class ScanResult(
+    val totals: ScanTotals,
+    val processed: Long,
+    val volumes: Set<String>,
+    /** See [selectionDigest]. */
+    val selection: String,
+)

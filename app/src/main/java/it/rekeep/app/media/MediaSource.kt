@@ -32,6 +32,9 @@ sealed class MediaReadException(message: String, cause: Throwable? = null) : Exc
 
     class CursorUnavailable : MediaReadException("The media provider did not return a cursor")
 
+    class ProviderFailed(cause: RuntimeException) :
+        MediaReadException("The media provider failed", cause)
+
     class SnapshotChanged : MediaReadException("The MediaStore version changed while taking a snapshot")
 
     class InvalidRow : MediaReadException("The media provider returned an invalid row ID")

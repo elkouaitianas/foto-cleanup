@@ -409,6 +409,18 @@ jobs:
             fi
           }
 
+          # The app checks the access when it returns to the foreground, so it must leave it first.
+          leave_app() {
+            "$adb" shell input keyevent KEYCODE_HOME
+            # Just after a restart the launcher opens late, and would then cover the app.
+            for attempt in {1..30}; do
+              if "$adb" shell dumpsys window | grep mCurrentFocus | grep -i launcher; then return; fi
+              sleep 1
+            done
+            echo "The launcher did not open" >&2
+            return 1
+          }
+
           # The system dialog opens only after the tap, and its answer reaches the dashboard.
           "$adb" shell pm clear "$app" | grep -Fx Success
           launch_and_verify 2
@@ -471,12 +483,7 @@ jobs:
               sleep 1
             done
             "$adb" shell sm list-volumes public | grep ' mounted '
-            "$adb" shell input keyevent KEYCODE_HOME
-            # Just after a restart the launcher opens late, and would then cover the app.
-            for attempt in {1..30}; do
-              if "$adb" shell dumpsys window | grep mCurrentFocus | grep -i launcher; then break; fi
-              sleep 1
-            done
+            leave_app
             launch_and_verify 2
             wait_for_node 'La memoria del dispositivo' volume-issue
             absent_node 'Scansione completata'
@@ -498,6 +505,19 @@ jobs:
           wait_for_node 'L’accesso a foto e video è stato revocato' access-revoked
           absent_node 'Scansione completata'
           screenshot access-revoked
+          # The index must be empty too, not only hidden.
+          instrument indexesOnlyWhatTheUserStillShows -e expectedPhotos 0 -e expectedVideos 0
+          # Nor may the earlier totals come back with the access, because their rows are gone.
+          if [[ "${{ matrix.api }}" == 26 ]]; then
+            "$adb" shell pm grant "$app" android.permission.READ_EXTERNAL_STORAGE
+          else
+            "$adb" shell pm grant "$app" android.permission.READ_MEDIA_IMAGES
+            "$adb" shell pm grant "$app" android.permission.READ_MEDIA_VIDEO
+          fi
+          launch_and_verify 2
+          wait_for_node 'L’accesso a foto e video può essere cambiato' access-returned
+          absent_node 'Scansione completata'
+          screenshot access-returned
 
           if [[ "${{ matrix.api }}" != 26 ]]; then
             # Photos only, then videos too.
@@ -525,12 +545,34 @@ jobs:
             select_media "${photo_ids[1]}"
             select_media "${video_ids[0]}"
             instrument scansTheVisibleGallery -e expectedPhotos 2 -e expectedVideos 1
+            # An unchanged selection keeps its totals, also in a new process.
+            instrument keepsAnUnchangedSelection -e expectedPhotos 2 -e expectedVideos 1
+            instrument aScanAlsoForgetsWhatIsNoLongerShown -e expectedPhotos 2 -e expectedVideos 1
+            launch_and_verify 2
+            wait_for_node 'Scansione completata' selection-restored
+            wait_for_node '2 foto' selection-totals
+            screenshot selection-restored
+            leave_app
             select_media "${photo_ids[2]}"
             launch_and_verify 2
             wait_for_node 'L’accesso a foto e video può essere cambiato' selection-changed
             absent_node '2 foto'
             screenshot selection-changed
             instrument scansTheVisibleGallery -e expectedPhotos 3 -e expectedVideos 1
+
+            # Back from full access to the same selection: the other items must leave the index.
+            "$adb" shell pm grant "$app" android.permission.READ_MEDIA_IMAGES
+            "$adb" shell pm grant "$app" android.permission.READ_MEDIA_VIDEO
+            instrument scansTheVisibleGallery -e expectedPhotos "$photos" -e expectedVideos "$videos"
+            "$adb" shell pm revoke "$app" android.permission.READ_MEDIA_IMAGES
+            "$adb" shell pm revoke "$app" android.permission.READ_MEDIA_VIDEO
+            "$adb" shell dumpsys package "$app" | grep -E 'READ_MEDIA_[A-Z_]+: granted'
+            # The user picks the items again when leaving full access.
+            for id in "${photo_ids[@]:0:3}" "${video_ids[0]}"; do select_media "$id"; done
+            instrument indexesOnlyWhatTheUserStillShows -e expectedPhotos 3 -e expectedVideos 1
+            launch_and_verify 2
+            wait_for_node 'L’accesso a foto e video può essere cambiato' access-narrowed
+            screenshot access-narrowed
           fi
 
           "$adb" shell pm clear "$app" | grep -Fx Success

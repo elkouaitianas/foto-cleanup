@@ -3,7 +3,11 @@ package it.rekeep.app.index
 import androidx.room.Entity
 import androidx.room.Index
 
-internal const val SELECTED_SCAN_SCOPE = "SELECTED"
+/**
+ * Every row of this collection was visible as a selection when it was last read or compared.
+ * Before T-110 the value was "SELECTED", which could also keep rows outside the selection.
+ */
+internal const val SELECTED_SCAN_SCOPE = "SELECTED_ONLY"
 
 enum class MediaKind { IMAGE, VIDEO }
 

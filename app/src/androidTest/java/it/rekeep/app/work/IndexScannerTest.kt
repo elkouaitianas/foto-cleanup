@@ -74,23 +74,181 @@ class IndexScannerTest {
     }
 
     @Test
-    fun limitedVisibilityUsesFreshTokenAndPreservesUnseenRows() = runBlocking {
+    fun aFinishedSelectionForgetsWhatItDoesNotShow() = runBlocking {
         source.items = listOf(row(1), row(2), row(3))
         assertEquals(3L, scanner.scan {}.totals.photoCount)
-        access = MediaAccess(false, false, true, MediaAccessStatus.PARTIAL)
-        source.coverage = MediaCoverage.SELECTED
-        source.items = listOf(row(2))
-        assertEquals(1L, scanner.scan {}.totals.photoCount)
-        assertEquals(3L, dao.collectionTotal("synthetic", IndexKind.IMAGE, null).count)
+        select(row(2))
+        val first = scanner.scan {}
+        assertEquals(1L, first.totals.photoCount)
+        assertIndexMatchesSource()
 
         source.items = listOf(row(3))
-        assertEquals(1L, scanner.scan {}.totals.photoCount)
-        val checkpoint = requireNotNull(dao.checkpoint("synthetic", IndexKind.IMAGE))
-        assertEquals(
-            listOf(3L),
-            dao.collectionIds("synthetic", IndexKind.IMAGE, checkpoint.reconciliationToken, -1, 2),
-        )
-        assertEquals(3L, dao.collectionTotal("synthetic", IndexKind.IMAGE, null).count)
+        val second = scanner.scan {}
+        assertEquals(1L, second.totals.photoCount)
+        assertIndexMatchesSource()
+        assertTrue(first.selection != second.selection)
+        assertEquals(second.selection, scanner.scan {}.selection)
+    }
+
+    /** MediaStore reports neither a new count nor a new generation when one item replaces another. */
+    @Test
+    fun noticesASelectionReplacedDuringTheScan() = runBlocking {
+        select(row(1), row(2), row(3))
+        source.videos = listOf(row(10))
+        for (at in 1..30) {
+            source.items = listOf(row(1), row(2), row(3))
+            var queries = 0
+            source.afterQuery = { if (++queries == at) source.items = listOf(row(1), row(2), row(4)) }
+            val result = scanner.scan {}
+            source.afterQuery = {}
+            if (queries < at) {
+                assertTrue("The scan ended after $queries queries", at > 10)
+                break
+            }
+            if (result.selection == source.selectionDigest(setOf("synthetic"), access)) {
+                assertIndexMatchesSource()
+            } else {
+                // Too late for the scan, but the result no longer matches when it is shown.
+                assertTrue("Missed after query $at of $queries", queries - at < 8)
+                assertEquals(listOf("IMAGE:1:1", "IMAGE:2:2", "IMAGE:3:3", "VIDEO:10:10"), indexRows())
+            }
+        }
+    }
+
+    @Test
+    fun aSelectionIsRecognizedByItsItems() {
+        select(row(1), row(2))
+        fun digest() = source.selectionDigest(source.volumes(), access)
+        val before = digest()
+        assertEquals(before, digest())
+        source.items = listOf(row(1), row(3))
+        assertTrue(before != digest())
+        source.items = listOf(row(1))
+        source.videos = listOf(row(2))
+        assertTrue(before != digest())
+        source.items = List(4_001) { row(it + 1L) }
+        val many = digest()
+        source.items = source.items.dropLast(1) + row(5_000)
+        assertTrue(many != digest())
+
+        access = FULL
+        assertEquals("", digest())
+    }
+
+    @Test
+    fun forgetsAWithdrawnKindOnEveryVolume() = runBlocking {
+        access = FULL
+        source.card = true
+        source.items = listOf(row(1), row(2))
+        source.videos = listOf(row(10))
+        scanner.scan {}
+        source.card = false
+        assertEquals(0, prune())
+        assertEquals(6, indexRows().size)
+
+        access = MediaAccess(true, false, false, MediaAccessStatus.PARTIAL)
+        assertEquals(2, prune())
+        assertEquals(List(2) { listOf("IMAGE:1:1", "IMAGE:2:2") }.flatten().sorted(), indexRows())
+        assertEquals(0, prune())
+
+        access = NONE
+        assertEquals(2, prune())
+        assertEquals(emptyList<String>(), indexRows())
+        assertEquals(null, dao.checkpoint("synthetic", IndexKind.IMAGE))
+
+        access = FULL
+        assertEquals(2L, scanner.scan {}.totals.photoCount)
+        assertIndexMatchesSource()
+    }
+
+    @Test
+    fun forgetsDeselectedItemsAndReadsThemAgainLater() = runBlocking {
+        source.items = listOf(row(1), row(2), row(3))
+        scanner.scan {}
+        select(row(1), row(2))
+        assertEquals(1, prune())
+        assertIndexMatchesSource()
+        assertEquals(0, prune())
+
+        // As many items as the index still holds, but not the same ones.
+        access = MediaAccess(true, false, false, MediaAccessStatus.PARTIAL)
+        source.coverage = MediaCoverage.FULL
+        source.items = listOf(row(1), row(3))
+        assertEquals(2L, scanner.scan {}.totals.photoCount)
+        assertIndexMatchesSource()
+    }
+
+    @Test
+    fun keepsTheSelectionOfADetachedCardButNotItsFullScan() = runBlocking {
+        source.card = true
+        source.items = listOf(row(1), row(2))
+        scanner.scan {}
+        select(row(1))
+        source.card = false
+        assertEquals("Hidden here, and everything on the card", 2, prune())
+        assertIndexMatchesSource()
+
+        source.card = true
+        scanner.scan {}
+        source.card = false
+        assertEquals(0, prune())
+        assertEquals(listOf("IMAGE:1:1", "IMAGE:1:1"), indexRows())
+    }
+
+    @Test
+    fun keepsWhatIsStillSelectedOnACardDetachedAfterAComparison() = runBlocking {
+        source.card = true
+        source.items = listOf(row(1), row(2), row(3))
+        select(row(1), row(2), row(3))
+        scanner.scan {}
+        select(row(1), row(2))
+        assertEquals(2, prune())
+        source.card = false
+        assertEquals(0, prune())
+        assertEquals(List(2) { listOf("IMAGE:1:1", "IMAGE:2:2") }.flatten().sorted(), indexRows())
+
+        // The same after full access, also when nothing had to be removed, and with no storage at all.
+        access = FULL
+        source.coverage = MediaCoverage.FULL
+        source.card = true
+        scanner.scan {}
+        select(row(1), row(2))
+        assertEquals(0, prune())
+        source.mounted = false
+        assertEquals(0, prune())
+        assertEquals(4, indexRows().size)
+
+        source.mounted = true
+        assertEquals(4L, scanner.scan {}.totals.photoCount)
+    }
+
+    /** Before T-110 a scan of a selection could keep other rows. They cannot be told apart on a detached card. */
+    @Test
+    fun doesNotTrustTheSelectionOfAnEarlierVersion() = runBlocking {
+        source.card = true
+        select(row(1))
+        scanner.scan {}
+        database.openHelper.writableDatabase.execSQL("UPDATE scan_checkpoint SET scope = 'SELECTED'")
+        source.card = false
+        assertEquals("Photos and videos of the card", 2, prune())
+        assertIndexMatchesSource()
+        source.mounted = false
+        assertEquals(0, prune())
+        assertEquals(1, indexRows().size)
+    }
+
+    @Test
+    fun aFailedComparisonRemovesNothing() = runBlocking {
+        source.items = listOf(row(1), row(2))
+        scanner.scan {}
+        select(row(1))
+        source.afterQuery = { throw MediaReadException.CursorUnavailable() }
+        try {
+            prune()
+            fail("Expected an unreadable gallery")
+        } catch (_: MediaReadException.CursorUnavailable) {
+            assertEquals(2, indexRows().size)
+        }
     }
 
     @Test
@@ -341,6 +499,19 @@ class IndexScannerTest {
         }
     }
 
+    /** Returns how many collections lost rows. */
+    private suspend fun prune(): Int {
+        var removals = 0
+        IndexPruner(source, dao, { access }, { removals++ }).prune()
+        return removals
+    }
+
+    private fun select(vararg photos: MediaRow) {
+        access = MediaAccess(false, false, true, MediaAccessStatus.PARTIAL)
+        source.coverage = MediaCoverage.SELECTED
+        source.items = photos.toList()
+    }
+
     private fun assertIndexMatchesSource() = assertEquals(source.rows(), indexRows())
 
     private fun indexRows(): List<String> =
@@ -374,7 +545,14 @@ class IndexScannerTest {
         var mounted = true
         val queries = mutableListOf<Pair<Long, Long?>>()
 
-        override fun volumes() = if (mounted) setOf("synthetic") else emptySet()
+        /** A second volume with the same items. */
+        var card = false
+
+        override fun volumes() = when {
+            !mounted -> emptySet()
+            card -> setOf("card", "synthetic")
+            else -> setOf("synthetic")
+        }
 
         override fun snapshot(scope: MediaScope): MediaSnapshot {
             if (!mounted) throw MediaReadException.VolumeUnavailable()
@@ -400,5 +578,10 @@ class IndexScannerTest {
         private fun items(scope: MediaScope) = if (scope.kind == MediaKind.IMAGE) items else videos
 
         override fun readGrantedUri(uri: Uri): GrantedMedia? = null
+    }
+
+    private companion object {
+        val FULL = MediaAccess(true, true, false, MediaAccessStatus.GRANTED)
+        val NONE = MediaAccess(false, false, false, MediaAccessStatus.REVOKED)
     }
 }
