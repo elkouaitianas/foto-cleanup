@@ -2062,21 +2062,21 @@
     "deps": [
       "T-202"
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "owner": "claude-204-a",
     "developer": "claude-204-a",
-    "reviewer": "claude-204-r",
+    "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 1,
-    "updatedAt": "2026-12-26T21:51:23.979Z",
+    "updatedAt": "2026-12-26T22:06:19.893Z",
     "issue": 26,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": "15f33729eaf6698b120e10c677e397461e6f4b0c",
+    "commit": "42c022c6ef9f3c3874e19fdc9934988c49b17f06",
     "pr": null,
     "checkpoint": null,
-    "reason": "N1: file aggiunti o modificati dopo la scansione mancano senza avviso. N2: selezione ristretta durante la lettura, elemento ancora nelle categorie",
-    "review": "docs/reviews/T-204-r1.md",
+    "reason": null,
+    "review": null,
     "history": [
       {
         "at": "2026-12-26T21:12:36.938Z",
@@ -2110,6 +2110,14 @@
         "to": "IN_PROGRESS",
         "commit": "15f33729eaf6698b120e10c677e397461e6f4b0c",
         "review": "docs/reviews/T-204-r1.md"
+      },
+      {
+        "at": "2026-12-26T22:06:19.893Z",
+        "agent": "claude-204-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "42c022c6ef9f3c3874e19fdc9934988c49b17f06"
       }
     ],
     "rejections": 1
