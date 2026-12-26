@@ -1064,12 +1064,12 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-26T22:56:33.377Z",
+    "updatedAt": "2026-12-26T23:04:10.586Z",
     "issue": 25,
     "branch": "claude/t-203-verifica-m2-r2",
     "commit": "221d1af7e5bd94a6d81d98ba06223e601bb49ab0",
     "pr": null,
-    "checkpoint": "Raccolta sintetica eseguita, emulatori in corso, verbale da scrivere",
+    "checkpoint": "Prove sintetiche e build finite, emulatori in corso, verbale da scrivere",
     "reason": null,
     "review": null,
     "history": [
@@ -1131,6 +1131,15 @@
         "from": "CLAIMED",
         "to": "IN_PROGRESS",
         "commit": "221d1af7e5bd94a6d81d98ba06223e601bb49ab0"
+      },
+      {
+        "at": "2026-12-26T23:04:10.586Z",
+        "agent": "claude-203-b",
+        "command": "heartbeat",
+        "from": "IN_PROGRESS",
+        "to": "IN_PROGRESS",
+        "commit": "221d1af7e5bd94a6d81d98ba06223e601bb49ab0",
+        "checkpoint": "Prove sintetiche e build finite, emulatori in corso, verbale da scrivere"
       }
     ],
     "status": "IN_PROGRESS",
