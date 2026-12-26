@@ -1064,10 +1064,10 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-26T23:04:10.586Z",
+    "updatedAt": "2026-12-26T23:10:36.585Z",
     "issue": 25,
     "branch": "claude/t-203-verifica-m2-r2",
-    "commit": "221d1af7e5bd94a6d81d98ba06223e601bb49ab0",
+    "commit": "b655ca12a906f31dcd3227dca1f3fc543cf60b53",
     "pr": null,
     "checkpoint": "Prove sintetiche e build finite, emulatori in corso, verbale da scrivere",
     "reason": null,
@@ -1140,9 +1140,17 @@
         "to": "IN_PROGRESS",
         "commit": "221d1af7e5bd94a6d81d98ba06223e601bb49ab0",
         "checkpoint": "Prove sintetiche e build finite, emulatori in corso, verbale da scrivere"
+      },
+      {
+        "at": "2026-12-26T23:10:36.585Z",
+        "agent": "claude-203-b",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "b655ca12a906f31dcd3227dca1f3fc543cf60b53"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-203",
     "title": "Verifica categorie M2",
