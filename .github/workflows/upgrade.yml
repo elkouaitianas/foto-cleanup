@@ -393,6 +393,9 @@ jobs:
             echo "Not visible: $1" >&2
             # What was there instead, because the artifacts are not always at hand.
             grep -oE ' text="[^"]+"' "$RUNNER_TEMP/rekeep.xml" >&2 || true
+            # Whether a tap arrived and what the scan did after it.
+            echo "Last tap: ${last_tap:-none}" >&2
+            "$adb" logcat -d | grep -E 'WM-WorkerWrapper|WM-SystemJob|ANR in|Displayed |NotificationShade' | tail -n 40 >&2 || true
             return 1
           }
           tap_node() {
@@ -400,6 +403,7 @@ jobs:
             position=$(wait_for_node "$1" "$2") || return 1
             read -r x y <<< "$position"
             "$adb" shell input tap "$x" "$y"
+            last_tap="$1 at $x $y, $("$adb" shell date +%T | tr -d '\r')"
           }
           screenshot() {
             "$adb" exec-out screencap -p > "$RUNNER_TEMP/rekeep-screenshots/$1.png"
