@@ -511,8 +511,10 @@ jobs:
           if [[ "${{ matrix.api }}" == 26 ]]; then
             "$adb" shell pm grant "$app" android.permission.READ_EXTERNAL_STORAGE
           else
+            # Exactly what the system dialog granted for the scan: other grants would hide the totals anyway.
             "$adb" shell pm grant "$app" android.permission.READ_MEDIA_IMAGES
             "$adb" shell pm grant "$app" android.permission.READ_MEDIA_VIDEO
+            "$adb" shell pm grant "$app" android.permission.READ_MEDIA_VISUAL_USER_SELECTED
           fi
           launch_and_verify 2
           wait_for_node 'L’accesso a foto e video può essere cambiato' access-returned

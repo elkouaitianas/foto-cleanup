@@ -19,7 +19,8 @@ La compressione video M7 segue M3. Ogni fase richiede conferma esplicita, anche 
 | M1 | [T-109 · Esito della scansione dopo un giorno e senza memoria](tasks/T-109.md) | `android_worker` | T-108 |
 | M1 | [T-107 · Verifica e chiusura M1](tasks/T-107.md) | `reviewer` | T-106, T-108, T-109 |
 | M1 | [T-110 · Indice e risultati con accesso parziale o revocato](tasks/T-110.md) | `android_worker` | T-107 |
-| M2 | [T-201 · Duplicati esatti](tasks/T-201.md) | `media_worker` | T-107, T-110 |
+| M1 | [T-111 · Prova dei totali dopo la revoca e limiti noti prima di M2](tasks/T-111.md) | `android_worker` | T-110 |
+| M2 | [T-201 · Duplicati esatti](tasks/T-201.md) | `media_worker` | T-107, T-110, T-111 |
 | M2 | [T-202 · Screenshot, provenienza WhatsApp e video](tasks/T-202.md) | `media_worker` | T-201 |
 | M2 | [T-203 · Verifica categorie M2](tasks/T-203.md) | `reviewer` | T-202 |
 | M3 | [T-301 · Griglia, revisione e protezioni](tasks/T-301.md) | `android_worker` | T-203 |
