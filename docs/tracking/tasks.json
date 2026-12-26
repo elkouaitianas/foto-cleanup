@@ -979,7 +979,7 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-26T18:14:09.904Z",
+    "updatedAt": "2026-12-26T18:14:12.174Z",
     "issue": null,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": null,
@@ -1003,9 +1003,16 @@
         "from": "TODO",
         "to": "CLAIMED",
         "branch": "claude/gallant-wright-vhiq9r"
+      },
+      {
+        "at": "2026-12-26T18:14:12.174Z",
+        "agent": "claude-202-a",
+        "command": "start",
+        "from": "CLAIMED",
+        "to": "IN_PROGRESS"
       }
     ],
-    "status": "CLAIMED",
+    "status": "IN_PROGRESS",
     "gated": false,
     "id": "T-202",
     "title": "Screenshot, provenienza WhatsApp e video",
