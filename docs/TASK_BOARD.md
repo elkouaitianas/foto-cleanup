@@ -45,7 +45,7 @@ Nessun task disponibile.
 | M10 · [T-991](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-991.md) | — | TODO · **APPROVAL PENDING** | — | [T-990](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-990.md) | architect · Preparazione e verifica del rilascio |
 | M1 · [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | [#12](https://github.com/elkouaitianas/foto-cleanup/issues/12) | DONE | claude-108-b | [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md) | media&#95;worker · Scansione durante le modifiche di MediaStore |
 | M1 · [T-109](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-109.md) | [#15](https://github.com/elkouaitianas/foto-cleanup/issues/15) | DONE | claude-109-a | [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | android&#95;worker · Esito della scansione dopo un giorno e senza memoria |
-| M1 · [T-110](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-110.md) | [#17](https://github.com/elkouaitianas/foto-cleanup/issues/17) | APPROVED | claude-110-a | [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | android&#95;worker · Indice e risultati con accesso parziale o revocato |
+| M1 · [T-110](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-110.md) | [#17](https://github.com/elkouaitianas/foto-cleanup/issues/17) | PR_OPEN | claude-110-a | [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | android&#95;worker · Indice e risultati con accesso parziale o revocato |
 
 ## Consegne
 
@@ -63,7 +63,7 @@ Nessun task disponibile.
 | [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | claude-107-a → claude-107-b | claude-107-b | codex-pm | 1 | 0 | claude-107-b | codex-pm | — | 2026-12-25 15:45 |
 | [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | claude-108-a → claude-108-b | claude-108-b | claude-review-108-a | 1 | 0 | claude-108-b | codex-pm | [#13](https://github.com/elkouaitianas/foto-cleanup/pull/13) | 2026-12-24 14:34 |
 | [T-109](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-109.md) | claude-109-a | claude-109-a | claude-review-109-a | 1 | 0 | claude-109-a | codex-pm | [#16](https://github.com/elkouaitianas/foto-cleanup/pull/16) | 2026-12-25 12:12 |
-| [T-110](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-110.md) | claude-110-a | claude-110-a | claude-110-r | 2 | 1 | claude-110-a | — | — | 2026-12-26 09:40 |
+| [T-110](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-110.md) | claude-110-a | claude-110-a | claude-110-r | 2 | 1 | claude-110-a | — | [#18](https://github.com/elkouaitianas/foto-cleanup/pull/18) | 2026-12-26 09:40 |
 
 ## Passaggi di consegne
 

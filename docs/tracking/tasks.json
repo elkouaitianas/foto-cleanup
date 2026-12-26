@@ -1680,18 +1680,18 @@
     "deps": [
       "T-107"
     ],
-    "status": "APPROVED",
+    "status": "PR_OPEN",
     "owner": "claude-110-a",
     "developer": "claude-110-a",
     "reviewer": "claude-110-r",
     "completedBy": "claude-110-a",
     "integratedBy": null,
     "rounds": 2,
-    "updatedAt": "2026-12-26T09:40:22.788Z",
+    "updatedAt": "2026-12-26T09:40:36.979Z",
     "issue": 17,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "3abae6cac9d33f7f7a7f71623434633ce941d1d7",
-    "pr": null,
+    "pr": 18,
     "checkpoint": "Corretti D1-D4 di r1, prove locali riuscite. Suite e collaudo in corso",
     "reason": null,
     "review": "docs/reviews/T-110-r2.md",
@@ -1763,6 +1763,15 @@
         "to": "APPROVED",
         "commit": "3abae6cac9d33f7f7a7f71623434633ce941d1d7",
         "review": "docs/reviews/T-110-r2.md"
+      },
+      {
+        "at": "2026-12-26T09:40:36.979Z",
+        "agent": "claude-110-a",
+        "command": "pr",
+        "from": "APPROVED",
+        "to": "PR_OPEN",
+        "commit": "3abae6cac9d33f7f7a7f71623434633ce941d1d7",
+        "pr": 18
       }
     ],
     "rejections": 1
