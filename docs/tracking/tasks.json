@@ -869,19 +869,19 @@
   {
     "owner": "claude-201-a",
     "developer": "claude-201-a",
-    "reviewer": "claude-201-r",
+    "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 1,
     "rejections": 1,
-    "updatedAt": "2026-12-26T17:03:27.394Z",
+    "updatedAt": "2026-12-26T17:46:36.966Z",
     "issue": 21,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": "593fcb8d4b471481531b2cac6bd4677639f19688",
+    "commit": "d68ba17cb99f76b8ec2ade9485e6df522df99e8b",
     "pr": null,
     "checkpoint": null,
-    "reason": "FAIL r1, verbale 99c8094: B1 lettura dell'indice senza transazione, B2 lettura parziale accettata. Registrato dal coordinatore su autorizzazione dell'utente per M2",
-    "review": "docs/reviews/T-201-r1.md",
+    "reason": null,
+    "review": null,
     "history": [
       {
         "at": "2026-12-26T16:15:23.563Z",
@@ -923,9 +923,17 @@
         "to": "IN_PROGRESS",
         "commit": "593fcb8d4b471481531b2cac6bd4677639f19688",
         "review": "docs/reviews/T-201-r1.md"
+      },
+      {
+        "at": "2026-12-26T17:46:36.966Z",
+        "agent": "claude-201-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "d68ba17cb99f76b8ec2ade9485e6df522df99e8b"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-201",
     "title": "Duplicati esatti",
