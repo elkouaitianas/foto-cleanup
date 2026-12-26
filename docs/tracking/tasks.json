@@ -1793,17 +1793,17 @@
     "deps": [
       "T-110"
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "owner": "claude-111-a",
     "developer": "claude-111-a",
     "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 0,
-    "updatedAt": "2026-12-26T10:58:22.007Z",
+    "updatedAt": "2026-12-26T11:10:58.269Z",
     "issue": 19,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": null,
+    "commit": "838cec171903e1d0e8d79da6dccf78d10ca11581",
     "pr": null,
     "checkpoint": null,
     "reason": null,
@@ -1823,6 +1823,14 @@
         "command": "start",
         "from": "CLAIMED",
         "to": "IN_PROGRESS"
+      },
+      {
+        "at": "2026-12-26T11:10:58.269Z",
+        "agent": "claude-111-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "838cec171903e1d0e8d79da6dccf78d10ca11581"
       }
     ]
   }
