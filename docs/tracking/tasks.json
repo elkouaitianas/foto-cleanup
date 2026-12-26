@@ -2062,21 +2062,30 @@
     "deps": [
       "T-202"
     ],
-    "status": "TODO",
-    "owner": null,
-    "developer": null,
+    "status": "CLAIMED",
+    "owner": "claude-204-a",
+    "developer": "claude-204-a",
     "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 0,
-    "updatedAt": null,
+    "updatedAt": "2026-12-26T21:12:36.938Z",
     "issue": null,
-    "branch": null,
+    "branch": "claude/gallant-wright-vhiq9r",
     "commit": null,
     "pr": null,
     "checkpoint": null,
     "reason": null,
     "review": null,
-    "history": []
+    "history": [
+      {
+        "at": "2026-12-26T21:12:36.938Z",
+        "agent": "claude-204-a",
+        "command": "claim",
+        "from": "TODO",
+        "to": "CLAIMED",
+        "branch": "claude/gallant-wright-vhiq9r"
+      }
+    ]
   }
 ]
