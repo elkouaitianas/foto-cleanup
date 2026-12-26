@@ -52,7 +52,12 @@ abstract class IndexDao {
     @Query("SELECT id FROM indexed_media WHERE volume = :volume AND kind = :kind")
     abstract suspend fun ids(volume: String, kind: MediaKind): List<Long>
 
-    /** Items that share their size with another one, largest first. An empty or unknown size is no match. */
+    /**
+     * Items that share their size with another one, largest first. An empty or unknown size is no match.
+     * Android reads a long result in several queries. Only a transaction stops a scan from writing between
+     * them, which would return some items twice.
+     */
+    @Transaction
     @Query("""
         SELECT * FROM indexed_media
         WHERE volume IN (:volumes) AND kind IN (:kinds) AND size IN (

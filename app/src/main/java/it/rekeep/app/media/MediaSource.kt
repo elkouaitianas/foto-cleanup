@@ -49,5 +49,8 @@ interface MediaSource {
     fun snapshot(scope: MediaScope): MediaSnapshot
     fun page(scope: MediaScope, afterId: Long, limit: Int, changedSince: Long? = null): List<MediaRow>
     fun count(scope: MediaScope): Long
+
+    /** The item as it is now, or null when it is no longer shown. */
+    fun item(scope: MediaScope, id: Long): MediaRow? = page(scope, id - 1, 1).firstOrNull()?.takeIf { it.id == id }
     fun readGrantedUri(uri: Uri): GrantedMedia?
 }

@@ -10,6 +10,7 @@ import it.rekeep.app.media.MediaSource
 import it.rekeep.app.permissions.MediaAccess
 import it.rekeep.app.work.coverage
 import it.rekeep.app.work.indexed
+import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
 import java.nio.ByteBuffer
@@ -22,7 +23,10 @@ import kotlinx.coroutines.withContext
 /** Two or more items whose bytes were all compared and are the same. */
 data class DuplicateGroup(val size: Long, val items: List<IndexedMedia>)
 
-/** [unreadable] items share their size with others, but could not be compared. They are in no group. */
+/**
+ * [unreadable] items share their size with others, but could not be compared to the end or changed meanwhile.
+ * They are in no group.
+ */
 data class DuplicateReport(val groups: List<DuplicateGroup>, val compared: Int, val unreadable: Int)
 
 /**
@@ -53,7 +57,9 @@ internal class DuplicateFinder(
                 done += items.size
                 onProgress(done, candidates.size)
             }
-            val current = retainCurrent(groups)
+            val current = groups.flatMap { group ->
+                run.confirm(group.items).map { DuplicateGroup(group.size, it) }
+            }
             if (access() != grants) throw MediaReadException.AccessChanged()
             DuplicateReport(current, candidates.size - run.unreadable.size, run.unreadable.size)
         }
@@ -64,18 +70,21 @@ internal class DuplicateFinder(
      */
     suspend fun retainCurrent(groups: List<DuplicateGroup>): List<DuplicateGroup> = withContext(Dispatchers.IO) {
         groups.mapNotNull { group ->
-            val items = group.items.filter { item ->
-                val row = dao.item(item.volume, item.id)
-                row != null && row.sameContentAs(item) && isShown(item)
-            }
+            val items = group.items.filter { isCurrent(it) }
             if (items.size > 1) group.copy(items = items) else null
         }
     }
 
+    private suspend fun isCurrent(item: IndexedMedia): Boolean {
+        val row = dao.item(item.volume, item.id)
+        return row != null && row.sameContentAs(item) && isShown(item)
+    }
+
     /** Asks MediaStore again, because the index can still hold what the user has just hidden. */
     private fun isShown(item: IndexedMedia): Boolean = try {
-        val row = source.page(item.scope(), item.id - 1, 1).firstOrNull()
-        row != null && row.id == item.id && row.size == item.size && row.dateModified == item.dateModified
+        val row = source.item(item.scope(), item.id)
+        row != null && row.size == item.size && row.dateModified == item.dateModified &&
+            row.generation == item.generation
     } catch (_: MediaReadException) {
         false
     }
@@ -88,29 +97,40 @@ internal class DuplicateFinder(
         suspend fun identical(items: List<IndexedMedia>): List<List<IndexedMedia>> {
             // The first block separates almost all different files, and each of them is opened only once.
             val sameStart = items.groupBy { item ->
-                readable(item) { open(item).use { start(it) } }
+                readable { open(item).use { start(it) } }
             }
             return sameStart.filterKeys { it != null }.values.filter { it.size > 1 }.flatMap { compareAll(it) }
         }
 
-        /** Equality is transitive, so each file is compared with one member of each set. */
+        /** Compares every file with the first one of its set. If that one is lost, the others start again. */
         private suspend fun compareAll(items: List<IndexedMedia>): List<List<IndexedMedia>> {
-            val sets = mutableListOf<MutableList<IndexedMedia>>()
-            for (item in items) {
-                val match = sets.firstOrNull { it.isNotEmpty() && matches(it, item) }
-                if (item in unreadable) continue
-                if (match != null) match += item else sets += mutableListOf(item)
+            val sets = mutableListOf<List<IndexedMedia>>()
+            var left = items
+            while (left.size > 1) {
+                val reference = left.first()
+                val same = mutableListOf(reference)
+                val different = mutableListOf<IndexedMedia>()
+                for (item in left.drop(1)) {
+                    val equal = readable { sameBytes(reference, item) }
+                    if (reference in unreadable) break
+                    if (equal != null) (if (equal) same else different) += item
+                }
+                left = if (reference in unreadable) left.filter { it !in unreadable } else different.also { sets += same }
             }
             return sets.filter { it.size > 1 }
         }
 
-        private suspend fun matches(set: MutableList<IndexedMedia>, item: IndexedMedia): Boolean {
-            while (set.isNotEmpty() && item !in unreadable) {
-                val known = set.first()
-                readable(null) { sameBytes(known, item) }?.let { return it }
-                if (known in unreadable) set.removeAt(0)
+        /**
+         * Drops what changed since it was read. If this is the file that the others were compared with, it may
+         * have changed between two comparisons, so the others are compared again.
+         */
+        suspend fun confirm(items: List<IndexedMedia>): List<List<IndexedMedia>> {
+            val current = items.filter { item -> isCurrent(item).also { if (!it) unreadable += item } }
+            return when {
+                current.size < 2 -> emptyList()
+                current.first() == items.first() -> listOf(current)
+                else -> compareAll(current).flatMap { confirm(it) }
             }
-            return false
         }
 
         private suspend fun sameBytes(first: IndexedMedia, second: IndexedMedia): Boolean =
@@ -141,10 +161,9 @@ internal class DuplicateFinder(
             return Opened(item, reading(item) { content.open(item.scope(), item.id) })
         }
 
-        private inline fun <T> readable(item: IndexedMedia?, read: () -> T): T? = try {
+        private inline fun <T> readable(read: () -> T): T? = try {
             read()
         } catch (failure: Unreadable) {
-            check(item == null || item == failure.item)
             unreadable += failure.item
             null
         }
@@ -153,7 +172,12 @@ internal class DuplicateFinder(
     private class Unreadable(val item: IndexedMedia, cause: Exception? = null) : Exception(cause)
 
     private class Opened(private val item: IndexedMedia, private val stream: InputStream) : AutoCloseable {
-        /** Fills the block unless the file ends first, because a stream can return less than asked. */
+        private var total = 0L
+
+        /**
+         * Fills the block unless the file ends first, because a stream can return less than asked. A file
+         * that does not end at its known size was not read whole, or is no longer the indexed one.
+         */
         fun fill(block: ByteArray): Int = reading(item) {
             var count = 0
             while (count < block.size) {
@@ -161,13 +185,15 @@ internal class DuplicateFinder(
                 if (read < 0) break
                 count += read
             }
+            total += count
+            if (total > item.size!! || (count < block.size && total != item.size)) throw EOFException()
             count
         }
 
         override fun close() {
             try {
                 stream.close()
-            } catch (_: IOException) {
+            } catch (_: Exception) {
                 // Everything needed was already read.
             }
         }
