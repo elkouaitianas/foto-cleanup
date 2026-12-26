@@ -1,6 +1,6 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2026-12-26 18:57 UTC · **16/35 integrati** · 0 disponibili · 0 inattivi
+Aggiornamento del 2026-12-26 18:58 UTC · **16/35 integrati** · 0 disponibili · 0 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
@@ -24,7 +24,7 @@ Nessun task disponibile.
 | M1 · [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | [#14](https://github.com/elkouaitianas/foto-cleanup/issues/14) | DONE | claude-107-b | [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md), [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | reviewer · Verifica e chiusura M1 |
 | M2 · [T-201](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-201.md) | [#21](https://github.com/elkouaitianas/foto-cleanup/issues/21) | DONE | claude-201-a | [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md), [T-110](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-110.md), [T-111](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-111.md) | media&#95;worker · Duplicati esatti |
 | M2 · [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | [#23](https://github.com/elkouaitianas/foto-cleanup/issues/23) | DONE | claude-202-a | [T-201](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-201.md) | media&#95;worker · Screenshot, provenienza WhatsApp e video |
-| M2 · [T-203](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-203.md) | — | IN_PROGRESS | claude-203-r | [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | reviewer · Verifica categorie M2 |
+| M2 · [T-203](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-203.md) | [#25](https://github.com/elkouaitianas/foto-cleanup/issues/25) | IN_PROGRESS | claude-203-r | [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | reviewer · Verifica categorie M2 |
 | M3 · [T-301](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-301.md) | — | TODO · **APPROVAL PENDING** | — | [T-203](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-203.md) | android&#95;worker · Griglia, revisione e protezioni |
 | M3 · [T-302](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-302.md) | — | TODO · **APPROVAL PENDING** | — | [T-301](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-301.md) | android&#95;worker · Cestino Android e ripristino |
 | M3 · [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | — | TODO · **APPROVAL PENDING** | — | [T-302](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-302.md) | reviewer · Verifica revisione M3 |
