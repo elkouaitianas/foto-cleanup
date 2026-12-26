@@ -976,10 +976,10 @@
     "developer": "claude-202-a",
     "reviewer": "claude-202-r",
     "completedBy": "claude-202-a",
-    "integratedBy": null,
+    "integratedBy": "codex-pm",
     "rounds": 1,
     "rejections": 0,
-    "updatedAt": "2026-12-26T18:43:21.564Z",
+    "updatedAt": "2026-12-26T18:56:39.161Z",
     "issue": 23,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "ca6858568baabfb9f02a86636ba623ee18c50b51",
@@ -1036,9 +1036,17 @@
         "to": "PR_OPEN",
         "commit": "ca6858568baabfb9f02a86636ba623ee18c50b51",
         "pr": 24
+      },
+      {
+        "at": "2026-12-26T18:56:39.161Z",
+        "agent": "codex-pm",
+        "command": "done",
+        "from": "PR_OPEN",
+        "to": "DONE",
+        "commit": "ca6858568baabfb9f02a86636ba623ee18c50b51"
       }
     ],
-    "status": "PR_OPEN",
+    "status": "DONE",
     "gated": false,
     "id": "T-202",
     "title": "Screenshot, provenienza WhatsApp e video",
