@@ -67,6 +67,9 @@ jobs:
             cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/rekeep-$version.apk"
           done
       - name: Verify upgrade and run instrumentation tests
+        env:
+          # No expressions in the script: with them GitHub accepts at most 21,000 characters.
+          API: ${{ matrix.api }}
         run: |
           set -euo pipefail
           export ANDROID_USER_HOME="$RUNNER_TEMP/rekeep-android"
@@ -76,7 +79,7 @@ jobs:
           sudo chown "$(id -u)" /dev/kvm
           sudo chmod u+rw /dev/kvm
           "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name rekeep --package "$SYSTEM_IMAGE" <<< no
-          if [[ "${{ matrix.api }}" == 26 ]]; then
+          if [[ "$API" == 26 ]]; then
             # The default 320x640 panel caps wm size at 640x1280. ReKeep then overflows, and focus on
             # the theme switch can scroll the title off screen. Use a phone-sized panel instead.
             avd_config="$ANDROID_AVD_HOME/rekeep.avd/config.ini"
@@ -94,7 +97,7 @@ jobs:
           "$adb" shell wm density 280
           # This AVD has no account or credential. Keep its display interactive for UI automation.
           "$adb" shell svc power stayon true
-          if [[ "${{ matrix.api }}" == 26 ]]; then
+          if [[ "$API" == 26 ]]; then
             "$adb" shell settings put global device_provisioned 1
             "$adb" shell settings --user 0 put secure user_setup_complete 1
           fi
@@ -115,7 +118,7 @@ jobs:
           # empty options panel on API 26 that takes focus and hides the UI from uiautomator.
           unlock_screen() {
             "$adb" shell input keyevent KEYCODE_WAKEUP
-            if [[ "${{ matrix.api }}" == 26 ]]; then
+            if [[ "$API" == 26 ]]; then
               "$adb" shell input keyevent KEYCODE_MENU
             else
               "$adb" shell wm dismiss-keyguard
@@ -235,7 +238,7 @@ jobs:
             return 1
           }
 
-          [[ $("$adb" shell getprop ro.build.version.sdk | tr -d '\r') == "${{ matrix.api }}" ]]
+          [[ $("$adb" shell getprop ro.build.version.sdk | tr -d '\r') == "$API" ]]
           mkdir -p "$RUNNER_TEMP/rekeep-screenshots"
           "$adb" install "$RUNNER_TEMP/rekeep-1.apk"
           capture_launch 1
@@ -291,7 +294,7 @@ jobs:
           }
 
           check_media_access denied
-          if [[ "${{ matrix.api }}" == 26 ]]; then
+          if [[ "$API" == 26 ]]; then
             permission=android.permission.READ_EXTERNAL_STORAGE
             granted_access=granted
           else
@@ -353,7 +356,7 @@ jobs:
               return 1
             fi
           }
-          if [[ "${{ matrix.api }}" == 26 ]]; then
+          if [[ "$API" == 26 ]]; then
             instrument registersPushedFixtures -e fixtureNames "png:0:$photo_total,mp4:0:$video_total"
           else
             "$adb" shell content call --uri content://media --method scan_volume --arg external_primary
@@ -440,7 +443,7 @@ jobs:
           instrument pausesAndResumesARealScan -e expectedPhotos "$photos" -e expectedVideos "$videos"
           instrument survivesRapidPauses -e expectedPhotos "$photos" -e expectedVideos "$videos"
           instrument waitsForAStoppedScan -e expectedPhotos "$photos" -e expectedVideos "$videos"
-          if [[ "${{ matrix.api }}" != 26 ]]; then
+          if [[ "$API" != 26 ]]; then
             instrument ignoresUnrelatedMediaStoreChanges -e expectedPhotos "$photos" -e expectedVideos "$videos"
             instrument findsAPhotoAddedDuringTheScan -e expectedPhotos "$photos" -e expectedVideos "$videos"
           fi
@@ -478,7 +481,7 @@ jobs:
           wait_for_node "${photos:0:1},${photos:1} foto" totals-after-restart
           screenshot scan-after-restart
 
-          if [[ "${{ matrix.api }}" != 26 ]]; then
+          if [[ "$API" != 26 ]]; then
             # A new storage volume invalidates the totals until the scan is repeated.
             "$adb" shell sm set-virtual-disk true
             for attempt in {1..30}; do
@@ -514,7 +517,7 @@ jobs:
           fi
 
           # Revoked access hides earlier totals.
-          if [[ "${{ matrix.api }}" == 26 ]]; then
+          if [[ "$API" == 26 ]]; then
             "$adb" shell pm revoke "$app" android.permission.READ_EXTERNAL_STORAGE
           else
             "$adb" shell pm revoke "$app" android.permission.READ_MEDIA_IMAGES
@@ -528,7 +531,7 @@ jobs:
           # The index must be empty too, not only hidden.
           instrument indexesOnlyWhatTheUserStillShows -e expectedPhotos 0 -e expectedVideos 0
           # Nor may the earlier totals come back with the access, because their rows are gone.
-          if [[ "${{ matrix.api }}" == 26 ]]; then
+          if [[ "$API" == 26 ]]; then
             "$adb" shell pm grant "$app" android.permission.READ_EXTERNAL_STORAGE
           else
             # Exactly what the system dialog granted for the scan: other grants would hide the totals anyway.
@@ -541,7 +544,7 @@ jobs:
           absent_node 'Scansione completata'
           screenshot access-returned
 
-          if [[ "${{ matrix.api }}" != 26 ]]; then
+          if [[ "$API" != 26 ]]; then
             # Photos only, then videos too.
             "$adb" shell pm clear "$app" | grep -Fx Success
             "$adb" shell pm grant "$app" android.permission.READ_MEDIA_IMAGES
