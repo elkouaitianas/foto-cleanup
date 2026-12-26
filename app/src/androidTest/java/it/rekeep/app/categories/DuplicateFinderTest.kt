@@ -1,0 +1,382 @@
+package it.rekeep.app.categories
+
+import android.net.Uri
+import androidx.room.Room
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import it.rekeep.app.index.IndexedMedia
+import it.rekeep.app.index.MediaKind as IndexKind
+import it.rekeep.app.index.ReKeepIndexDatabase
+import it.rekeep.app.media.GrantedMedia
+import it.rekeep.app.media.MediaKind
+import it.rekeep.app.media.MediaReadException
+import it.rekeep.app.media.MediaRow
+import it.rekeep.app.media.MediaScope
+import it.rekeep.app.media.MediaSnapshot
+import it.rekeep.app.media.MediaSource
+import it.rekeep.app.permissions.MediaAccess
+import it.rekeep.app.permissions.MediaAccessStatus
+import it.rekeep.app.work.IndexPruner
+import it.rekeep.app.work.IndexScanner
+import it.rekeep.app.work.coverage
+import java.io.FileNotFoundException
+import java.io.FilterInputStream
+import java.io.IOException
+import java.io.InputStream
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class DuplicateFinderTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val database = Room.inMemoryDatabaseBuilder(context, ReKeepIndexDatabase::class.java).build()
+    private val dao = database.indexDao()
+    private var access = FULL
+    private val gallery = Gallery()
+    private val finder = DuplicateFinder(gallery, gallery, dao, { access })
+
+    @After
+    fun close() = database.close()
+
+    @Test
+    fun groupsOnlyIdenticalBytes() = runBlocking {
+        val long = bytes(200_000)
+        gallery.photos(
+            1L to bytes(300), 2L to bytes(300), 3L to bytes(300, 299),
+            4L to long, 5L to bytes(200_000, 199_999), 6L to long.copyOf(), 7L to bytes(200_000, 0),
+            8L to bytes(200_000, 199_999), 9L to bytes(301),
+            // A whole number of blocks, where the end is found only by the next read.
+            10L to bytes(131_072), 11L to bytes(131_072),
+        )
+        gallery.videos(12L to bytes(300), 13L to bytes(500))
+        scan()
+        val report = finder.find()
+        assertEquals(listOf(listOf(4L, 6L), listOf(5L, 8L), listOf(10L, 11L), listOf(1L, 2L, 12L)), ids(report))
+        assertEquals(listOf(200_000L, 200_000L, 131_072L, 300L), report.groups.map { it.size })
+        assertEquals(11 to 0, report.compared to report.unreadable)
+        assertTrue("A size of its own needs no reading", gallery.opened.none { it == 9L || it == 13L })
+        assertEquals("Every stream is closed", 0, gallery.open)
+    }
+
+    @Test
+    fun leavesOutEmptyAndUnknownSizes() = runBlocking {
+        gallery.photos(1L to bytes(0), 2L to bytes(0), 3L to bytes(9), 4L to bytes(9))
+        gallery.unknownSize = setOf(3, 4)
+        scan()
+        assertEquals(DuplicateReport(emptyList(), 0, 0), finder.find())
+        assertEquals(emptyList<Long>(), gallery.opened)
+    }
+
+    @Test
+    fun anUnreachableFileIsCountedAndDoesNotHideTheOthers() = runBlocking {
+        for (failure in listOf(FileNotFoundException(), SecurityException(), IllegalStateException())) {
+            for (broken in 1L..3L) {
+                gallery.photos(1L to bytes(90_000), 2L to bytes(90_000), 3L to bytes(90_000))
+                scan()
+                // Broken from the start, or only when the whole file is read.
+                gallery.failOpen = { id, _ -> failure.takeIf { id == broken } }
+                assertReport(listOf((1L..3L) - broken), unreadable = 1)
+                gallery.failOpen = { id, time -> failure.takeIf { id == broken && time > 1 } }
+                assertReport(listOf((1L..3L) - broken), unreadable = 1)
+                gallery.failOpen = { _, _ -> null }
+                gallery.failRead = broken
+                assertReport(listOf((1L..3L) - broken), unreadable = 1)
+                gallery.failRead = null
+            }
+        }
+    }
+
+    @Test
+    fun opensNothingOnceTheAccessIsWithdrawn() = runBlocking {
+        gallery.photos(1L to bytes(300), 2L to bytes(300), 3L to bytes(300))
+        scan()
+        for (after in 0..6) {
+            access = FULL
+            gallery.opened.clear()
+            gallery.beforeOpen = { if (gallery.opened.size == after) access = NONE }
+            if (after == 0) access = NONE
+            try {
+                finder.find()
+                fail("Expected to stop after $after files")
+            } catch (_: MediaReadException.AccessChanged) {
+            }
+            assertTrue("Opened ${gallery.opened}", gallery.opened.size <= after + 1)
+        }
+    }
+
+    /** Between the reading of the index and the opening of the file. */
+    @Test
+    fun doesNotOpenWhatLeftTheSelection() = runBlocking {
+        access = SELECTED
+        gallery.photos(1L to bytes(300), 2L to bytes(300), 3L to bytes(300))
+        scan()
+        gallery.hidden = setOf(2)
+        assertReport(listOf(listOf(1L, 3L)), unreadable = 1)
+        assertTrue(2L !in gallery.opened)
+
+        // Hidden after it was compared.
+        gallery.hidden = emptySet()
+        gallery.opened.clear()
+        gallery.beforeOpen = { if (gallery.opened.size == 6) gallery.hidden = setOf(1) }
+        assertEquals(listOf(listOf(2L, 3L)), ids(finder.find()))
+    }
+
+    @Test
+    fun ignoresDetachedVolumesAndWithdrawnKinds() = runBlocking {
+        gallery.card = true
+        gallery.photos(1L to bytes(300), 2L to bytes(300))
+        gallery.videos(3L to bytes(400), 4L to bytes(400))
+        scan()
+        assertEquals(listOf(listOf(3L, 4L, 3L, 4L), listOf(1L, 2L, 1L, 2L)), ids(finder.find()))
+        gallery.card = false
+        access = MediaAccess(true, false, false, MediaAccessStatus.PARTIAL)
+        gallery.opened.clear()
+        assertReport(listOf(listOf(1L, 2L)), unreadable = 0)
+        assertEquals(setOf(1L, 2L), gallery.opened.toSet())
+    }
+
+    @Test
+    fun earlierGroupsLoseWhatChangedOrLeftTheIndex() = runBlocking {
+        gallery.photos(1L to bytes(300), 2L to bytes(300), 3L to bytes(300))
+        scan()
+        val groups = finder.find().groups
+        assertEquals(groups, finder.retainCurrent(groups))
+
+        gallery.date = mapOf(3L to 99L)
+        assertEquals(listOf(listOf(1L, 2L)), finder.retainCurrent(groups).map { it.ids() })
+        gallery.date = emptyMap()
+
+        // The rows are removed with the access, and stay out when it returns.
+        access = NONE
+        assertEquals(emptyList<DuplicateGroup>(), finder.retainCurrent(groups))
+        IndexPruner(gallery, dao, { access }, {}).prune()
+        access = FULL
+        assertEquals(emptyList<DuplicateGroup>(), finder.retainCurrent(groups))
+    }
+
+    /** Android reads a long result in parts, and a scan can add rows between them. */
+    @Test
+    fun aScanDuringTheReadRepeatsNoItem() = runBlocking {
+        val name = "synthetic-duplicates.db"
+        context.deleteDatabase(name)
+        val file = Room.databaseBuilder(context, ReKeepIndexDatabase::class.java, name).build()
+        try {
+            val writable = file.openHelper.writableDatabase
+            fun insert(first: Int, count: Int) = writable.execSQL("""
+                WITH RECURSIVE n(i) AS (SELECT $first UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${first + count})
+                INSERT INTO indexed_media SELECT 'synthetic', i, 'IMAGE', 1000 + i / 2, 5, 1,
+                    '00000000-0000-0000-0000-000000000000' FROM n
+            """)
+            insert(0, 30_000)
+            repeat(5) {
+                val writer = launch(Dispatchers.IO) {
+                    var next = 30_000
+                    while (isActive && next < 60_000) {
+                        // Larger than all the others, so that every row already read moves forward.
+                        insert(next, 200)
+                        next += 200
+                        delay(10)
+                    }
+                }
+                val rows = file.indexDao().sharingSize(setOf("synthetic"), setOf(IndexKind.IMAGE))
+                writer.cancelAndJoin()
+                writable.execSQL("DELETE FROM indexed_media WHERE id >= 30000")
+                assertTrue("${rows.size} rows", rows.size >= 30_000)
+                assertEquals("Items read twice", 0, rows.size - rows.distinctBy { it.id }.size)
+            }
+        } finally {
+            file.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test
+    fun aFileThatDoesNotEndAtItsSizeIsUnreadable() = runBlocking {
+        for (end in listOf(100, 65_536, 100_000, 199_999, 200_001)) {
+            gallery.photos(1L to bytes(200_000), 2L to bytes(200_000, 150_000), 3L to bytes(200_000))
+            scan()
+            gallery.actual = { file -> file.copyOf(end) }
+            val report = finder.find()
+            assertEquals(emptyList<List<Long>>(), ids(report))
+            // Files already found different, or left alone, need not be read to their end.
+            assertTrue("$end", report.unreadable >= 1)
+            gallery.actual = { it }
+            assertReport(listOf(listOf(1L, 3L)), unreadable = 0)
+        }
+    }
+
+    /** The first file equals the second when they are compared, and the third a moment later. */
+    @Test
+    fun filesComparedWithAChangingOneAreComparedAgain() = runBlocking {
+        val before = bytes(200_000)
+        val after = bytes(200_000, 150_000)
+        gallery.photos(1L to before, 2L to before, 3L to after, 4L to after)
+        scan()
+        gallery.beforeOpen = {
+            // Three opened for their first block, one more for the last item, and then the first pair.
+            if (gallery.opened.size == 6) gallery.photos(1L to after, 2L to before, 3L to after, 4L to after)
+        }
+        // MediaStore reports the change only at the end.
+        gallery.beforeItem = { if (gallery.opened.size == 10) gallery.generations = mapOf(1L to 2L) }
+        val report = finder.find()
+        assertEquals(listOf(listOf(3L, 4L)), ids(report))
+        assertEquals(3 to 1, report.compared to report.unreadable)
+    }
+
+    @Test
+    fun aNewGenerationOrIndexRowMakesAnItemOld() = runBlocking {
+        gallery.photos(1L to bytes(300), 2L to bytes(300), 3L to bytes(300))
+        scan()
+        val groups = finder.find().groups
+        gallery.generations = mapOf(2L to 2L)
+        assertEquals(listOf(listOf(1L, 3L)), finder.retainCurrent(groups).map { it.ids() })
+        gallery.generations = emptyMap()
+        for (change in listOf("size = 301", "dateModified = 6", "generation = 2", "kind = 'VIDEO'")) {
+            database.openHelper.writableDatabase.execSQL("UPDATE indexed_media SET $change WHERE id = 3")
+            assertEquals(change, listOf(listOf(1L, 2L)), finder.retainCurrent(groups).map { it.ids() })
+            database.openHelper.writableDatabase.execSQL(
+                "UPDATE indexed_media SET size = 300, dateModified = 5, generation = 1, kind = 'IMAGE' WHERE id = 3",
+            )
+        }
+        assertEquals(groups, finder.retainCurrent(groups))
+    }
+
+    @Test
+    fun aFailingCloseChangesNothing() = runBlocking {
+        gallery.photos(1L to bytes(300), 2L to bytes(300))
+        scan()
+        for (failure in listOf(IOException(), IllegalStateException())) {
+            gallery.failClose = failure
+            assertReport(listOf(listOf(1L, 2L)), unreadable = 0)
+        }
+    }
+
+    @Test
+    fun stopsInTheMiddleOfAFileWhenCancelled() = runBlocking {
+        gallery.photos(1L to bytes(5_000_000), 2L to bytes(5_000_000))
+        scan()
+        var read = 0L
+        val job = launch(start = CoroutineStart.LAZY) { finder.find() }
+        gallery.afterRead = { count ->
+            read += count
+            if (read > 1_000_000) job.cancel()
+        }
+        job.join()
+        assertTrue(job.isCancelled)
+        assertTrue("Read $read bytes", read < 1_500_000)
+        assertEquals(0, gallery.open)
+    }
+
+    private suspend fun assertReport(groups: List<List<Long>>, unreadable: Int) {
+        gallery.times.clear()
+        val report = finder.find()
+        assertEquals(groups, ids(report))
+        assertEquals(unreadable, report.unreadable)
+        assertEquals(0, gallery.open)
+    }
+
+    private suspend fun scan() {
+        gallery.generation++
+        IndexScanner(gallery, dao, { access }).scan {}
+        gallery.opened.clear()
+    }
+
+    private fun ids(report: DuplicateReport) = report.groups.map { it.ids() }
+    private fun DuplicateGroup.ids() = items.map(IndexedMedia::id)
+
+    /** The same bytes each time, except for the one at [changed]. */
+    private fun bytes(size: Int, changed: Int = -1) =
+        ByteArray(size) { (it * 31 + it / 256).toByte() }.also { if (changed >= 0) it[changed]++ }
+
+    private inner class Gallery : MediaSource, MediaContent {
+        private var files = mapOf<MediaKind, Map<Long, ByteArray>>()
+        var generation = 0L
+        var card = false
+        var hidden = emptySet<Long>()
+        var unknownSize = emptySet<Long>()
+        var date = emptyMap<Long, Long>()
+        var generations = emptyMap<Long, Long>()
+        var beforeOpen: () -> Unit = {}
+        var beforeItem: () -> Unit = {}
+        var afterRead: (Int) -> Unit = {}
+        var failClose: Exception? = null
+
+        /** What the stream returns for the bytes of a file. */
+        var actual: (ByteArray) -> ByteArray = { it }
+        var failOpen: (id: Long, time: Int) -> Exception? = { _, _ -> null }
+        var failRead: Long? = null
+        val opened = mutableListOf<Long>()
+        val times = mutableMapOf<Long, Int>()
+        var open = 0
+
+        fun photos(vararg items: Pair<Long, ByteArray>) { files = files + (MediaKind.IMAGE to items.toMap()) }
+        fun videos(vararg items: Pair<Long, ByteArray>) { files = files + (MediaKind.VIDEO to items.toMap()) }
+
+        override fun volumes() = if (card) setOf("card", "synthetic") else setOf("synthetic")
+
+        override fun snapshot(scope: MediaScope) =
+            MediaSnapshot("synthetic-version", generation, access.coverage(scope.kind)!!)
+
+        override fun page(scope: MediaScope, afterId: Long, limit: Int, changedSince: Long?): List<MediaRow> {
+            if (access.coverage(scope.kind) == null) throw MediaReadException.AccessChanged()
+            if (scope.volume !in volumes()) throw MediaReadException.VolumeUnavailable()
+            return visible(scope).filter { it.key > afterId }.toSortedMap().entries.take(limit).map { (id, file) ->
+                MediaRow(id, file.size.toLong().takeIf { id !in unknownSize }, date[id] ?: 5, generations[id] ?: 1)
+            }.filter { changedSince == null || changedSince < 1 }
+        }
+
+        override fun item(scope: MediaScope, id: Long): MediaRow? {
+            beforeItem()
+            return super.item(scope, id)
+        }
+
+        override fun count(scope: MediaScope) = visible(scope).size.toLong()
+
+        private fun visible(scope: MediaScope) = files[scope.kind].orEmpty().filterKeys { it !in hidden }
+
+        override fun readGrantedUri(uri: Uri): GrantedMedia? = null
+
+        override fun open(scope: MediaScope, id: Long): InputStream {
+            beforeOpen()
+            opened += id
+            val time = times.merge(id, 1, Int::plus)!!
+            failOpen(id, time)?.let { throw it }
+            open++
+            return object : FilterInputStream(actual(files.getValue(scope.kind).getValue(id)).inputStream()) {
+                private var total = 0
+
+                /** Returns less than asked, as a real provider can. */
+                override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                    if (id == failRead && total > 70_000) throw IOException()
+                    return super.read(buffer, offset, minOf(length, 7_001)).also {
+                        total += it
+                        afterRead(it)
+                    }
+                }
+
+                override fun close() {
+                    open--
+                    super.close()
+                    failClose?.let { throw it }
+                }
+            }
+        }
+    }
+
+    private companion object {
+        val FULL = MediaAccess(true, true, false, MediaAccessStatus.GRANTED)
+        val SELECTED = MediaAccess(false, false, true, MediaAccessStatus.PARTIAL)
+        val NONE = MediaAccess(false, false, false, MediaAccessStatus.REVOKED)
+    }
+}

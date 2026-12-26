@@ -41,27 +41,26 @@ class MediaStoreSource internal constructor(private val backend: MediaStoreBacke
         require(limit > 0)
         require(changedSince == null || changedSince >= 0)
         return readCollection(scope) {
-            backend.page(scope, afterId, limit, changedSince).withCursor { cursor ->
-                val idColumn = cursor.getColumnIndex(BaseColumns._ID)
-                val sizeColumn = cursor.getColumnIndex(MediaColumns.SIZE)
-                val dateColumn = cursor.getColumnIndex(MediaColumns.DATE_MODIFIED)
-                val generationColumn = cursor.getColumnIndex(MediaColumns.GENERATION_MODIFIED)
-                buildList {
-                    var previousId = afterId
-                    while (size < limit && cursor.moveToNext()) {
-                        val id = cursor.optionalLong(idColumn) ?: throw MediaReadException.InvalidRow()
-                        if (id <= previousId) throw MediaReadException.InvalidRow()
-                        add(
-                            MediaRow(
-                                id,
-                                cursor.optionalLong(sizeColumn),
-                                cursor.optionalLong(dateColumn),
-                                cursor.optionalLong(generationColumn),
-                            ),
-                        )
-                        previousId = id
-                    }
-                }
+            backend.page(scope, afterId, limit, changedSince).withCursor { it.rows(afterId, limit) }
+        }
+    }
+
+    override fun item(scope: MediaScope, id: Long): MediaRow? = readCollection(scope) {
+        backend.item(scope, id).withCursor { it.rows(id - 1, 1) }.firstOrNull()?.takeIf { it.id == id }
+    }
+
+    private fun Cursor.rows(afterId: Long, limit: Int): List<MediaRow> {
+        val idColumn = getColumnIndex(BaseColumns._ID)
+        val sizeColumn = getColumnIndex(MediaColumns.SIZE)
+        val dateColumn = getColumnIndex(MediaColumns.DATE_MODIFIED)
+        val generationColumn = getColumnIndex(MediaColumns.GENERATION_MODIFIED)
+        return buildList {
+            var previousId = afterId
+            while (size < limit && moveToNext()) {
+                val id = optionalLong(idColumn) ?: throw MediaReadException.InvalidRow()
+                if (id <= previousId) throw MediaReadException.InvalidRow()
+                add(MediaRow(id, optionalLong(sizeColumn), optionalLong(dateColumn), optionalLong(generationColumn)))
+                previousId = id
             }
         }
     }
@@ -144,6 +143,7 @@ internal interface MediaStoreBackend {
     fun version(volume: String): String?
     fun generation(volume: String): Long?
     fun page(scope: MediaScope, afterId: Long, limit: Int, changedSince: Long?): Cursor?
+    fun item(scope: MediaScope, id: Long): Cursor?
     fun count(scope: MediaScope): Cursor?
     fun hasUriGrant(uri: Uri): Boolean
     fun grantedUri(uri: Uri): Cursor?
@@ -202,6 +202,17 @@ private class AndroidMediaStoreBackend(private val context: Context) : MediaStor
             putInt(ContentResolver.QUERY_ARG_LIMIT, limit)
         }
         return resolver.query(collection(scope), projection + MediaColumns.GENERATION_MODIFIED, args, null)
+    }
+
+    /** Asks for one ID, because before Android 11 a page query goes through all the following items. */
+    override fun item(scope: MediaScope, id: Long): Cursor? {
+        val projection = arrayOf(BaseColumns._ID, MediaColumns.SIZE, MediaColumns.DATE_MODIFIED)
+        return resolver.query(
+            collection(scope),
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) projection
+            else projection + MediaColumns.GENERATION_MODIFIED,
+            "${BaseColumns._ID} = ?", arrayOf(id.toString()), null,
+        )
     }
 
     override fun count(scope: MediaScope): Cursor? =

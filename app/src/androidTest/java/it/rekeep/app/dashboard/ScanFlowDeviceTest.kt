@@ -31,6 +31,8 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import it.rekeep.app.MainActivity
 import it.rekeep.app.R
+import it.rekeep.app.categories.DuplicateFinder
+import it.rekeep.app.categories.MediaStoreContent
 import it.rekeep.app.index.ReKeepIndexDatabase
 import it.rekeep.app.media.MediaStoreSource
 import it.rekeep.app.permissions.MediaPermissions
@@ -338,6 +340,29 @@ class ScanFlowDeviceTest {
     }
 
     private val resolver get() = compose.activity.contentResolver
+
+    /** The workflow makes some fixtures copies of the first one. Many others share only their size. */
+    @Test
+    fun findsRealCopies() {
+        val copies = InstrumentationRegistry.getArguments().getString("expectedCopies")
+        assumeTrue(copies != null)
+        val database = Room.databaseBuilder(compose.activity, ReKeepIndexDatabase::class.java, "rekeep-index.db").build()
+        try {
+            val report = runBlocking {
+                DuplicateFinder(
+                    MediaStoreSource(compose.activity),
+                    MediaStoreContent(compose.activity),
+                    database.indexDao(),
+                    { MediaPermissions.read(compose.activity) },
+                ).find()
+            }
+            assertEquals(listOf(copies!!.toInt()), report.groups.map { it.items.size })
+            assertEquals(0, report.unreadable)
+            assertTrue("Only ${report.compared} files share their size", report.compared > 500)
+        } finally {
+            database.close()
+        }
+    }
 
     private fun withScanner(block: suspend (IndexScanner) -> Unit) {
         val activity = compose.activity

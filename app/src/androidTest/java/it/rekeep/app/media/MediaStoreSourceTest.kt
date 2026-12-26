@@ -149,6 +149,19 @@ class MediaStoreSourceTest {
         assertNull(source.readGrantedUri(uri))
     }
 
+    @Test
+    fun anItemIsReadAloneAndAMissingOneIsNull() {
+        backend.readItem = { rows(it) }
+        assertEquals(MediaRow(5, 2048, 15, 8), source.item(photos, 5))
+        for (cursor in listOf(rows(), rows(6))) {
+            backend.readItem = { cursor }
+            assertNull(source.item(photos, 5))
+            assertTrue(cursor.isClosed)
+        }
+        backend.grants = MediaAccess(false, true, false, MediaAccessStatus.PARTIAL)
+        assertThrows(MediaReadException.AccessChanged::class.java) { source.item(photos, 5) }
+    }
+
     private fun rows(vararg ids: Long): MatrixCursor =
         MatrixCursor(arrayOf("_id", "_size", "date_modified", "generation_modified")).apply {
             ids.forEach { id -> addRow(arrayOf(id, 2048L, 15L, 8L)) }
@@ -161,6 +174,7 @@ class MediaStoreSourceTest {
         var readGeneration: () -> Long? = { 10L }
         var readPage: (MediaScope, Long, Int, Long?) -> MatrixCursor? =
             { _, _, _, _ -> error("Unexpected collection query") }
+        var readItem: (Long) -> MatrixCursor? = { error("Unexpected item query") }
         var uriAllowed = false
         var uriCursor: MatrixCursor? = null
 
@@ -170,6 +184,7 @@ class MediaStoreSourceTest {
         override fun generation(volume: String) = readGeneration()
         override fun page(scope: MediaScope, afterId: Long, limit: Int, changedSince: Long?) =
             readPage(scope, afterId, limit, changedSince)
+        override fun item(scope: MediaScope, id: Long) = readItem(id)
         override fun count(scope: MediaScope) = MatrixCursor(arrayOf("_id")).apply {
             for (id in listOf(1L, 4L, 7L)) addRow(arrayOf(id))
         }
