@@ -117,7 +117,7 @@ class DuplicateFinderTest {
 
     /** Between the reading of the index and the opening of the file. */
     @Test
-    fun doesNotOpenWhatLeftTheSelection() = runBlocking {
+    fun doesNotOpenWhatLeftTheSelection() = runBlocking<Unit> {
         access = SELECTED
         gallery.photos(1L to bytes(300), 2L to bytes(300), 3L to bytes(300))
         scan()
@@ -129,7 +129,19 @@ class DuplicateFinderTest {
         gallery.hidden = emptySet()
         gallery.opened.clear()
         gallery.beforeOpen = { if (gallery.opened.size == 6) gallery.hidden = setOf(1) }
-        assertEquals(listOf(listOf(2L, 3L)), ids(finder.find()))
+        try {
+            finder.find()
+            fail("Expected to stop with a different selection")
+        } catch (_: MediaReadException.AccessChanged) {
+        }
+
+        // With a full access the file was removed, or moved to the bin.
+        access = FULL
+        gallery.hidden = emptySet()
+        gallery.beforeOpen = {}
+        scan()
+        gallery.beforeOpen = { if (gallery.opened.size == 6) gallery.hidden = setOf(1) }
+        assertReport(listOf(listOf(2L, 3L)), changed = 1)
     }
 
     @Test
@@ -341,6 +353,84 @@ class DuplicateFinderTest {
         assertEquals(MissingMedia(selected = MediaKind.entries.toSet()), finder.find().missing)
     }
 
+    /** The most common case: a photo is taken, or a copy is saved, after the scan. */
+    @Test
+    fun saysThatSomethingIsNewerThanTheScan() = runBlocking {
+        val photos = MissingMedia(outdated = setOf(MediaScope("synthetic", MediaKind.IMAGE)))
+        for (grants in listOf(FULL, SELECTED)) for (generations in listOf(true, false)) {
+            val name = "$grants $generations"
+            access = grants
+            gallery.hasGenerations = generations
+            val selected = if (grants == FULL) emptySet() else MediaKind.entries.toSet()
+            gallery.photos(1L to bytes(300), 2L to bytes(400))
+            gallery.videos(8L to bytes(500))
+            scan()
+            assertEquals(name, MissingMedia(selected = selected), finder.find().missing)
+            // Unlike a new file, a removed one is only counted.
+            gallery.photos(1L to bytes(300))
+            assertEquals(name, MissingMedia(selected = selected), finder.find().missing)
+
+            gallery.photos(1L to bytes(300), 2L to bytes(400), 3L to bytes(300))
+            gallery.generations = mapOf(3L to gallery.generation + 1)
+            val added = finder.find()
+            assertEquals(name, emptyList<List<Long>>(), ids(added))
+            assertEquals(name, photos.copy(selected = selected), added.missing)
+            scan()
+            assertEquals(name, listOf(listOf(1L, 3L)), ids(finder.find()))
+
+            // A file of a size of its own becomes a copy of another one.
+            gallery.photos(1L to bytes(300), 2L to bytes(300), 3L to bytes(301))
+            scan()
+            gallery.photos(1L to bytes(300), 2L to bytes(300), 3L to bytes(300))
+            gallery.generations = mapOf(3L to gallery.generation + 1)
+            assertEquals(name, photos.copy(selected = selected), finder.find().missing)
+            gallery.generations = emptyMap()
+        }
+    }
+
+    @Test
+    fun aScanThatStartsAndEndsMeanwhileIsReported() = runBlocking {
+        gallery.photos(1L to bytes(300), 2L to bytes(300))
+        scan()
+        gallery.beforeOpen = {
+            if (gallery.opened.size == 1) database.openHelper.writableDatabase.execSQL(
+                "UPDATE scan_checkpoint SET reconciliationToken = 'another' WHERE kind = 'IMAGE'",
+            )
+        }
+        assertEquals(setOf(MediaScope("synthetic", MediaKind.IMAGE)), finder.find().missing.unfinished)
+    }
+
+    @Test
+    fun onlyVolumesWithItemsAreDetached() = runBlocking {
+        gallery.photos(1L to bytes(300), 2L to bytes(300))
+        gallery.card = true
+        scan()
+        val writable = database.openHelper.writableDatabase
+        // Rows left by Android 9, where all the storage was one volume.
+        writable.execSQL("""
+            INSERT INTO indexed_media SELECT 'external', id, kind, size, dateModified, generation, reconciliationToken
+            FROM indexed_media WHERE volume = 'synthetic'
+        """)
+        gallery.card = false
+        assertEquals(MissingMedia(detached = setOf("card")), finder.find().missing)
+        // The card was scanned, and was empty.
+        writable.execSQL("DELETE FROM indexed_media WHERE volume = 'card'")
+        assertTrue(finder.find().missing.isEmpty())
+    }
+
+    @Test
+    fun retainingFailsWhenMediaStoreDoesNotAnswer() = runBlocking<Unit> {
+        gallery.photos(1L to bytes(300), 2L to bytes(300))
+        scan()
+        val groups = finder.find().groups
+        gallery.failItem = MediaReadException.CursorUnavailable()
+        try {
+            finder.retainCurrent(groups)
+            fail("Expected to fail")
+        } catch (_: MediaReadException.CursorUnavailable) {
+        }
+    }
+
     @Test
     fun stopsInTheMiddleOfAFileWhenCancelled() = runBlocking {
         gallery.photos(1L to bytes(5_000_000), 2L to bytes(5_000_000))
@@ -382,6 +472,7 @@ class DuplicateFinderTest {
     private inner class Gallery : MediaSource, MediaContent {
         private var files = mapOf<MediaKind, Map<Long, ByteArray>>()
         var generation = 0L
+        var hasGenerations = true
         var card = false
         var hidden = emptySet<Long>()
         var unknownSize = emptySet<Long>()
@@ -407,14 +498,14 @@ class DuplicateFinderTest {
         override fun volumes() = if (card) setOf("card", "synthetic") else setOf("synthetic")
 
         override fun snapshot(scope: MediaScope) =
-            MediaSnapshot("synthetic-version", generation, access.coverage(scope.kind) ?: throw MediaReadException.AccessChanged())
+            MediaSnapshot("synthetic-version", generation.takeIf { hasGenerations }, access.coverage(scope.kind) ?: throw MediaReadException.AccessChanged())
 
         override fun page(scope: MediaScope, afterId: Long, limit: Int, changedSince: Long?): List<MediaRow> {
             if (access.coverage(scope.kind) == null) throw MediaReadException.AccessChanged()
             if (scope.volume !in volumes()) throw MediaReadException.VolumeUnavailable()
-            return visible(scope).filter { it.key > afterId }.toSortedMap().entries.take(limit).map { (id, file) ->
-                MediaRow(id, file.size.toLong().takeIf { id !in unknownSize }, date[id] ?: 5, generations[id] ?: 1)
-            }.filter { changedSince == null || changedSince < 1 }
+            return visible(scope).filter { it.key > afterId }.toSortedMap().entries.map { (id, file) ->
+                MediaRow(id, file.size.toLong().takeIf { id !in unknownSize }, date[id] ?: 5, (generations[id] ?: 1).takeIf { hasGenerations })
+            }.filter { changedSince == null || it.generation!! > changedSince }.take(limit)
         }
 
         override fun item(scope: MediaScope, id: Long): MediaRow? {

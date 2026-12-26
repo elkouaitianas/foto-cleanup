@@ -80,7 +80,8 @@ internal class DuplicateFinder(
 
     /**
      * Drops the items that left the index, changed, or are no longer shown to the app. Call it before
-     * using groups found earlier. It does not read the files again.
+     * using groups found earlier. It does not read the files again. Fails with a [MediaReadException] if
+     * MediaStore does not answer.
      */
     suspend fun retainCurrent(groups: List<DuplicateGroup>): List<DuplicateGroup> = withContext(Dispatchers.IO) {
         groups.mapNotNull { group ->

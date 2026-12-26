@@ -49,6 +49,9 @@ abstract class IndexDao {
     """)
     abstract suspend fun volumes(kind: MediaKind): List<String>
 
+    @Query("SELECT DISTINCT volume FROM indexed_media WHERE kind IN (:kinds)")
+    abstract suspend fun volumesWithItems(kinds: Set<MediaKind>): List<String>
+
     @Query("SELECT id FROM indexed_media WHERE volume = :volume AND kind = :kind")
     abstract suspend fun ids(volume: String, kind: MediaKind): List<Long>
 

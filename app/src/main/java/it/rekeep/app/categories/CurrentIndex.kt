@@ -5,6 +5,7 @@ import it.rekeep.app.index.IndexDao
 import it.rekeep.app.index.IndexedMedia
 import it.rekeep.app.index.MediaKind as IndexKind
 import it.rekeep.app.index.SELECTED_SCAN_SCOPE
+import it.rekeep.app.index.ScanCheckpoint
 import it.rekeep.app.media.MediaCoverage
 import it.rekeep.app.media.MediaKind
 import it.rekeep.app.media.MediaReadException
@@ -14,6 +15,7 @@ import it.rekeep.app.media.MediaSource
 import it.rekeep.app.permissions.MediaAccess
 import it.rekeep.app.work.coverage
 import it.rekeep.app.work.indexed
+import it.rekeep.app.work.selectionDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -21,8 +23,10 @@ import kotlinx.coroutines.withContext
 
 /** What a result leaves out. Unless [isEmpty], an empty result does not mean that there is nothing to find. */
 data class MissingMedia(
-    /** Collections without a finished scan made with the current access. */
+    /** Collections without a finished scan made with the current access, or scanned again meanwhile. */
     val unfinished: Set<MediaScope> = emptySet(),
+    /** Collections with items added or modified after their last scan. */
+    val outdated: Set<MediaScope> = emptySet(),
     /** Kinds that the app cannot see. */
     val denied: Set<MediaKind> = emptySet(),
     /** Kinds of which the app sees only the items selected by the user. */
@@ -46,36 +50,63 @@ internal class CurrentIndex(
 
     /**
      * Fails with [MediaReadException.AccessChanged] or [MediaReadException.VolumeUnavailable] if the grants
-     * or the mounted volumes change before the end.
+     * or the mounted volumes change before the end. A different selection is a change of the grants. Until the
+     * last look at MediaStore, that is: whoever keeps a result has to check it again before using it.
      */
     suspend fun <T> read(result: suspend (View) -> T): Pair<T, MissingMedia> = withContext(Dispatchers.IO) {
         val view = View(access(), source.volumes())
         if (view.kinds.isEmpty()) throw MediaReadException.AccessChanged()
         if (view.volumes.isEmpty()) throw MediaReadException.VolumeUnavailable()
-        val before = unfinished(view)
+        val before = checkpoints(view)
+        val selection = source.selectionDigest(view.volumes, view.grants)
         val value = result(view)
+        val after = checkpoints(view)
+        // Every scan has its own token, so this also finds one that started and ended meanwhile.
+        val unfinished = view.scopes.filterTo(mutableSetOf()) { scope ->
+            before[scope] != after[scope] || !isFinished(scope, after[scope])
+        }
         val missing = MissingMedia(
-            // A scan can start or end meanwhile.
-            unfinished = before + unfinished(view),
+            unfinished = unfinished,
+            outdated = (view.scopes - unfinished).filterTo(mutableSetOf()) {
+                isOutdated(it, requireNotNull(after[it]))
+            },
             denied = MediaKind.entries.toSet() - view.kinds.toSet(),
             selected = view.kinds.filterTo(mutableSetOf()) { view.grants.coverage(it) == MediaCoverage.SELECTED },
-            detached = view.kinds.flatMapTo(mutableSetOf()) { dao.volumes(it.indexed()) } - view.volumes,
+            detached = dao.volumesWithItems(view.kinds.mapTo(mutableSetOf()) { it.indexed() }).toSet() -
+                view.volumes - VOLUME_BEFORE_ANDROID_10,
         )
+        if (source.selectionDigest(view.volumes, view.grants) != selection) throw MediaReadException.AccessChanged()
         if (access() != view.grants) throw MediaReadException.AccessChanged()
         if (source.volumes() != view.volumes) throw MediaReadException.VolumeUnavailable()
         value to missing
     }
 
-    private suspend fun unfinished(view: View): Set<MediaScope> = view.scopes.filterTo(mutableSetOf()) { scope ->
-        val checkpoint = dao.checkpoint(scope.volume, scope.kind.indexed())
+    private suspend fun checkpoints(view: View): Map<MediaScope, ScanCheckpoint?> =
+        view.scopes.associateWith { dao.checkpoint(it.volume, it.kind.indexed()) }
+
+    private fun isFinished(scope: MediaScope, checkpoint: ScanCheckpoint?): Boolean {
         val snapshot = source.snapshot(scope)
         val expected = if (snapshot.coverage == MediaCoverage.SELECTED) SELECTED_SCAN_SCOPE else FULL_SCAN_SCOPE
-        checkpoint == null || checkpoint.pending || checkpoint.scope != expected ||
-            checkpoint.mediaStoreVersion != snapshot.version
+        return checkpoint != null && !checkpoint.pending && checkpoint.scope == expected &&
+            checkpoint.mediaStoreVersion == snapshot.version
+    }
+
+    private suspend fun isOutdated(scope: MediaScope, checkpoint: ScanCheckpoint): Boolean {
+        checkpoint.completedGeneration?.let {
+            return source.page(scope, afterId = -1, limit = 1, changedSince = it).isNotEmpty()
+        }
+        // Before Android 11, and for a selection, nothing tells what is new.
+        val indexed = dao.collection(scope.volume, scope.kind.indexed()).associateBy { it.id }
+        return shown(scope).values.any { row -> indexed[row.id]?.isShownAs(row) != true }
     }
 
     /** The [items] of this collection that MediaStore still shows unchanged. */
     suspend fun unchanged(scope: MediaScope, items: List<IndexedMedia>): List<IndexedMedia> {
+        val shown = shown(scope)
+        return items.filter { it.isShownAs(shown[it.id]) }
+    }
+
+    private suspend fun shown(scope: MediaScope): Map<Long, MediaRow> {
         val shown = HashMap<Long, MediaRow>()
         var last = -1L
         do {
@@ -84,7 +115,7 @@ internal class CurrentIndex(
             page.associateByTo(shown) { it.id }
             last = page.lastOrNull()?.id ?: last
         } while (page.size == PAGE_SIZE)
-        return items.filter { it.isShownAs(shown[it.id]) }
+        return shown
     }
 
     /** Asks MediaStore again, because the index can still hold what the user has just hidden. */
@@ -95,7 +126,10 @@ internal class CurrentIndex(
         return row != null && row.sameContentAs(item) && isShown(item)
     }
 
-    /** For items of an earlier result, which can also lose their access or volume. */
+    /**
+     * For items of an earlier result, which can also lose their access or volume. If MediaStore itself does not
+     * answer it fails, because then nothing is known about the item.
+     */
     suspend fun isStillCurrent(item: IndexedMedia): Boolean = try {
         isCurrent(item)
     } catch (_: MediaReadException.AccessChanged) {
@@ -114,6 +148,9 @@ internal class CurrentIndex(
 
     private companion object {
         const val PAGE_SIZE = 2_000
+
+        /** The only volume up to Android 9. Its rows can stay in the index after the update to Android 10. */
+        const val VOLUME_BEFORE_ANDROID_10 = "external"
     }
 }
 

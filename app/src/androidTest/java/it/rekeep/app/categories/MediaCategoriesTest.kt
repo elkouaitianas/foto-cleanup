@@ -134,9 +134,43 @@ class MediaCategoriesTest {
         gallery.card = false
         access = MediaAccess(false, false, true, MediaAccessStatus.PARTIAL)
         scan()
-        var reads = 0
-        gallery.afterRead = { if (++reads == 2) gallery.hidden = setOf(1) }
-        assertEquals(listOf(2L), categories.provenance().screenshots.map { it.media.id })
+        for (read in listOf<suspend () -> Any>({ categories.provenance() }, { categories.videos(VideoOrder.NEWEST) })) {
+            var reads = 0
+            gallery.afterRead = { reads++ }
+            read()
+            val total = reads
+            // The last look at each kind comes at the very end. What is hidden later is as if hidden after the result.
+            for (after in 1..total - 2) for (hidden in 1L..4L) {
+                reads = 0
+                gallery.afterRead = { if (++reads == after) gallery.hidden = setOf(hidden) }
+                try {
+                    read()
+                    // Hidden before anything was noted, when the read had not really started.
+                    assertTrue("$hidden hidden after $after of $total reads", after <= 2)
+                } catch (_: MediaReadException.AccessChanged) {
+                }
+                gallery.hidden = emptySet()
+            }
+            gallery.afterRead = {}
+        }
+    }
+
+    @Test
+    fun saysThatSomethingIsNewerThanTheScan() = runBlocking {
+        gallery.photos = mapOf(1L to SCREENSHOT)
+        gallery.videos = mapOf(2L to SCREENSHOT)
+        scan()
+        assertTrue(categories.provenance().missing.isEmpty())
+        gallery.videos += 3L to SCREENSHOT
+        gallery.generations = mapOf(3L to 2L)
+        val outdated = MissingMedia(outdated = setOf(MediaScope("synthetic", MediaKind.VIDEO)))
+        assertEquals(outdated, categories.provenance().missing)
+        assertEquals(outdated, categories.videos(VideoOrder.LARGEST).missing)
+        // The new scan stopped while it was reading the photos.
+        database.openHelper.writableDatabase.execSQL("UPDATE scan_checkpoint SET pending = 1 WHERE kind = 'IMAGE'")
+        assertEquals(
+            outdated.copy(unfinished = setOf(MediaScope("synthetic", MediaKind.IMAGE))), categories.provenance().missing,
+        )
     }
 
     @Test
@@ -244,6 +278,7 @@ class MediaCategoriesTest {
         var hidden = emptySet<Long>()
         var card = false
         var sizes = emptyMap<Long, Long>()
+        var generations = emptyMap<Long, Long>()
         var afterRead: () -> Unit = {}
         var afterVolumes: () -> Unit = {}
 
@@ -254,7 +289,10 @@ class MediaCategoriesTest {
         override fun readGrantedUri(uri: Uri): GrantedMedia? = null
 
         override fun page(scope: MediaScope, afterId: Long, limit: Int, changedSince: Long?): List<MediaRow> =
-            read(scope, afterId, limit).filter { changedSince == null }.map { MediaRow(it.first, sizes[it.first] ?: it.first, 5, 1) }
+            read(scope, afterId, Int.MAX_VALUE)
+                .map { MediaRow(it.first, sizes[it.first] ?: it.first, 5, generations[it.first] ?: 1) }
+                .filter { changedSince == null || it.generation!! > changedSince }
+                .take(limit)
 
         override fun signals(scope: MediaScope, afterId: Long, limit: Int) = read(scope, afterId, limit)
 

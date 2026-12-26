@@ -75,7 +75,10 @@ internal class MediaCategories(
         return VideoReport(videos.sortedWith(order.comparator()), changed, missing)
     }
 
-    /** Drops what changed since these items were listed. Call it before using an earlier result. */
+    /**
+     * Drops what changed since these items were listed. Call it before using an earlier result. It asks for
+     * one item at a time. Fails with a [MediaReadException] if MediaStore does not answer.
+     */
     suspend fun retainCurrent(items: List<IndexedMedia>): List<IndexedMedia> = withContext(Dispatchers.IO) {
         items.filter { current.isStillCurrent(it) }
     }
