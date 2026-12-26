@@ -2,13 +2,9 @@ package it.rekeep.app.categories
 
 import it.rekeep.app.index.IndexDao
 import it.rekeep.app.index.IndexedMedia
-import it.rekeep.app.index.MediaKind as IndexKind
-import it.rekeep.app.media.MediaKind
 import it.rekeep.app.media.MediaReadException
-import it.rekeep.app.media.MediaScope
 import it.rekeep.app.media.MediaSource
 import it.rekeep.app.permissions.MediaAccess
-import it.rekeep.app.work.coverage
 import it.rekeep.app.work.indexed
 import java.io.EOFException
 import java.io.IOException
@@ -23,74 +19,80 @@ import kotlinx.coroutines.withContext
 /** Two or more items whose bytes were all compared and are the same. */
 data class DuplicateGroup(val size: Long, val items: List<IndexedMedia>)
 
-/**
- * [unreadable] items share their size with others, but could not be compared to the end or changed meanwhile.
- * They are in no group.
- */
-data class DuplicateReport(val groups: List<DuplicateGroup>, val compared: Int, val unreadable: Int)
+/** Every indexed item that shares its size with another one is in exactly one of the four counts. */
+data class DuplicateReport(
+    val groups: List<DuplicateGroup>,
+    /** Compared with at least one other item. */
+    val compared: Int,
+    /** Could not be opened, or read up to the size that MediaStore reports. */
+    val unreadable: Int,
+    /** Hidden, removed or modified since the last scan. */
+    val changed: Int,
+    /** Readable, but all the others of the same size are [unreadable] or [changed]. */
+    val alone: Int,
+    /** Not compared at all, because MediaStore does not know their size. */
+    val unknownSize: Int,
+    val missing: MissingMedia,
+)
 
 /**
- * Finds identical files among the indexed items of the mounted volumes. Items without a known size
- * and empty files are left out. It only reads, and keeps nothing.
+ * Finds identical files among the indexed items of the mounted volumes. Empty files are left out.
+ * It only reads, and keeps nothing.
  */
 internal class DuplicateFinder(
-    private val source: MediaSource,
+    source: MediaSource,
     private val content: MediaContent,
     private val dao: IndexDao,
     private val access: () -> MediaAccess,
 ) {
-    /** Fails with [MediaReadException.AccessChanged] if the grants change before the end. */
-    suspend fun find(onProgress: suspend (done: Int, total: Int) -> Unit = { _, _ -> }): DuplicateReport =
-        withContext(Dispatchers.IO) {
-            val grants = access()
-            val kinds = MediaKind.entries.filter { grants.coverage(it) != null }.mapTo(mutableSetOf()) { it.indexed() }
-            if (kinds.isEmpty()) throw MediaReadException.AccessChanged()
-            val volumes = source.volumes()
-            if (volumes.isEmpty()) throw MediaReadException.VolumeUnavailable()
+    private val current = CurrentIndex(source, dao, access)
 
-            val candidates = dao.sharingSize(volumes, kinds)
-            val run = Run(grants)
+    /** Fails with a [MediaReadException] if the access, a volume or MediaStore is lost before the end. */
+    suspend fun find(onProgress: suspend (done: Int, total: Int) -> Unit = { _, _ -> }): DuplicateReport {
+        val (report, missing) = current.read { view ->
+            val kinds = view.kinds.mapTo(mutableSetOf()) { it.indexed() }
+            val candidates = dao.sharingSize(view.volumes, kinds)
+            val sizes = candidates.groupBy { requireNotNull(it.size) }
+            val run = Run(view.grants)
             val groups = mutableListOf<DuplicateGroup>()
             var done = 0
-            for ((size, items) in candidates.groupBy { requireNotNull(it.size) }) {
+            for ((size, items) in sizes) {
                 run.identical(items).mapTo(groups) { DuplicateGroup(size, it) }
                 done += items.size
                 onProgress(done, candidates.size)
             }
-            val current = groups.flatMap { group ->
+            val confirmed = groups.flatMap { group ->
                 run.confirm(group.items).map { DuplicateGroup(group.size, it) }
             }
-            if (access() != grants) throw MediaReadException.AccessChanged()
-            DuplicateReport(current, candidates.size - run.unreadable.size, run.unreadable.size)
+            val alone = sizes.values.count { items -> items.count { it !in run.lost } == 1 }
+            DuplicateReport(
+                groups = confirmed,
+                compared = candidates.size - run.lost.size - alone,
+                unreadable = run.lost.values.count { it == Loss.UNREADABLE },
+                changed = run.lost.values.count { it == Loss.CHANGED },
+                alone = alone,
+                unknownSize = dao.countUnknownSizes(view.volumes, kinds),
+                missing = MissingMedia(),
+            )
         }
+        return report.copy(missing = missing)
+    }
 
     /**
      * Drops the items that left the index, changed, or are no longer shown to the app. Call it before
-     * using groups found earlier.
+     * using groups found earlier. It does not read the files again.
      */
     suspend fun retainCurrent(groups: List<DuplicateGroup>): List<DuplicateGroup> = withContext(Dispatchers.IO) {
         groups.mapNotNull { group ->
-            val items = group.items.filter { isCurrent(it) }
+            val items = group.items.filter { current.isStillCurrent(it) }
             if (items.size > 1) group.copy(items = items) else null
         }
     }
 
-    private suspend fun isCurrent(item: IndexedMedia): Boolean {
-        val row = dao.item(item.volume, item.id)
-        return row != null && row.sameContentAs(item) && isShown(item)
-    }
-
-    /** Asks MediaStore again, because the index can still hold what the user has just hidden. */
-    private fun isShown(item: IndexedMedia): Boolean = try {
-        val row = source.item(item.scope(), item.id)
-        row != null && row.size == item.size && row.dateModified == item.dateModified &&
-            row.generation == item.generation
-    } catch (_: MediaReadException) {
-        false
-    }
+    private enum class Loss { UNREADABLE, CHANGED }
 
     private inner class Run(private val grants: MediaAccess) {
-        val unreadable = mutableSetOf<IndexedMedia>()
+        val lost = mutableMapOf<IndexedMedia, Loss>()
         private val left = ByteArray(BLOCK_SIZE)
         private val right = ByteArray(BLOCK_SIZE)
 
@@ -112,10 +114,10 @@ internal class DuplicateFinder(
                 val different = mutableListOf<IndexedMedia>()
                 for (item in left.drop(1)) {
                     val equal = readable { sameBytes(reference, item) }
-                    if (reference in unreadable) break
+                    if (reference in lost) break
                     if (equal != null) (if (equal) same else different) += item
                 }
-                left = if (reference in unreadable) left.filter { it !in unreadable } else different.also { sets += same }
+                left = if (reference in lost) left.filter { it !in lost } else different.also { sets += same }
             }
             return sets.filter { it.size > 1 }
         }
@@ -125,11 +127,11 @@ internal class DuplicateFinder(
          * have changed between two comparisons, so the others are compared again.
          */
         suspend fun confirm(items: List<IndexedMedia>): List<List<IndexedMedia>> {
-            val current = items.filter { item -> isCurrent(item).also { if (!it) unreadable += item } }
+            val kept = items.filter { item -> current.isCurrent(item).also { if (!it) lost[item] = Loss.CHANGED } }
             return when {
-                current.size < 2 -> emptyList()
-                current.first() == items.first() -> listOf(current)
-                else -> compareAll(current).flatMap { confirm(it) }
+                kept.size < 2 -> emptyList()
+                kept.first() == items.first() -> listOf(kept)
+                else -> compareAll(kept).flatMap { confirm(it) }
             }
         }
 
@@ -157,19 +159,19 @@ internal class DuplicateFinder(
         private suspend fun open(item: IndexedMedia): Opened {
             currentCoroutineContext().ensureActive()
             if (access() != grants) throw MediaReadException.AccessChanged()
-            if (!isShown(item)) throw Unreadable(item)
+            if (!current.isShown(item)) throw Lost(item, Loss.CHANGED)
             return Opened(item, reading(item) { content.open(item.scope(), item.id) })
         }
 
         private inline fun <T> readable(read: () -> T): T? = try {
             read()
-        } catch (failure: Unreadable) {
-            unreadable += failure.item
+        } catch (failure: Lost) {
+            lost[failure.item] = failure.loss
             null
         }
     }
 
-    private class Unreadable(val item: IndexedMedia, cause: Exception? = null) : Exception(cause)
+    private class Lost(val item: IndexedMedia, val loss: Loss, cause: Exception? = null) : Exception(cause)
 
     private class Opened(private val item: IndexedMedia, private val stream: InputStream) : AutoCloseable {
         private var total = 0L
@@ -202,25 +204,13 @@ internal class DuplicateFinder(
     private companion object {
         const val BLOCK_SIZE = 64 * 1024
 
-        fun IndexedMedia.sameContentAs(other: IndexedMedia) =
-            kind == other.kind && size == other.size && dateModified == other.dateModified &&
-                generation == other.generation
-
-        fun IndexedMedia.scope() = MediaScope(
-            volume,
-            when (kind) {
-                IndexKind.IMAGE -> MediaKind.IMAGE
-                IndexKind.VIDEO -> MediaKind.VIDEO
-            },
-        )
-
         /** The provider runs in another process, and can also fail with runtime exceptions. */
         inline fun <T> reading(item: IndexedMedia, read: () -> T): T = try {
             read()
         } catch (failure: IOException) {
-            throw Unreadable(item, failure)
+            throw Lost(item, Loss.UNREADABLE, failure)
         } catch (failure: RuntimeException) {
-            throw Unreadable(item, failure)
+            throw Lost(item, Loss.UNREADABLE, failure)
         }
     }
 }

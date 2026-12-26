@@ -74,7 +74,7 @@ class DuplicateFinderTest {
         gallery.photos(1L to bytes(0), 2L to bytes(0), 3L to bytes(9), 4L to bytes(9))
         gallery.unknownSize = setOf(3, 4)
         scan()
-        assertEquals(DuplicateReport(emptyList(), 0, 0), finder.find())
+        assertEquals(DuplicateReport(emptyList(), 0, 0, 0, 0, unknownSize = 2, MissingMedia()), finder.find())
         assertEquals(emptyList<Long>(), gallery.opened)
     }
 
@@ -122,7 +122,7 @@ class DuplicateFinderTest {
         gallery.photos(1L to bytes(300), 2L to bytes(300), 3L to bytes(300))
         scan()
         gallery.hidden = setOf(2)
-        assertReport(listOf(listOf(1L, 3L)), unreadable = 1)
+        assertReport(listOf(listOf(1L, 3L)), changed = 1)
         assertTrue(2L !in gallery.opened)
 
         // Hidden after it was compared.
@@ -142,7 +142,8 @@ class DuplicateFinderTest {
         gallery.card = false
         access = MediaAccess(true, false, false, MediaAccessStatus.PARTIAL)
         gallery.opened.clear()
-        assertReport(listOf(listOf(1L, 2L)), unreadable = 0)
+        val missing = assertReport(listOf(listOf(1L, 2L))).missing
+        assertEquals(MissingMedia(denied = setOf(MediaKind.VIDEO), detached = setOf("card")), missing)
         assertEquals(setOf(1L, 2L), gallery.opened.toSet())
     }
 
@@ -211,8 +212,9 @@ class DuplicateFinderTest {
             assertEquals(emptyList<List<Long>>(), ids(report))
             // Files already found different, or left alone, need not be read to their end.
             assertTrue("$end", report.unreadable >= 1)
+            assertEquals("$end", 3, report.compared + report.unreadable + report.alone)
             gallery.actual = { it }
-            assertReport(listOf(listOf(1L, 3L)), unreadable = 0)
+            assertReport(listOf(listOf(1L, 3L)))
         }
     }
 
@@ -231,7 +233,7 @@ class DuplicateFinderTest {
         gallery.beforeItem = { if (gallery.opened.size == 10) gallery.generations = mapOf(1L to 2L) }
         val report = finder.find()
         assertEquals(listOf(listOf(3L, 4L)), ids(report))
-        assertEquals(3 to 1, report.compared to report.unreadable)
+        assertEquals(3 to 1, report.compared to report.changed)
     }
 
     @Test
@@ -258,8 +260,80 @@ class DuplicateFinderTest {
         scan()
         for (failure in listOf(IOException(), IllegalStateException())) {
             gallery.failClose = failure
-            assertReport(listOf(listOf(1L, 2L)), unreadable = 0)
+            assertReport(listOf(listOf(1L, 2L)))
         }
+    }
+
+    @Test
+    fun aFileWithNothingLeftToCompareIsCountedApart() = runBlocking {
+        gallery.photos(
+            1L to bytes(300), 2L to bytes(300), 3L to bytes(400), 4L to bytes(400), 5L to bytes(500), 6L to bytes(500),
+        )
+        scan()
+        gallery.hidden = setOf(4)
+        gallery.failOpen = { id, _ -> FileNotFoundException().takeIf { id == 2L } }
+        val report = assertReport(listOf(listOf(5L, 6L)), unreadable = 1, changed = 1)
+        assertEquals(2 to 2, report.compared to report.alone)
+    }
+
+    /** Otherwise all the files would look unreadable, or changed, in a report that seems complete. */
+    @Test
+    fun failsWhenAVolumeOrMediaStoreIsLost() = runBlocking {
+        gallery.photos(1L to bytes(300), 2L to bytes(300), 3L to bytes(300))
+        for (after in 0..6) for (provider in listOf(false, true)) {
+            gallery.card = true
+            gallery.failItem = null
+            gallery.beforeOpen = {}
+            scan()
+            gallery.beforeOpen = {
+                if (gallery.opened.size == after) {
+                    if (provider) gallery.failItem = MediaReadException.CursorUnavailable() else gallery.card = false
+                }
+            }
+            try {
+                finder.find()
+                fail("Expected to stop after $after files")
+            } catch (failure: MediaReadException) {
+                assertEquals(
+                    if (provider) MediaReadException.CursorUnavailable::class else MediaReadException.VolumeUnavailable::class,
+                    failure::class,
+                )
+            }
+            assertEquals(0, gallery.open)
+        }
+    }
+
+    @Test
+    fun saysWhatTheResultLeavesOut() = runBlocking {
+        val photos = MediaScope("synthetic", MediaKind.IMAGE)
+        val videos = MediaScope("synthetic", MediaKind.VIDEO)
+        gallery.photos(1L to bytes(300), 2L to bytes(300))
+        assertEquals(MissingMedia(unfinished = setOf(photos, videos)), finder.find().missing)
+        scan()
+        assertTrue(finder.find().missing.isEmpty())
+
+        val writable = database.openHelper.writableDatabase
+        writable.execSQL("UPDATE scan_checkpoint SET pending = 1 WHERE kind = 'VIDEO'")
+        assertEquals(MissingMedia(unfinished = setOf(videos)), finder.find().missing)
+        scan()
+        // Another scan starts and ends while the files are read.
+        gallery.beforeOpen = {
+            val pending = if (gallery.opened.size == 1) 1 else 0
+            writable.execSQL("UPDATE scan_checkpoint SET pending = $pending WHERE kind = 'IMAGE'")
+        }
+        writable.execSQL("UPDATE scan_checkpoint SET pending = 1 WHERE kind = 'IMAGE'")
+        assertEquals(MissingMedia(unfinished = setOf(photos)), finder.find().missing)
+        gallery.beforeOpen = {}
+        scan()
+        writable.execSQL("UPDATE scan_checkpoint SET mediaStoreVersion = 'old' WHERE kind = 'IMAGE'")
+        assertEquals(MissingMedia(unfinished = setOf(photos)), finder.find().missing)
+        scan()
+        access = SELECTED
+        assertEquals(
+            MissingMedia(unfinished = setOf(photos, videos), selected = MediaKind.entries.toSet()), finder.find().missing,
+        )
+        scan()
+        assertEquals(MissingMedia(selected = MediaKind.entries.toSet()), finder.find().missing)
     }
 
     @Test
@@ -278,12 +352,13 @@ class DuplicateFinderTest {
         assertEquals(0, gallery.open)
     }
 
-    private suspend fun assertReport(groups: List<List<Long>>, unreadable: Int) {
+    private suspend fun assertReport(groups: List<List<Long>>, unreadable: Int = 0, changed: Int = 0): DuplicateReport {
         gallery.times.clear()
         val report = finder.find()
         assertEquals(groups, ids(report))
-        assertEquals(unreadable, report.unreadable)
+        assertEquals(unreadable to changed, report.unreadable to report.changed)
         assertEquals(0, gallery.open)
+        return report
     }
 
     private suspend fun scan() {
@@ -309,6 +384,7 @@ class DuplicateFinderTest {
         var generations = emptyMap<Long, Long>()
         var beforeOpen: () -> Unit = {}
         var beforeItem: () -> Unit = {}
+        var failItem: MediaReadException? = null
         var afterRead: (Int) -> Unit = {}
         var failClose: Exception? = null
 
@@ -326,7 +402,7 @@ class DuplicateFinderTest {
         override fun volumes() = if (card) setOf("card", "synthetic") else setOf("synthetic")
 
         override fun snapshot(scope: MediaScope) =
-            MediaSnapshot("synthetic-version", generation, access.coverage(scope.kind)!!)
+            MediaSnapshot("synthetic-version", generation, access.coverage(scope.kind) ?: throw MediaReadException.AccessChanged())
 
         override fun page(scope: MediaScope, afterId: Long, limit: Int, changedSince: Long?): List<MediaRow> {
             if (access.coverage(scope.kind) == null) throw MediaReadException.AccessChanged()
@@ -338,6 +414,7 @@ class DuplicateFinderTest {
 
         override fun item(scope: MediaScope, id: Long): MediaRow? {
             beforeItem()
+            failItem?.let { throw it }
             return super.item(scope, id)
         }
 

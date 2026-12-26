@@ -1,5 +1,6 @@
 package it.rekeep.app.work
 
+import it.rekeep.app.index.FULL_SCAN_SCOPE
 import it.rekeep.app.index.IndexDao
 import it.rekeep.app.index.IndexedMedia
 import it.rekeep.app.index.MediaKind as IndexKind
@@ -125,7 +126,7 @@ internal class IndexScanner(
         val selected = snapshot.coverage == MediaCoverage.SELECTED
         val old = dao.checkpoint(scope.volume, kind)
         val sameProvider = snapshot.version != null && snapshot.version == old?.mediaStoreVersion
-        val versionedFull = !selected && sameProvider && snapshot.generation != null && old?.scope == FULL_SCOPE
+        val versionedFull = !selected && sameProvider && snapshot.generation != null && old?.scope == FULL_SCAN_SCOPE
         // Everything after the target of the interrupted scan is read again below, so its position stays valid.
         val resume = !forceFull && versionedFull && old?.pending == true &&
             old.targetGeneration?.let { it <= requireNotNull(snapshot.generation) } == true
@@ -136,7 +137,7 @@ internal class IndexScanner(
         var checkpoint = if (resume) requireNotNull(old) else ScanCheckpoint(
             volume = scope.volume,
             kind = kind,
-            scope = if (selected) SELECTED_SCAN_SCOPE else FULL_SCOPE,
+            scope = if (selected) SELECTED_SCAN_SCOPE else FULL_SCAN_SCOPE,
             mediaStoreVersion = snapshot.version,
             targetGeneration = snapshot.generation,
             completedGeneration = previousGeneration.takeIf { canDelta },
@@ -242,7 +243,6 @@ internal class IndexScanner(
         left + right.coerceAtMost(Long.MAX_VALUE - left)
 
     private companion object {
-        const val FULL_SCOPE = "FULL"
         const val MAX_ROUNDS = 5
         const val MAX_PASSES = 20
         const val MAX_REMOVALS = 3
