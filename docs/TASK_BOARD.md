@@ -1,6 +1,6 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2026-12-26 22:55 UTC · **17/36 integrati** · 0 disponibili · 0 inattivi
+Aggiornamento del 2026-12-26 22:56 UTC · **17/36 integrati** · 0 disponibili · 0 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
@@ -24,7 +24,7 @@ Nessun task disponibile.
 | M1 · [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | [#14](https://github.com/elkouaitianas/foto-cleanup/issues/14) | DONE | claude-107-b | [T-106](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-106.md), [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | reviewer · Verifica e chiusura M1 |
 | M2 · [T-201](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-201.md) | [#21](https://github.com/elkouaitianas/foto-cleanup/issues/21) | DONE | claude-201-a | [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md), [T-110](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-110.md), [T-111](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-111.md) | media&#95;worker · Duplicati esatti |
 | M2 · [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | [#23](https://github.com/elkouaitianas/foto-cleanup/issues/23) | DONE | claude-202-a | [T-201](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-201.md) | media&#95;worker · Screenshot, provenienza WhatsApp e video |
-| M2 · [T-203](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-203.md) | [#25](https://github.com/elkouaitianas/foto-cleanup/issues/25) | CLAIMED | claude-203-b | [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | reviewer · Verifica categorie M2 |
+| M2 · [T-203](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-203.md) | [#25](https://github.com/elkouaitianas/foto-cleanup/issues/25) | IN_PROGRESS | claude-203-b | [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | reviewer · Verifica categorie M2 |
 | M3 · [T-301](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-301.md) | — | TODO · **APPROVAL PENDING** | — | [T-203](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-203.md), [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | android&#95;worker · Griglia, revisione e protezioni |
 | M3 · [T-302](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-302.md) | — | TODO · **APPROVAL PENDING** | — | [T-301](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-301.md) | android&#95;worker · Cestino Android e ripristino |
 | M3 · [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | — | TODO · **APPROVAL PENDING** | — | [T-302](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-302.md) | reviewer · Verifica revisione M3 |
@@ -65,7 +65,7 @@ Nessun task disponibile.
 | [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | claude-107-a → claude-107-b | claude-107-b | codex-pm | 1 | 0 | claude-107-b | codex-pm | — | 2026-12-25 15:45 |
 | [T-201](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-201.md) | claude-201-a | claude-201-a | claude-201-r | 2 | 1 | claude-201-a | codex-pm | [#22](https://github.com/elkouaitianas/foto-cleanup/pull/22) | 2026-12-26 18:13 |
 | [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | claude-202-a | claude-202-a | claude-202-r | 1 | 0 | claude-202-a | codex-pm | [#24](https://github.com/elkouaitianas/foto-cleanup/pull/24) | 2026-12-26 18:56 |
-| [T-203](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-203.md) | claude-203-r → claude-203-b | claude-203-b | — | — | 0 | — | — | — | 2026-12-26 22:55 |
+| [T-203](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-203.md) | claude-203-r → claude-203-b | claude-203-b | — | — | 0 | — | — | — | 2026-12-26 22:56 |
 | [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | claude-108-a → claude-108-b | claude-108-b | claude-review-108-a | 1 | 0 | claude-108-b | codex-pm | [#13](https://github.com/elkouaitianas/foto-cleanup/pull/13) | 2026-12-24 14:34 |
 | [T-109](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-109.md) | claude-109-a | claude-109-a | claude-review-109-a | 1 | 0 | claude-109-a | codex-pm | [#16](https://github.com/elkouaitianas/foto-cleanup/pull/16) | 2026-12-25 12:12 |
 | [T-110](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-110.md) | claude-110-a | claude-110-a | claude-110-r | 2 | 1 | claude-110-a | codex-pm | [#18](https://github.com/elkouaitianas/foto-cleanup/pull/18) | 2026-12-26 09:54 |

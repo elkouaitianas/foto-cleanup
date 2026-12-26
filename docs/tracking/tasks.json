@@ -1064,7 +1064,7 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-26T22:55:51.248Z",
+    "updatedAt": "2026-12-26T22:56:33.377Z",
     "issue": 25,
     "branch": "claude/t-203-verifica-m2-r2",
     "commit": "221d1af7e5bd94a6d81d98ba06223e601bb49ab0",
@@ -1123,9 +1123,17 @@
         "to": "CLAIMED",
         "branch": "claude/t-203-verifica-m2-r2",
         "commit": "221d1af7e5bd94a6d81d98ba06223e601bb49ab0"
+      },
+      {
+        "at": "2026-12-26T22:56:33.377Z",
+        "agent": "claude-203-b",
+        "command": "start",
+        "from": "CLAIMED",
+        "to": "IN_PROGRESS",
+        "commit": "221d1af7e5bd94a6d81d98ba06223e601bb49ab0"
       }
     ],
-    "status": "CLAIMED",
+    "status": "IN_PROGRESS",
     "gated": false,
     "id": "T-203",
     "title": "Verifica categorie M2",
