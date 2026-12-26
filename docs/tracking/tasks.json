@@ -1059,19 +1059,19 @@
   {
     "owner": "claude-203-b",
     "developer": "claude-203-b",
-    "reviewer": null,
-    "completedBy": null,
+    "reviewer": "codex-pm",
+    "completedBy": "claude-203-b",
     "integratedBy": null,
-    "rounds": 0,
+    "rounds": 1,
     "rejections": 0,
-    "updatedAt": "2026-12-26T23:10:36.585Z",
+    "updatedAt": "2026-12-26T23:56:19.259Z",
     "issue": 25,
     "branch": "claude/t-203-verifica-m2-r2",
     "commit": "b655ca12a906f31dcd3227dca1f3fc543cf60b53",
     "pr": null,
     "checkpoint": "Prove sintetiche e build finite, emulatori in corso, verbale da scrivere",
     "reason": null,
-    "review": null,
+    "review": "docs/reviews/T-203-r2.md",
     "history": [
       {
         "at": "2026-12-26T16:15:23.563Z",
@@ -1148,9 +1148,18 @@
         "from": "IN_PROGRESS",
         "to": "IN_REVIEW",
         "commit": "b655ca12a906f31dcd3227dca1f3fc543cf60b53"
+      },
+      {
+        "at": "2026-12-26T23:56:19.259Z",
+        "agent": "codex-pm",
+        "command": "approve",
+        "from": "IN_REVIEW",
+        "to": "APPROVED",
+        "commit": "b655ca12a906f31dcd3227dca1f3fc543cf60b53",
+        "review": "docs/reviews/T-203-r2.md"
       }
     ],
-    "status": "IN_REVIEW",
+    "status": "APPROVED",
     "gated": false,
     "id": "T-203",
     "title": "Verifica categorie M2",
