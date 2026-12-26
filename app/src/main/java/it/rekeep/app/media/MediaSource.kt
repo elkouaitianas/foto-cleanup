@@ -54,3 +54,16 @@ interface MediaSource {
     fun item(scope: MediaScope, id: Long): MediaRow? = page(scope, id - 1, 1).firstOrNull()?.takeIf { it.id == id }
     fun readGrantedUri(uri: Uri): GrantedMedia?
 }
+
+/** What MediaStore says about where an item comes from. Any value can be missing. */
+data class MediaSignals(
+    /** Folder without the file name, for example "DCIM/Screenshots/". */
+    val folder: String?,
+    val name: String?,
+    val owner: String? = null,
+)
+
+/** Read-only, with the same rules as [MediaSource]. Returns the items after [afterId] in ID order. */
+interface MediaSignalSource {
+    fun signals(scope: MediaScope, afterId: Long, limit: Int): List<Pair<Long, MediaSignals>>
+}

@@ -32,7 +32,10 @@ import androidx.work.WorkManager
 import it.rekeep.app.MainActivity
 import it.rekeep.app.R
 import it.rekeep.app.categories.DuplicateFinder
+import it.rekeep.app.categories.Evidence
+import it.rekeep.app.categories.MediaCategories
 import it.rekeep.app.categories.MediaStoreContent
+import it.rekeep.app.categories.VideoOrder
 import it.rekeep.app.index.ReKeepIndexDatabase
 import it.rekeep.app.media.MediaStoreSource
 import it.rekeep.app.permissions.MediaPermissions
@@ -74,9 +77,12 @@ class ScanFlowDeviceTest {
         assumeTrue(names != null)
         @Suppress("DEPRECATION")
         val folder = File(Environment.getExternalStorageDirectory(), "Pictures/ReKeepFixture")
+        val moved = InstrumentationRegistry.getArguments().getString("moved").orEmpty().split(",")
+            .filter { it.isNotEmpty() }.associate { it.substringBefore(':') to it.substringAfter(':') }
         val paths = names!!.split(",").flatMap { group ->
             val (extension, first, count) = group.split(":")
-            List(count.toInt()) { "$folder/synthetic-${(first.toInt() + it).toString().padStart(5, '0')}.$extension" }
+            List(count.toInt()) { "synthetic-${(first.toInt() + it).toString().padStart(5, '0')}.$extension" }
+                .map { name -> listOfNotNull(folder, moved[name], name).joinToString("/") }
         }
         val scanned = CountDownLatch(paths.size)
         MediaScannerConnection.scanFile(compose.activity, paths.toTypedArray(), null) { _, _ -> scanned.countDown() }
@@ -340,6 +346,31 @@ class ScanFlowDeviceTest {
     }
 
     private val resolver get() = compose.activity.contentResolver
+
+    /** The workflow puts some fixtures in folders named as those of screenshots and WhatsApp. */
+    @Test
+    fun separatesRealCategories() {
+        val moved = InstrumentationRegistry.getArguments().getString("moved")
+        assumeTrue(moved != null)
+        val folders = moved!!.split(",").groupingBy { it.substringAfter(':') }.eachCount()
+        val source = MediaStoreSource(compose.activity)
+        val database = Room.databaseBuilder(compose.activity, ReKeepIndexDatabase::class.java, "rekeep-index.db").build()
+        try {
+            val categories = MediaCategories(source, source, database.indexDao(), { MediaPermissions.read(compose.activity) })
+            val report = runBlocking { categories.provenance() }
+            assertEquals(List(folders.getValue("Screenshots")) { Evidence.PROBABLE }, report.screenshots.map { it.evidence })
+            assertEquals(List(folders.getValue("WhatsApp")) { Evidence.PROBABLE }, report.whatsApp.map { it.evidence })
+            assertEquals(0, report.unknown)
+
+            val largest = runBlocking { categories.videos(VideoOrder.LARGEST) }
+            assertTrue("${largest.size} videos", largest.size > 1)
+            assertEquals(largest.sortedByDescending { it.size }, largest)
+            // Items of the same size keep their order, so the list is not simply reversed.
+            assertEquals(largest.sortedWith(compareBy({ it.size }, { it.id })), runBlocking { categories.videos(VideoOrder.SMALLEST) })
+        } finally {
+            database.close()
+        }
+    }
 
     /** The workflow makes some fixtures copies of the first one. Many others share only their size. */
     @Test

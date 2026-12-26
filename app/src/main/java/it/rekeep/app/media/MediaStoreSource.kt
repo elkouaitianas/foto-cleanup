@@ -17,7 +17,8 @@ import android.provider.OpenableColumns
 import it.rekeep.app.permissions.MediaAccess
 import it.rekeep.app.permissions.MediaPermissions
 
-class MediaStoreSource internal constructor(private val backend: MediaStoreBackend) : MediaSource {
+class MediaStoreSource internal constructor(private val backend: MediaStoreBackend) :
+    MediaSource, MediaSignalSource {
     constructor(context: Context) : this(AndroidMediaStoreBackend(context.applicationContext))
 
     override fun volumes(): Set<String> = protectAccess(backend::volumes)
@@ -61,6 +62,34 @@ class MediaStoreSource internal constructor(private val backend: MediaStoreBacke
                 if (id <= previousId) throw MediaReadException.InvalidRow()
                 add(MediaRow(id, optionalLong(sizeColumn), optionalLong(dateColumn), optionalLong(generationColumn)))
                 previousId = id
+            }
+        }
+    }
+
+    override fun signals(scope: MediaScope, afterId: Long, limit: Int): List<Pair<Long, MediaSignals>> {
+        require(afterId >= -1)
+        require(limit > 0)
+        return readCollection(scope) {
+            backend.signals(scope, afterId, limit).withCursor { cursor ->
+                val idColumn = cursor.getColumnIndex(BaseColumns._ID)
+                val folderColumn = cursor.getColumnIndex(MediaColumns.RELATIVE_PATH)
+                @Suppress("DEPRECATION")
+                val pathColumn = cursor.getColumnIndex(MediaColumns.DATA)
+                val nameColumn = cursor.getColumnIndex(MediaColumns.DISPLAY_NAME)
+                val ownerColumn = cursor.getColumnIndex(MediaColumns.OWNER_PACKAGE_NAME)
+                buildList {
+                    var previousId = afterId
+                    while (size < limit && cursor.moveToNext()) {
+                        val id = cursor.optionalLong(idColumn) ?: throw MediaReadException.InvalidRow()
+                        if (id <= previousId) throw MediaReadException.InvalidRow()
+                        val folder = cursor.optionalString(folderColumn)
+                            ?: cursor.optionalString(pathColumn)?.substringBeforeLast('/', "")
+                        add(id to MediaSignals(
+                            folder, cursor.optionalString(nameColumn), cursor.optionalString(ownerColumn),
+                        ))
+                        previousId = id
+                    }
+                }
             }
         }
     }
@@ -135,6 +164,9 @@ class MediaStoreSource internal constructor(private val backend: MediaStoreBacke
 
     private fun Cursor.optionalLong(column: Int): Long? =
         if (column < 0 || isNull(column)) null else getLong(column)
+
+    private fun Cursor.optionalString(column: Int): String? =
+        if (column < 0 || isNull(column)) null else getString(column)
 }
 
 internal interface MediaStoreBackend {
@@ -144,6 +176,7 @@ internal interface MediaStoreBackend {
     fun generation(volume: String): Long?
     fun page(scope: MediaScope, afterId: Long, limit: Int, changedSince: Long?): Cursor?
     fun item(scope: MediaScope, id: Long): Cursor?
+    fun signals(scope: MediaScope, afterId: Long, limit: Int): Cursor?
     fun count(scope: MediaScope): Cursor?
     fun hasUriGrant(uri: Uri): Boolean
     fun grantedUri(uri: Uri): Cursor?
@@ -213,6 +246,28 @@ private class AndroidMediaStoreBackend(private val context: Context) : MediaStor
             else projection + MediaColumns.GENERATION_MODIFIED,
             "${BaseColumns._ID} = ?", arrayOf(id.toString()), null,
         )
+    }
+
+    /** Android 10 replaces the path with a folder, and adds the app that saved the item. */
+    override fun signals(scope: MediaScope, afterId: Long, limit: Int): Cursor? {
+        val selection = "${BaseColumns._ID} > ?"
+        val arguments = arrayOf(afterId.toString())
+        @Suppress("DEPRECATION")
+        val projection = arrayOf(BaseColumns._ID, MediaColumns.DISPLAY_NAME) +
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) arrayOf(MediaColumns.DATA)
+            else arrayOf(MediaColumns.RELATIVE_PATH, MediaColumns.OWNER_PACKAGE_NAME)
+        // As in page().
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return resolver.query(collection(scope), projection, selection, arguments, SORT)
+        }
+        val args = Bundle().apply {
+            putString(ContentResolver.QUERY_ARG_SQL_SELECTION, selection)
+            putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arguments)
+            putStringArray(ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf(BaseColumns._ID))
+            putInt(ContentResolver.QUERY_ARG_SORT_DIRECTION, ContentResolver.QUERY_SORT_DIRECTION_ASCENDING)
+            putInt(ContentResolver.QUERY_ARG_LIMIT, limit)
+        }
+        return resolver.query(collection(scope), projection, args, null)
     }
 
     override fun count(scope: MediaScope): Cursor? =

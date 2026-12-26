@@ -340,6 +340,12 @@ jobs:
           python scripts/synthetic_media.py "$fixtures" 0 "$photo_total" 0 "$video_total"
           # Three identical photos, among many that share only their size.
           for copy in 00700 01535; do cp "$fixtures/synthetic-00000.png" "$fixtures/synthetic-$copy.png"; done
+          # One screenshot, and a photo and a video from WhatsApp, recognizable only by their folder.
+          moved=synthetic-00001.png:Screenshots,synthetic-00002.png:WhatsApp,synthetic-00001.mp4:WhatsApp
+          for move in ${moved//,/ }; do
+            mkdir -p "$fixtures/${move#*:}"
+            mv "$fixtures/${move%:*}" "$fixtures/${move#*:}/"
+          done
           "$adb" push "$fixtures" /sdcard/Pictures/ | tail -n 1
 
           instrument() {
@@ -357,7 +363,7 @@ jobs:
             fi
           }
           if [[ "$API" == 26 ]]; then
-            instrument registersPushedFixtures -e fixtureNames "png:0:$photo_total,mp4:0:$video_total"
+            instrument registersPushedFixtures -e fixtureNames "png:0:$photo_total,mp4:0:$video_total" -e moved "$moved"
           else
             "$adb" shell content call --uri content://media --method scan_volume --arg external_primary
           fi
@@ -451,6 +457,7 @@ jobs:
           instrument agesTheFinishedScan -e expectedPhotos "$photos" -e expectedVideos "$videos"
           instrument keepsAnOldScan -e expectedPhotos "$photos" -e expectedVideos "$videos"
           instrument findsRealCopies -e expectedCopies 3
+          instrument separatesRealCategories -e moved "$moved"
           # The completed scan must survive a new process.
           launch_and_verify 2
           wait_for_node 'Scansione completata' scan-restored
