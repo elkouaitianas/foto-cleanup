@@ -980,7 +980,7 @@
     "rounds": 0,
     "rejections": 0,
     "updatedAt": "2026-12-26T18:14:12.174Z",
-    "issue": null,
+    "issue": 23,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": null,
     "pr": null,
