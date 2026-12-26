@@ -9,6 +9,8 @@ import androidx.room.Index
  */
 internal const val SELECTED_SCAN_SCOPE = "SELECTED_ONLY"
 
+internal const val FULL_SCAN_SCOPE = "FULL"
+
 enum class MediaKind { IMAGE, VIDEO }
 
 @Entity(

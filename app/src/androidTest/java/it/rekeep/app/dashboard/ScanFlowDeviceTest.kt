@@ -360,13 +360,14 @@ class ScanFlowDeviceTest {
             val report = runBlocking { categories.provenance() }
             assertEquals(List(folders.getValue("Screenshots")) { Evidence.PROBABLE }, report.screenshots.map { it.evidence })
             assertEquals(List(folders.getValue("WhatsApp")) { Evidence.PROBABLE }, report.whatsApp.map { it.evidence })
-            assertEquals(0, report.unknown)
+            assertEquals(0 to 0, report.unknown to report.changed)
+            assertTrue("${report.missing}", report.missing.isEmpty())
 
-            val largest = runBlocking { categories.videos(VideoOrder.LARGEST) }
+            val largest = runBlocking { categories.videos(VideoOrder.LARGEST) }.videos
             assertTrue("${largest.size} videos", largest.size > 1)
             assertEquals(largest.sortedByDescending { it.size }, largest)
             // Items of the same size keep their order, so the list is not simply reversed.
-            assertEquals(largest.sortedWith(compareBy({ it.size }, { it.id })), runBlocking { categories.videos(VideoOrder.SMALLEST) })
+            assertEquals(largest.sortedWith(compareBy({ it.size }, { it.id })), runBlocking { categories.videos(VideoOrder.SMALLEST) }.videos)
         } finally {
             database.close()
         }
@@ -388,7 +389,8 @@ class ScanFlowDeviceTest {
                 ).find()
             }
             assertEquals(listOf(copies!!.toInt()), report.groups.map { it.items.size })
-            assertEquals(0, report.unreadable)
+            assertEquals(listOf(0, 0, 0, 0), listOf(report.unreadable, report.changed, report.alone, report.unknownSize))
+            assertTrue("${report.missing}", report.missing.isEmpty())
             assertTrue("Only ${report.compared} files share their size", report.compared > 500)
         } finally {
             database.close()

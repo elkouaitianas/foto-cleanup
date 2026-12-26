@@ -23,7 +23,11 @@ class ProvenanceTest {
             assertEquals(name, Evidence.UNCERTAIN, MediaSignals("Download/", name).screenshot())
             assertEquals(name, Evidence.UNCERTAIN, MediaSignals(null, name).screenshot())
         }
-        for (name in listOf("IMG-20260102-WA0003.jpg", "VID-20260102-WA0012.mp4", "img-20260102-wa0003.jpeg")) {
+        for (name in listOf(
+            "IMG-20260102-WA0003.jpg", "VID-20260102-WA0012.mp4", "img-20260102-wa0003.jpeg",
+            "Copy of IMG-20260102-WA0003.jpg", "WhatsApp Image 2026-01-02 at 10.11.12.jpeg",
+            "WhatsApp Video 2026-01-02 at 10.11.12 (1).mp4", "Immagine WhatsApp 2026-01-02 ore 10.11.12.jpeg",
+        )) {
             assertEquals(name, Evidence.UNCERTAIN, MediaSignals("DCIM/Camera/", name).whatsApp())
         }
     }
@@ -45,6 +49,8 @@ class ProvenanceTest {
             MediaSignals("Pictures/My screenshots of whatsapp/", "holiday.jpg"),
             MediaSignals("Pictures/WhatsAppening/", "IMG-20260102-WAVE.jpg", "com.whatsapp.fake"),
             MediaSignals("Download/", "my Screenshot.png"),
+            MediaSignals("Download/", "WhatsApp logo.png"),
+            MediaSignals("Download/", "WhatsAppening 2026-01-02.png"),
             MediaSignals("", ""),
         )) {
             assertEquals("$signals", Evidence.NONE, signals.screenshot())
@@ -55,6 +61,9 @@ class ProvenanceTest {
     @Test
     fun missingSignalsStayUnknown() {
         assertEquals(Evidence.UNKNOWN, MediaSignals(null, null).screenshot())
+        // The folder is the stronger signal, and a common name says nothing about it.
+        assertEquals(Evidence.UNKNOWN, MediaSignals(null, "IMG_1.jpg").screenshot())
+        assertEquals(Evidence.UNKNOWN, MediaSignals("Download/", null).whatsApp())
         assertEquals(Evidence.UNKNOWN, MediaSignals(null, null, "com.example").whatsApp())
         assertEquals(Evidence.PROBABLE, MediaSignals(null, null, "com.whatsapp").whatsApp())
     }

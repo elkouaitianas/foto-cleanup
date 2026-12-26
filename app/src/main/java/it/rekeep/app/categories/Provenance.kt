@@ -14,7 +14,7 @@ enum class Evidence {
     /** The signals are known and none matches. */
     NONE,
 
-    /** MediaStore gives neither folder nor name. */
+    /** The folder or the name is missing, and what is left does not match. */
     UNKNOWN,
 }
 
@@ -26,12 +26,12 @@ internal fun MediaSignals.screenshot(): Evidence = when {
 
 internal fun MediaSignals.whatsApp(): Evidence = when {
     owner in WHATSAPP_PACKAGES || folders().any(::isWhatsAppFolder) -> Evidence.PROBABLE
-    name != null && WHATSAPP_NAME.containsMatchIn(name) -> Evidence.UNCERTAIN
+    name != null && WHATSAPP_NAMES.any { it.containsMatchIn(name) } -> Evidence.UNCERTAIN
     else -> withoutMatch()
 }
 
 private fun MediaSignals.withoutMatch() =
-    if (folder == null && name == null) Evidence.UNKNOWN else Evidence.NONE
+    if (folder == null || name == null) Evidence.UNKNOWN else Evidence.NONE
 
 private fun MediaSignals.folders(): List<String> =
     folder.orEmpty().split('/').filter { it.isNotBlank() }.map { it.simplified() }
@@ -50,8 +50,13 @@ private val WHATSAPP_FOLDERS = WHATSAPP_PACKAGES + setOf("whatsapp", "whatsappbu
 /** "WhatsApp Images", "WhatsApp Business Video", also with a translated last word. */
 private val WHATSAPP_MEDIA_FOLDER = Regex("whatsapp(business)?(images?|videos?|animatedgifs|documents|immagini|bilder|imagenes|imagens|fotos?)")
 
-/** For example IMG-20260102-WA0003.jpg. */
-private val WHATSAPP_NAME = Regex("^(IMG|VID|GIF)-\\d{8}-WA\\d{4,}", RegexOption.IGNORE_CASE)
+/** Names given by the phone and by WhatsApp Web, also translated or after "Copy of". */
+private val WHATSAPP_NAMES = listOf(
+    // IMG-20260102-WA0003.jpg
+    Regex("(^|[^A-Za-z0-9])(IMG|VID|GIF)-\\d{8}-WA\\d{4,}", RegexOption.IGNORE_CASE),
+    // WhatsApp Image 2026-01-02 at 10.11.12.jpeg, Immagine WhatsApp 2026-01-02 ore 10.11.12.jpeg
+    Regex("(^|[^A-Za-z0-9])WhatsApp[^A-Za-z0-9].*\\d{4}-\\d{2}-\\d{2}", RegexOption.IGNORE_CASE),
+)
 
 /** Compared after [simplified]. Phones translate these names, so an unlisted language gives no match. */
 private val SCREENSHOT_NAMES = listOf(

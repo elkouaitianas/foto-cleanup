@@ -22,8 +22,9 @@ La compressione video M7 segue M3. Ogni fase richiede conferma esplicita, anche 
 | M1 | [T-111 · Prova dei totali dopo la revoca e limiti noti prima di M2](tasks/T-111.md) | `android_worker` | T-110 |
 | M2 | [T-201 · Duplicati esatti](tasks/T-201.md) | `media_worker` | T-107, T-110, T-111 |
 | M2 | [T-202 · Screenshot, provenienza WhatsApp e video](tasks/T-202.md) | `media_worker` | T-201 |
+| M2 | [T-204 · Risultati M2 completi e aggiornati](tasks/T-204.md) | `media_worker` | T-202 |
 | M2 | [T-203 · Verifica categorie M2](tasks/T-203.md) | `reviewer` | T-202 |
-| M3 | [T-301 · Griglia, revisione e protezioni](tasks/T-301.md) | `android_worker` | T-203 |
+| M3 | [T-301 · Griglia, revisione e protezioni](tasks/T-301.md) | `android_worker` | T-203, T-204 |
 | M3 | [T-302 · Cestino Android e ripristino](tasks/T-302.md) | `android_worker` | T-301 |
 | M3 | [T-303 · Verifica revisione M3](tasks/T-303.md) | `reviewer` | T-302 |
 | M7 | [T-701 · Editor video locale](tasks/T-701.md) | `video_worker` | T-303 |
