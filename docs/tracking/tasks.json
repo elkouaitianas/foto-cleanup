@@ -2062,18 +2062,18 @@
     "deps": [
       "T-202"
     ],
-    "status": "APPROVED",
+    "status": "PR_OPEN",
     "owner": "claude-204-a",
     "developer": "claude-204-a",
     "reviewer": "claude-204-r",
     "completedBy": "claude-204-a",
     "integratedBy": null,
     "rounds": 2,
-    "updatedAt": "2026-12-26T22:41:29.899Z",
+    "updatedAt": "2026-12-26T22:41:34.151Z",
     "issue": 26,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "42c022c6ef9f3c3874e19fdc9934988c49b17f06",
-    "pr": null,
+    "pr": 27,
     "checkpoint": null,
     "reason": null,
     "review": "docs/reviews/T-204-r2.md",
@@ -2127,6 +2127,15 @@
         "to": "APPROVED",
         "commit": "42c022c6ef9f3c3874e19fdc9934988c49b17f06",
         "review": "docs/reviews/T-204-r2.md"
+      },
+      {
+        "at": "2026-12-26T22:41:34.151Z",
+        "agent": "claude-204-a",
+        "command": "pr",
+        "from": "APPROVED",
+        "to": "PR_OPEN",
+        "commit": "42c022c6ef9f3c3874e19fdc9934988c49b17f06",
+        "pr": 27
       }
     ],
     "rejections": 1
