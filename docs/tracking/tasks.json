@@ -1793,21 +1793,21 @@
     "deps": [
       "T-110"
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "owner": "claude-111-a",
     "developer": "claude-111-a",
-    "reviewer": "claude-111-r",
+    "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 1,
-    "updatedAt": "2026-12-26T13:09:37.089Z",
+    "updatedAt": "2026-12-26T13:32:56.079Z",
     "issue": 19,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": "838cec171903e1d0e8d79da6dccf78d10ca11581",
+    "commit": "536a03e38123f555f9d7dbc3140e0bc29aa975da",
     "pr": null,
     "checkpoint": null,
-    "reason": "FAIL r1, verbale 06652f0: D1, su API 35 e 37 il volume tolto nasconde comunque i vecchi totali. Registrato dal coordinatore su OK dell'utente",
-    "review": "docs/reviews/T-111-r1.md",
+    "reason": null,
+    "review": null,
     "history": [
       {
         "at": "2026-12-26T10:58:19.999Z",
@@ -1841,6 +1841,14 @@
         "to": "IN_PROGRESS",
         "commit": "838cec171903e1d0e8d79da6dccf78d10ca11581",
         "review": "docs/reviews/T-111-r1.md"
+      },
+      {
+        "at": "2026-12-26T13:32:56.079Z",
+        "agent": "claude-111-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "536a03e38123f555f9d7dbc3140e0bc29aa975da"
       }
     ],
     "rejections": 1
