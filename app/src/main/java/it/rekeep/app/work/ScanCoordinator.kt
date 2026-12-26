@@ -132,6 +132,10 @@ class ScanCoordinator(context: Context) {
         if (output.getString(ACCESS_KEY) != access.currentKey()) {
             return ScanState(ScanStatus.FAILED, issue = ScanIssue.ACCESS_CHANGED)
         }
+        // Results saved before the epoch existed belong to an index that was never pruned.
+        if (output.getString(INDEX_EPOCH).orEmpty() != access.indexEpoch()) {
+            return ScanState(ScanStatus.FAILED, issue = ScanIssue.ACCESS_CHANGED)
+        }
         try {
             val source = MediaStoreSource(app)
             val volumes = source.volumes()
