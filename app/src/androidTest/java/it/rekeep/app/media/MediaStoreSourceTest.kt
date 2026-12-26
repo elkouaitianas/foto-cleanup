@@ -162,6 +162,29 @@ class MediaStoreSourceTest {
         assertThrows(MediaReadException.AccessChanged::class.java) { source.item(photos, 5) }
     }
 
+    @Test
+    fun signalsUseTheFolderOrThePathAndStayNullable() {
+        val recent = MatrixCursor(arrayOf("_id", "relative_path", "_display_name", "owner_package_name"))
+        recent.addRow(arrayOf(2L, "DCIM/Screenshots/", "a.png", "fixture.app"))
+        recent.addRow(arrayOf(5L, null, null, null))
+        backend.readSignals = { recent }
+        assertEquals(
+            listOf(2L to MediaSignals("DCIM/Screenshots/", "a.png", "fixture.app"), 5L to MediaSignals(null, null)),
+            source.signals(photos, -1, 5),
+        )
+        assertTrue(recent.isClosed)
+
+        val old = MatrixCursor(arrayOf("_id", "_data", "_display_name"))
+        old.addRow(arrayOf(3L, "/storage/fixture/DCIM/Screenshots/a.png", "a.png"))
+        backend.readSignals = { old }
+        assertEquals(
+            listOf(3L to MediaSignals("/storage/fixture/DCIM/Screenshots", "a.png")), source.signals(photos, -1, 5),
+        )
+
+        backend.readSignals = { backend.grants = MediaAccess(false, false, false, MediaAccessStatus.REVOKED); null }
+        assertThrows(MediaReadException.AccessChanged::class.java) { source.signals(photos, -1, 5) }
+    }
+
     private fun rows(vararg ids: Long): MatrixCursor =
         MatrixCursor(arrayOf("_id", "_size", "date_modified", "generation_modified")).apply {
             ids.forEach { id -> addRow(arrayOf(id, 2048L, 15L, 8L)) }
@@ -175,6 +198,7 @@ class MediaStoreSourceTest {
         var readPage: (MediaScope, Long, Int, Long?) -> MatrixCursor? =
             { _, _, _, _ -> error("Unexpected collection query") }
         var readItem: (Long) -> MatrixCursor? = { error("Unexpected item query") }
+        var readSignals: () -> MatrixCursor? = { error("Unexpected signal query") }
         var uriAllowed = false
         var uriCursor: MatrixCursor? = null
 
@@ -185,6 +209,7 @@ class MediaStoreSourceTest {
         override fun page(scope: MediaScope, afterId: Long, limit: Int, changedSince: Long?) =
             readPage(scope, afterId, limit, changedSince)
         override fun item(scope: MediaScope, id: Long) = readItem(id)
+        override fun signals(scope: MediaScope, afterId: Long, limit: Int) = readSignals()
         override fun count(scope: MediaScope) = MatrixCursor(arrayOf("_id")).apply {
             for (id in listOf(1L, 4L, 7L)) addRow(arrayOf(id))
         }

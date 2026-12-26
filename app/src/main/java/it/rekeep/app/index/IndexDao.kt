@@ -69,6 +69,11 @@ abstract class IndexDao {
     """)
     abstract suspend fun sharingSize(volumes: Set<String>, kinds: Set<MediaKind>): List<IndexedMedia>
 
+    /** In one transaction for the same reason as [sharingSize]. */
+    @Transaction
+    @Query("SELECT * FROM indexed_media WHERE volume = :volume AND kind = :kind ORDER BY id")
+    abstract suspend fun collection(volume: String, kind: MediaKind): List<IndexedMedia>
+
     @Query("SELECT * FROM indexed_media WHERE volume = :volume AND id = :id")
     abstract suspend fun item(volume: String, id: Long): IndexedMedia?
 
