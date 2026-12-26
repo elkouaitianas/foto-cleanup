@@ -1147,7 +1147,8 @@
     "role": "android_worker",
     "milestone": "M3",
     "deps": [
-      "T-203"
+      "T-203",
+      "T-204"
     ]
   },
   {
@@ -2052,5 +2053,30 @@
       }
     ],
     "rejections": 1
+  },
+  {
+    "id": "T-204",
+    "title": "Risultati M2 completi e aggiornati",
+    "role": "media_worker",
+    "milestone": "M2",
+    "deps": [
+      "T-202"
+    ],
+    "status": "TODO",
+    "owner": null,
+    "developer": null,
+    "reviewer": null,
+    "completedBy": null,
+    "integratedBy": null,
+    "rounds": 0,
+    "updatedAt": null,
+    "issue": null,
+    "branch": null,
+    "commit": null,
+    "pr": null,
+    "checkpoint": null,
+    "reason": null,
+    "review": null,
+    "history": []
   }
 ]
