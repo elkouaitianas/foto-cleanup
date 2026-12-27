@@ -1333,10 +1333,10 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-27T09:23:13.177Z",
+    "updatedAt": "2026-12-27T09:36:58.813Z",
     "issue": 30,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": null,
+    "commit": "db79d035b9c625937f4489de6c909d9c8c56664d",
     "pr": null,
     "checkpoint": null,
     "reason": null,
@@ -1371,9 +1371,17 @@
         "command": "heartbeat",
         "from": "IN_PROGRESS",
         "to": "IN_PROGRESS"
+      },
+      {
+        "at": "2026-12-27T09:36:58.813Z",
+        "agent": "claude-302-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "db79d035b9c625937f4489de6c909d9c8c56664d"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-302",
     "title": "Cestino Android e ripristino",
