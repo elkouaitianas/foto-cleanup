@@ -2471,21 +2471,21 @@
     "deps": [
       "T-303"
     ],
-    "status": "IN_REVIEW",
+    "status": "IN_PROGRESS",
     "owner": "claude-304-a",
     "developer": "claude-304-a",
-    "reviewer": null,
+    "reviewer": "claude-304-r",
     "completedBy": null,
     "integratedBy": null,
-    "rounds": 1,
-    "updatedAt": "2026-12-27T13:56:09.271Z",
+    "rounds": 2,
+    "updatedAt": "2026-12-27T14:06:43.966Z",
     "issue": 33,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "bf4bb3e2fc97f0b80fc9018adc0f00d0af7f5f7d",
     "pr": null,
     "checkpoint": null,
-    "reason": null,
-    "review": null,
+    "reason": "B1: la guida non ridà il permesso sulla posizione prima del passo 9",
+    "review": "docs/reviews/T-304-r2.md",
     "history": [
       {
         "at": "2026-12-27T12:33:51.369Z",
@@ -2534,8 +2534,18 @@
         "from": "IN_PROGRESS",
         "to": "IN_REVIEW",
         "commit": "bf4bb3e2fc97f0b80fc9018adc0f00d0af7f5f7d"
+      },
+      {
+        "at": "2026-12-27T14:06:43.966Z",
+        "agent": "claude-304-r",
+        "command": "reject",
+        "from": "IN_REVIEW",
+        "reason": "B1: la guida non ridà il permesso sulla posizione prima del passo 9",
+        "to": "IN_PROGRESS",
+        "commit": "bf4bb3e2fc97f0b80fc9018adc0f00d0af7f5f7d",
+        "review": "docs/reviews/T-304-r2.md"
       }
     ],
-    "rejections": 1
+    "rejections": 2
   }
 ]
