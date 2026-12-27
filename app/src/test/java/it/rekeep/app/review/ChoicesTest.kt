@@ -59,7 +59,14 @@ class ChoicesTest {
                     val shuffled = items.shuffled(random)
                     choices = choices.withGroups(listOf(shuffled.take(2), shuffled.subList(2, 5)))
                 }
+                if (random.nextInt(8) == 0) {
+                    // Some files are not confirmed, and a group with one file left is not shown.
+                    choices = choices.withConfirmed(choices.groups.map { group -> group.filter { random.nextInt(3) > 0 } }.filter { it.size > 1 })
+                }
                 for (group in choices.groups) {
+                    // A copy that may be gone does not count.
+                    val safe = group.any { it.key !in choices.unconfirmed && choices.marks[it.key]?.choice != Choice.BIN }
+                    assertTrue("$seed", safe || group.none { choices.marks[it.key]?.choice == Choice.BIN })
                     val current = items.filter { item -> group.any { it.key == item.key } }
                     assertTrue("$seed", current.any { choices.of(it) != Choice.BIN })
                 }
@@ -79,6 +86,28 @@ class ChoicesTest {
         val read = decodeChoices(renewed.encode("e"), "e")!!
         assertEquals(renewed.groups.flatten().map { it.generation }, read.groups.flatten().map { it.generation })
         assertEquals(Refusal.LAST_COPY, read.with(listOf(changed), Choice.BIN).refusal(items[4]))
+    }
+
+    /** Files that a check leaves out can still exist, or come back. */
+    @Test
+    fun aGroupIsKnownUntilTheNextSearch() {
+        val marked = grouped.with(listOf(items[3]), Choice.BIN)
+        val checked = marked.withConfirmed(listOf(items.take(3)))
+        // Nothing says which of the two still exists, so none of them can go.
+        assertNull(checked.of(items[3]))
+        for (choices in listOf(checked, decodeChoices(checked.encode("e"), "e")!!)) {
+            assertEquals(listOf(Refusal.LAST_COPY, Refusal.LAST_COPY), items.subList(3, 5).map(choices::refusal))
+            assertNull(choices.refusal(items[0]))
+        }
+        // Of three copies one is not confirmed. It can be marked, but it protects no other.
+        val two = grouped.withConfirmed(listOf(items.take(2))).with(listOf(items[0]), Choice.BIN)
+        assertEquals(listOf(Refusal.LAST_COPY, null), listOf(items[1], items[2]).map(two::refusal))
+
+        // What was marked before may now be the only copy.
+        assertNull(grouped.with(listOf(items[2]), Choice.BIN).withConfirmed(listOf(items.take(2))).of(items[2]))
+
+        assertNull(checked.withConfirmed(checked.groups).refusal(items[3]))
+        assertNull(checked.withGroups(listOf(items.take(3))).refusal(items[3]))
     }
 
     @Test

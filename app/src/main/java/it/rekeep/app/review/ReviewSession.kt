@@ -267,11 +267,12 @@ internal class ReviewSession(
             try {
                 val now = followEpoch()
                 restore(now)
+                val again = duplicates != null
                 val result = read(category, mine)
                 if (mine != turn) return@launch
                 // The rows of this result can have left the index meanwhile.
                 if (source.epoch() != now) throw MediaReadException.AccessChanged()
-                publish(category, result)
+                publish(category, result, again)
             } catch (stop: CancellationException) {
                 throw stop
             } catch (failure: Exception) {
@@ -315,10 +316,14 @@ internal class ReviewSession(
         }
     }
 
-    private fun publish(category: ReviewCategory, result: ReviewResult.Ready) {
+    /** [again] when known groups were only checked again. */
+    private fun publish(category: ReviewCategory, result: ReviewResult.Ready, again: Boolean) {
         val before = state.value
-        val choices = if (category == ReviewCategory.DUPLICATES) before.choices.withGroups(result.groups)
-        else before.choices.withCurrent(result.items.map { it.media })
+        val choices = when {
+            category != ReviewCategory.DUPLICATES -> before.choices.withCurrent(result.items.map { it.media })
+            again -> before.choices.withConfirmed(result.groups)
+            else -> before.choices.withGroups(result.groups)
+        }
         val released = choices.marks.size < before.choices.marks.size
         // Undoing could mark again what may now be the only copy, or what changed.
         if (released || (category == ReviewCategory.DUPLICATES && before.choices.losesSomeOf(result.groups))) history.clear()

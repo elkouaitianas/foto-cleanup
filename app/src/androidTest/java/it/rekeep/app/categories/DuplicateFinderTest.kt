@@ -16,6 +16,16 @@ import it.rekeep.app.media.MediaSnapshot
 import it.rekeep.app.media.MediaSource
 import it.rekeep.app.permissions.MediaAccess
 import it.rekeep.app.permissions.MediaAccessStatus
+import it.rekeep.app.review.Choice
+import it.rekeep.app.review.Choices
+import it.rekeep.app.review.ReviewCategory
+import it.rekeep.app.review.ReviewMessage
+import it.rekeep.app.review.ReviewResult
+import it.rekeep.app.review.ReviewSession
+import it.rekeep.app.review.ReviewSource
+import it.rekeep.app.review.ReviewStore
+import it.rekeep.app.review.decodeChoices
+import it.rekeep.app.review.encode
 import it.rekeep.app.work.IndexPruner
 import it.rekeep.app.work.IndexScanner
 import it.rekeep.app.work.coverage
@@ -29,7 +39,9 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -499,6 +511,74 @@ class DuplicateFinderTest {
         assertTrue(job.isCancelled)
         assertTrue("Read $read bytes", read < 1_500_000)
         assertEquals(0, gallery.open)
+    }
+
+    /** With the real check, which dissolves a group of two when one of them changes or is missing. */
+    @Test
+    fun aGroupThatACheckDissolvesStaysProtected() = runBlocking {
+        for (changes in listOf(true, false)) for (newProcess in listOf(true, false)) {
+            val label = "$changes $newProcess"
+            gallery.photos(1L to bytes(300), 2L to bytes(300))
+            scan()
+            val store = Store()
+            var session = ReviewSession(this, Source(), store)
+            session.openAndWait(ReviewCategory.DUPLICATES)
+            assertEquals(label, listOf(listOf(1L, 2L)), session.groups())
+
+            if (changes) gallery.generations = mapOf(1L to gallery.generation + 1) else gallery.hidden = setOf(1L)
+            session.openAndWait(ReviewCategory.DUPLICATES)
+            assertEquals(label, emptyList<List<Long>>(), session.groups())
+            gallery.hidden = emptySet()
+            scan()
+
+            if (newProcess) session = ReviewSession(this, Source(), store)
+            session.openAndWait(ReviewCategory.SCREENSHOTS)
+            val (first, second) = listOf(1L, 2L).map { dao.item("synthetic", it)!! }
+            session.choose(first, Choice.BIN)
+            session.choose(second, Choice.BIN)
+            assertTrue(label, listOf(first, second).any { session.state.value.choices.of(it) == null })
+            assertEquals(label, ReviewMessage.REFUSED_LAST_COPY, session.state.value.message)
+
+            // A new search finds them again, and then one of them can be marked.
+            session.openAndWait(ReviewCategory.DUPLICATES)
+            session.searchAgain()
+            session.awaitResult()
+            assertEquals(label, listOf(listOf(1L, 2L)), session.groups())
+            session.choose(second, Choice.BIN)
+            session.choose(first, Choice.BIN)
+            assertEquals(label, listOf(null, Choice.BIN), listOf(first, second).map(session.state.value.choices::of))
+        }
+    }
+
+    private suspend fun ReviewSession.openAndWait(category: ReviewCategory) {
+        open(category)
+        awaitResult()
+    }
+
+    private suspend fun ReviewSession.awaitResult() = withTimeout(10_000) {
+        state.first { it.result !is ReviewResult.Working }
+        assertTrue("${state.value.result}", state.value.result is ReviewResult.Ready)
+    }
+
+    private fun ReviewSession.groups() = (state.value.result as ReviewResult.Ready).groups.map { group -> group.map { it.id } }
+
+    private inner class Source : ReviewSource {
+        override suspend fun duplicates(onProgress: suspend (Int, Int) -> Unit) = finder.find(onProgress)
+        override suspend fun recheck(report: DuplicateReport) = finder.recheck(report)
+        override suspend fun videos(order: VideoOrder) = error("Not used")
+        override fun epoch() = "epoch"
+
+        /** Every photo that is in the index. */
+        override suspend fun provenance() = ProvenanceReport(
+            dao.collection("synthetic", IndexKind.IMAGE).map { CategoryItem(it, Evidence.PROBABLE) }, emptyList(), 0, 0, MissingMedia(),
+        )
+    }
+
+    /** Goes through the text of the real file. */
+    private class Store : ReviewStore {
+        private var text = ""
+        override suspend fun load(epoch: String) = decodeChoices(text, epoch) ?: Choices()
+        override fun save(epoch: String, choices: Choices) { text = choices.encode(epoch) }
     }
 
     private suspend fun assertReport(groups: List<List<Long>>, unreadable: Int = 0, changed: Int = 0): DuplicateReport {

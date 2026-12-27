@@ -154,9 +154,9 @@
     <string name="message_cleared">Scelta tolta.</string>
     <string name="message_undone">Ultima scelta annullata.</string>
     <string name="message_refused_kept">Questo elemento è protetto, perché hai scelto di conservarlo. Per segnarlo, togli prima la scelta.</string>
-    <string name="message_refused_last_copy">Questa è l’ultima copia del gruppo e resta protetta.</string>
+    <string name="message_refused_last_copy">Questa è l’ultima copia sicura del gruppo e resta protetta. Se i file sono cambiati, apri i duplicati e tocca «Cerca di nuovo».</string>
     <string name="message_item_gone">L’elemento non è più disponibile o è cambiato.</string>
-    <string name="message_released">I gruppi sono cambiati. Alcuni elementi non sono più segnati per il cestino, per proteggere l’ultima copia.</string>
+    <string name="message_released">Alcuni elementi non sono più segnati per il cestino, perché sono cambiati o per proteggere l’ultima copia.</string>
     <string name="build_title">Versione installata</string>
     <string name="build_details">Versione %1$s · Build %2$d</string>
     <string name="build_hint">Dopo un aggiornamento, confronta il numero di build con quello indicato per il rilascio.</string>
