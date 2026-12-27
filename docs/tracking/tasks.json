@@ -1326,16 +1326,16 @@
     ]
   },
   {
-    "owner": null,
-    "developer": null,
+    "owner": "claude-302-a",
+    "developer": "claude-302-a",
     "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-26T23:56:34.818Z",
+    "updatedAt": "2026-12-27T09:13:19.260Z",
     "issue": null,
-    "branch": null,
+    "branch": "claude/gallant-wright-vhiq9r",
     "commit": null,
     "pr": null,
     "checkpoint": null,
@@ -1349,9 +1349,17 @@
         "from": "TODO",
         "approval": "OK-M3-2026-12-26",
         "to": "TODO"
+      },
+      {
+        "at": "2026-12-27T09:13:19.260Z",
+        "agent": "claude-302-a",
+        "command": "claim",
+        "from": "TODO",
+        "to": "CLAIMED",
+        "branch": "claude/gallant-wright-vhiq9r"
       }
     ],
-    "status": "TODO",
+    "status": "CLAIMED",
     "gated": false,
     "id": "T-302",
     "title": "Cestino Android e ripristino",
