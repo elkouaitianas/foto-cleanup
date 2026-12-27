@@ -1,6 +1,6 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2026-12-27 12:11 UTC · **20/36 integrati** · 0 disponibili · 0 inattivi
+Aggiornamento del 2026-12-27 12:24 UTC · **20/36 integrati** · 0 disponibili · 0 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
@@ -68,7 +68,7 @@ Nessun task disponibile.
 | [T-203](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-203.md) | claude-203-r → claude-203-b | claude-203-b | codex-pm | 1 | 0 | claude-203-b | codex-pm | — | 2026-12-26 23:56 |
 | [T-301](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-301.md) | claude-301-a | claude-301-a | claude-301-r | 4 | 3 | claude-301-a | codex-pm | [#29](https://github.com/elkouaitianas/foto-cleanup/pull/29) | 2026-12-27 09:13 |
 | [T-302](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-302.md) | claude-302-a | claude-302-a | claude-302-r | 2 | 1 | claude-302-a | codex-pm | [#31](https://github.com/elkouaitianas/foto-cleanup/pull/31) | 2026-12-27 12:09 |
-| [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | claude-303-r | claude-303-r | — | — | 0 | — | — | — | 2026-12-27 12:10 |
+| [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | claude-303-r | claude-303-r | — | — | 0 | — | — | — | 2026-12-27 12:24 |
 | [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | claude-108-a → claude-108-b | claude-108-b | claude-review-108-a | 1 | 0 | claude-108-b | codex-pm | [#13](https://github.com/elkouaitianas/foto-cleanup/pull/13) | 2026-12-24 14:34 |
 | [T-109](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-109.md) | claude-109-a | claude-109-a | claude-review-109-a | 1 | 0 | claude-109-a | codex-pm | [#16](https://github.com/elkouaitianas/foto-cleanup/pull/16) | 2026-12-25 12:12 |
 | [T-110](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-110.md) | claude-110-a | claude-110-a | claude-110-r | 2 | 1 | claude-110-a | codex-pm | [#18](https://github.com/elkouaitianas/foto-cleanup/pull/18) | 2026-12-26 09:54 |
@@ -94,7 +94,7 @@ Nessun task disponibile.
 | [T-203](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-203.md) | claude/t-203-verifica-m2-r2 | Prove sintetiche e build finite, emulatori in corso, verbale da scrivere | — |
 | [T-301](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-301.md) | claude/gallant-wright-vhiq9r | — | — |
 | [T-302](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-302.md) | claude/gallant-wright-vhiq9r | — | — |
-| [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | claude/t-303-verifica-m3 | — | — |
+| [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | claude/t-303-verifica-m3 | Prove locali superate; percorso completo, sequenze casuali e prove mirate in corso | — |
 | [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | claude/gallant-wright-vhiq9r | PASS r1 di claude-review-108-a, sessione Claude scelta dall'utente come eccezione. Esito trascritto da claude-108-b su autorizzazione dell'utente. Sei rilievi bassi aperti | — |
 | [T-109](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-109.md) | claude/gallant-wright-vhiq9r | PASS r1 di claude-review-109-a, sessione Claude scelta dall'utente come eccezione. Esito trascritto da claude-109-a su autorizzazione dell'utente. Dieci rilievi non bloccanti aperti | — |
 | [T-110](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-110.md) | claude/gallant-wright-vhiq9r | Corretti D1-D4 di r1, prove locali riuscite. Suite e collaudo in corso | — |

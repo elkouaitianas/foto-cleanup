@@ -1443,12 +1443,12 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-27T12:10:50.829Z",
+    "updatedAt": "2026-12-27T12:24:38.713Z",
     "issue": 32,
     "branch": "claude/t-303-verifica-m3",
     "commit": null,
     "pr": null,
-    "checkpoint": null,
+    "checkpoint": "Prove locali superate; percorso completo, sequenze casuali e prove mirate in corso",
     "reason": null,
     "review": null,
     "history": [
@@ -1474,6 +1474,14 @@
         "command": "start",
         "from": "CLAIMED",
         "to": "IN_PROGRESS"
+      },
+      {
+        "at": "2026-12-27T12:24:38.713Z",
+        "agent": "claude-303-r",
+        "command": "heartbeat",
+        "from": "IN_PROGRESS",
+        "to": "IN_PROGRESS",
+        "checkpoint": "Prove locali superate; percorso completo, sequenze casuali e prove mirate in corso"
       }
     ],
     "status": "IN_PROGRESS",
