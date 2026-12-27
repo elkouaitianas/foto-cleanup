@@ -1,12 +1,12 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2026-12-27 12:33 UTC · **21/36 integrati** · 0 disponibili · 0 inattivi
+Aggiornamento del 2026-12-27 12:33 UTC · **21/37 integrati** · 1 disponibili · 0 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
 ## Disponibili
 
-Nessun task disponibile.
+- **[T-304](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-304.md)** · android&#95;worker · Cestino sicuro nei casi rari e con molti file
 
 ## Piano
 
@@ -28,7 +28,7 @@ Nessun task disponibile.
 | M3 · [T-301](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-301.md) | [#28](https://github.com/elkouaitianas/foto-cleanup/issues/28) | DONE | claude-301-a | [T-203](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-203.md), [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | android&#95;worker · Griglia, revisione e protezioni |
 | M3 · [T-302](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-302.md) | [#30](https://github.com/elkouaitianas/foto-cleanup/issues/30) | DONE | claude-302-a | [T-301](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-301.md) | android&#95;worker · Cestino Android e ripristino |
 | M3 · [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | [#32](https://github.com/elkouaitianas/foto-cleanup/issues/32) | DONE | claude-303-r | [T-302](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-302.md) | reviewer · Verifica revisione M3 |
-| M7 · [T-701](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-701.md) | — | TODO · **APPROVAL PENDING** | — | [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | video&#95;worker · Editor video locale |
+| M7 · [T-701](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-701.md) | — | TODO · **APPROVAL PENDING** | — | [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md), [T-304](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-304.md) | video&#95;worker · Editor video locale |
 | M7 · [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | — | TODO · **APPROVAL PENDING** | — | [T-701](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-701.md) | video&#95;worker · Compressione ed esportazione video |
 | M7 · [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md) | — | TODO · **APPROVAL PENDING** | — | [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | reviewer · Verifica editor M7 |
 | M4 · [T-401](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-401.md) | — | TODO · **APPROVAL PENDING** | — | [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md) | media&#95;worker · Raggruppamento foto simili |
@@ -48,6 +48,7 @@ Nessun task disponibile.
 | M1 · [T-110](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-110.md) | [#17](https://github.com/elkouaitianas/foto-cleanup/issues/17) | DONE | claude-110-a | [T-107](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-107.md) | android&#95;worker · Indice e risultati con accesso parziale o revocato |
 | M1 · [T-111](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-111.md) | [#19](https://github.com/elkouaitianas/foto-cleanup/issues/19) | DONE | claude-111-a | [T-110](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-110.md) | android&#95;worker · Prova dei totali dopo la revoca e limiti noti prima di M2 |
 | M2 · [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | [#26](https://github.com/elkouaitianas/foto-cleanup/issues/26) | DONE | claude-204-a | [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | media&#95;worker · Risultati M2 completi e aggiornati |
+| M3 · [T-304](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-304.md) | — | TODO | — | [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | android&#95;worker · Cestino sicuro nei casi rari e con molti file |
 
 ## Consegne
 

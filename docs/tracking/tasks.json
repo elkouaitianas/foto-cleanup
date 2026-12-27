@@ -1543,7 +1543,8 @@
     "role": "video_worker",
     "milestone": "M7",
     "deps": [
-      "T-303"
+      "T-303",
+      "T-304"
     ]
   },
   {
@@ -2461,5 +2462,30 @@
       }
     ],
     "rejections": 1
+  },
+  {
+    "id": "T-304",
+    "title": "Cestino sicuro nei casi rari e con molti file",
+    "role": "android_worker",
+    "milestone": "M3",
+    "deps": [
+      "T-303"
+    ],
+    "status": "TODO",
+    "owner": null,
+    "developer": null,
+    "reviewer": null,
+    "completedBy": null,
+    "integratedBy": null,
+    "rounds": 0,
+    "updatedAt": null,
+    "issue": null,
+    "branch": null,
+    "commit": null,
+    "pr": null,
+    "checkpoint": null,
+    "reason": null,
+    "review": null,
+    "history": []
   }
 ]
