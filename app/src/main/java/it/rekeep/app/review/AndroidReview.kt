@@ -13,7 +13,13 @@ import it.rekeep.app.categories.VideoOrder
 import it.rekeep.app.index.IndexDao
 import it.rekeep.app.index.ReKeepIndexDatabase
 import it.rekeep.app.media.MediaStoreSource
+import it.rekeep.app.permissions.MediaPermissions
+import it.rekeep.app.trash.AndroidTrashSource
+import it.rekeep.app.trash.FileTrashLog
+import it.rekeep.app.trash.Marked
+import it.rekeep.app.trash.TrashSession
 import it.rekeep.app.work.ScanAccess
+import it.rekeep.app.work.ScanCoordinator
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -29,6 +35,10 @@ import kotlinx.coroutines.withContext
 class ReviewViewModel(app: Application) : AndroidViewModel(app) {
     internal val session = ReviewSession(viewModelScope, IndexReviewSource(app), FileReviewStore(app))
     internal val previews = Previews(app)
+    internal val trash = TrashSession(viewModelScope, AndroidTrashSource(app), FileTrashLog(app), object : Marked {
+        override suspend fun choices() = session.restored()
+        override suspend fun moved(files: Set<MediaKey>) = session.moved(files)
+    }, ScanCoordinator(app)::startOrResume)
 
     init {
         // Not from the state of the scan, which can be the same before and after something leaves the index.
@@ -49,6 +59,8 @@ internal class IndexReviewSource(private val context: Context) : ReviewSource {
     override suspend fun provenance() = withIndex { categories(it).provenance() }
 
     override suspend fun videos(order: VideoOrder) = withIndex { categories(it).videos(order) }
+
+    override fun readsLocation() = MediaPermissions.readsLocation(context)
 
     override fun epoch() = access.indexEpoch()
 

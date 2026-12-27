@@ -9,6 +9,7 @@ import it.rekeep.app.categories.VideoReport
 import it.rekeep.app.index.IndexedMedia
 import it.rekeep.app.media.MediaKind
 import it.rekeep.app.media.MediaReadException
+import it.rekeep.app.trash.marked
 import it.rekeep.app.work.ScanIssue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -84,6 +85,9 @@ internal interface ReviewSource {
     suspend fun provenance(): ProvenanceReport
     suspend fun videos(order: VideoOrder): VideoReport
 
+    /** Whether the files are read with their location. Results made without it are not valid with it. */
+    fun readsLocation(): Boolean
+
     /** Changes when something leaves the index because the user withdrew the access to it. */
     fun epoch(): String
 }
@@ -114,6 +118,7 @@ internal class ReviewSession(
     /** As found by the search. What a check leaves out can come back later, for example with its card. */
     private var duplicates: DuplicateReport? = null
     private var epoch: String? = null
+    private var readLocation = false
     private var restored: String? = null
     private val restoring = Mutex()
     private val history = ArrayDeque<Map<MediaKey, Mark?>>()
@@ -152,6 +157,23 @@ internal class ReviewSession(
             followEpoch()
             if (state.value.category != null) load()
         }
+    }
+
+    /** Files moved to the bin or came back. Nothing found before is valid, so the review closes. */
+    suspend fun moved(files: Set<MediaKey>) {
+        restored()
+        stopLoading()
+        duplicates = null
+        history.clear()
+        shown = null
+        mutable.update { it.copy(category = null, result = ReviewResult.Working(), position = null, message = null) }
+        update(state.value.choices.without(files))
+    }
+
+    /** Waits for the saved choices, when nothing was opened yet. */
+    suspend fun restored(): Choices {
+        restore(followEpoch())
+        return state.value.choices
     }
 
     /** Forgets everything about an index from which something was removed. */
@@ -220,6 +242,12 @@ internal class ReviewSession(
         say(if (protect) ReviewMessage.KEPT else ReviewMessage.CLEARED)
     }
 
+    /** Removes the marks for the bin in every category. */
+    fun unmarkAll() {
+        val marked = state.value.choices.marked()
+        if (marked.isNotEmpty()) change(marked, null)
+    }
+
     fun undo() {
         val earlier = history.removeLastOrNull() ?: return
         update(state.value.choices.restored(earlier))
@@ -267,6 +295,8 @@ internal class ReviewSession(
             try {
                 val now = followEpoch()
                 restore(now)
+                if (source.readsLocation() != readLocation) duplicates = null
+                readLocation = source.readsLocation()
                 val again = duplicates != null
                 val result = read(category, mine)
                 if (mine != turn) return@launch

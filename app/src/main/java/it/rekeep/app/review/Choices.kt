@@ -39,6 +39,13 @@ class Choices private constructor(
         unconfirmed: Set<MediaKey> = emptySet(),
     ) : this(marks, groups, unconfirmed, lazy { groups.flatMap { group -> group.map { it.key to group } }.toMap() })
 
+    /** Whether other copies were found, also if they are no longer there. */
+    fun hasCopies(media: IndexedMedia): Boolean = media.key in groupOf.value
+
+    /** After these files moved to the bin or came back. Until a new search they protect no copy of theirs. */
+    fun without(moved: Set<MediaKey>): Choices =
+        Choices(marks - moved, groups, unconfirmed + (moved intersect groupOf.value.keys), groupOf).withACopyLeft()
+
     fun of(media: IndexedMedia): Choice? = marks.choiceOf(media)
 
     fun refusal(media: IndexedMedia): Refusal? = marks.refusal(media)

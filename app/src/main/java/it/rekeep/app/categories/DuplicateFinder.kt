@@ -36,6 +36,23 @@ data class DuplicateReport(
     internal val scans: Map<MediaScope, String> = emptyMap(),
 )
 
+/** Which files are the same as some given ones, just read. Every given item without a copy is in none of these. */
+internal class Copies(
+    val groups: List<List<IndexedMedia>>,
+    /** Hidden, removed or modified since they were indexed. */
+    val changed: Set<IndexedMedia>,
+    /** Not compared, so nothing tells whether they have copies. */
+    val unreadable: Set<IndexedMedia>,
+    /** Where other copies can be that were not looked at. */
+    val missing: MissingMedia = MissingMedia(),
+) {
+    /** Leaves out files that changed after they were read. The others of their group were still compared. */
+    fun without(lost: Set<IndexedMedia>) =
+        if (lost.isEmpty()) this else Copies(
+            groups.map { it - lost }.filter { it.size > 1 }, changed + lost, unreadable, missing,
+        )
+}
+
 /**
  * Finds identical files among the indexed items of the mounted volumes. Empty files are left out.
  * It only reads, and keeps nothing.
@@ -100,6 +117,38 @@ internal class DuplicateFinder(
         }
         return reading.value.copy(missing = reading.missing)
     }
+
+    /**
+     * Reads these items again, together with every indexed item of the same size, whatever an earlier search
+     * found. Fails like [find].
+     */
+    suspend fun copiesOf(items: List<IndexedMedia>, onProgress: suspend (done: Int, total: Int) -> Unit = { _, _ -> }): Copies {
+        val reading = current.read { view ->
+            val valid = current.stillCurrent(view, items)
+            val sizes = valid.mapTo(mutableSetOf()) { it.size }
+            val candidates = dao.sharingSize(view.volumes, view.kinds.mapTo(mutableSetOf()) { it.indexed() })
+                .filter { it.size in sizes }
+            val run = Run(view.grants)
+            var done = 0
+            val groups = candidates.groupBy { it.size }.values.flatMap { same ->
+                run.identical(same).flatMap { run.confirm(it) }.also {
+                    done += same.size
+                    onProgress(done, candidates.size)
+                }
+            }
+            Copies(
+                groups,
+                changed = (items - valid).toSet() + run.lost.filterValues { it == Loss.CHANGED }.keys,
+                unreadable = valid.filterTo(mutableSetOf()) { it.size == null } +
+                    run.lost.filterValues { it == Loss.UNREADABLE }.keys,
+            )
+        }
+        return reading.value.run { Copies(groups, changed, unreadable, reading.missing) }
+    }
+
+    /** Which of these files are not as they were, also in the index. Quick, because it reads no content. */
+    suspend fun changedSince(items: List<IndexedMedia>): Set<IndexedMedia> =
+        items.toSet() - current.read { view -> current.stillCurrent(view, items) }.value
 
     private enum class Loss { UNREADABLE, CHANGED }
 

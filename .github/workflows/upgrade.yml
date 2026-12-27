@@ -16,6 +16,9 @@ on:
       - gradlew
       - gradlew.bat
       - scripts/synthetic_media.py
+      - scripts/located_photos.py
+      - scripts/removed-card.sh
+      - scripts/system-bin.sh
       - .github/workflows/upgrade.yml
   pull_request:
     paths: *android_paths
@@ -97,6 +100,8 @@ jobs:
           "$adb" shell wm density 280
           # This AVD has no account or credential. Keep its display interactive for UI automation.
           "$adb" shell svc power stayon true
+          # On a slow emulator another app can stop answering, and its dialog would cover ReKeep.
+          "$adb" shell settings put global hide_error_dialogs 1
           if [[ "$API" == 26 ]]; then
             "$adb" shell settings put global device_provisioned 1
             "$adb" shell settings --user 0 put secure user_setup_complete 1
@@ -715,6 +720,60 @@ jobs:
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
           scripts/removed-card.sh app/build/outputs/apk/debug/app-debug.apk \
+            app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+
+  system-bin:
+    name: System bin, API ${{ matrix.api }}
+    if: ${{ !inputs.large_library }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 29
+            image_api: '29'
+          - api: 30
+            image_api: '30'
+          - api: 35
+            image_api: '35'
+          - api: 37
+            image_api: '37.0'
+    env:
+      SYSTEM_IMAGE: system-images;android-${{ matrix.image_api }};google_apis;x86_64
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Move synthetic files to the bin and back
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools" "emulator" "$SYSTEM_IMAGE"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/rekeep-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          mkdir -p "$ANDROID_USER_HOME"
+          REKEEP_VERSION_CODE=1 ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
+          sudo chown "$(id -u)" /dev/kvm
+          sudo chmod u+rw /dev/kvm
+          "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name rekeep --package "$SYSTEM_IMAGE" <<< no
+          "$ANDROID_HOME/emulator/emulator" -avd rekeep -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'kill "$!" 2>/dev/null || true' EXIT
+          if ! timeout 300 bash -c 'until [[ $(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r") == 1 ]]; do sleep 2; done'; then
+            cat "$RUNNER_TEMP/emulator.log"
+            exit 1
+          fi
+          adb shell wm size 1080x1920
+          adb shell wm density 280
+          adb shell svc power stayon true
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          scripts/system-bin.sh app/build/outputs/apk/debug/app-debug.apk \
             app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 
   # Started by hand: see docs/testing/T-106.md.

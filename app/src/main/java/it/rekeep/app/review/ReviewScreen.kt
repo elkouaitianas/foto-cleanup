@@ -86,6 +86,8 @@ import it.rekeep.app.index.IndexedMedia
 import it.rekeep.app.index.MediaKind as IndexKind
 import it.rekeep.app.media.MediaKind
 import it.rekeep.app.permissions.MediaAccess
+import it.rekeep.app.permissions.MediaPermissions
+import it.rekeep.app.trash.marked
 import it.rekeep.app.work.ScanIssue
 import it.rekeep.app.work.coverage
 import kotlin.math.abs
@@ -108,7 +110,7 @@ internal fun ReviewPanel(access: MediaAccess, open: (ReviewCategory) -> Unit) {
 }
 
 @Composable
-internal fun ReviewScreen(state: ReviewState, session: ReviewSession, preview: LoadPreview) {
+internal fun ReviewScreen(state: ReviewState, session: ReviewSession, preview: LoadPreview, openBin: () -> Unit) {
     val category = state.category ?: return
     // It outlives the grid, which leaves the screen while one item is shown or the results are checked.
     val grid = key(category, state.order) { rememberLazyGridState() }
@@ -125,9 +127,9 @@ internal fun ReviewScreen(state: ReviewState, session: ReviewSession, preview: L
             is ReviewResult.Ready -> when (val position = state.position) {
                 null -> Column(Modifier.fillMaxSize()) {
                     ResultGrid(category, state, result, session, preview, grid, Modifier.weight(1f))
-                    Outcome(state, session)
+                    Outcome(state, session, openBin)
                 }
-                result.items.size -> Page(category, session) { Summary(state, result, session) }
+                result.items.size -> Page(category, session) { Summary(state, result, session, openBin) }
                 else -> Page(category, session) { SingleItem(state, result, position, session, preview) }
             }
         }
@@ -156,7 +158,7 @@ private fun Header(category: ReviewCategory, session: ReviewSession) {
 }
 
 @Composable
-private fun Heading(text: String) {
+internal fun Heading(text: String) {
     Text(
         text, Modifier.semantics { heading() }, MaterialTheme.colorScheme.onBackground,
         style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
@@ -165,7 +167,7 @@ private fun Heading(text: String) {
 
 /** TalkBack reads it when it changes. */
 @Composable
-private fun Announced(text: String) {
+internal fun Announced(text: String) {
     Text(
         text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, MaterialTheme.colorScheme.primary,
         style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
@@ -239,14 +241,16 @@ private fun ResultGrid(
 
 /** Below the grid, so that a refused choice is seen and read from any point of it. */
 @Composable
-private fun Outcome(state: ReviewState, session: ReviewSession) {
-    if (state.message == null && !state.canUndo) return
+private fun Outcome(state: ReviewState, session: ReviewSession, openBin: () -> Unit) {
+    val marked = state.choices.marked().size
+    if (state.message == null && !state.canUndo && marked == 0) return
     Column(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         state.outcome()?.let { Announced(it) }
         if (state.canUndo) SecondaryAction(R.string.choice_undo, session::undo)
+        if (marked > 0) SecondaryAction(R.string.bin_open, openBin)
     }
 }
 
@@ -261,7 +265,7 @@ private fun Missing(result: ReviewResult.Ready) {
 private fun About(category: ReviewCategory, result: ReviewResult.Ready, session: ReviewSession) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SecondaryAction(R.string.review_again, session::searchAgain)
-        val about = aboutTexts(category, Build.VERSION.SDK_INT)
+        val about = aboutTexts(category, MediaPermissions.readsLocation(LocalContext.current), HAS_BIN)
         val excluded = leftOutTexts(result.leftOut)
         if (about.isNotEmpty() || excluded.isNotEmpty()) {
             InfoPanel(stringResource(R.string.review_about)) {
@@ -399,7 +403,7 @@ private fun SingleItem(
     if (position > 0) SecondaryAction(R.string.review_previous) { session.show(position - 1) }
     SecondaryAction(R.string.review_next) { session.show(position + 1) }
     DetailText(stringResource(R.string.review_swipe))
-    aboutTexts(requireNotNull(state.category), Build.VERSION.SDK_INT).forEach { DetailText(stringResource(it)) }
+    aboutTexts(requireNotNull(state.category), MediaPermissions.readsLocation(LocalContext.current), HAS_BIN).forEach { DetailText(stringResource(it)) }
 }
 
 /** Follows the finger. A card that is not accepted comes back. The commands below do the same as the gesture. */
@@ -439,19 +443,20 @@ private fun SwipeCard(
 }
 
 @Composable
-private fun Summary(state: ReviewState, result: ReviewResult.Ready, session: ReviewSession) {
+private fun Summary(state: ReviewState, result: ReviewResult.Ready, session: ReviewSession, openBin: () -> Unit) {
     Announced(listOfNotNull(
         state.outcome(), stringResource(R.string.review_finished),
     ).joinToString("\n"))
     Totals(state.choices, result)
     DetailText(stringResource(R.string.review_hint))
-    Action(R.string.review_grid) { session.back() }
+    if (state.choices.marked().isNotEmpty()) Action(R.string.bin_open, openBin)
+    SecondaryAction(R.string.review_grid) { session.back() }
     if (state.canUndo) SecondaryAction(R.string.choice_undo, session::undo)
     if (result.items.isNotEmpty()) SecondaryAction(R.string.review_previous) { session.show(result.items.size - 1) }
 }
 
 @Composable
-private fun Preview(media: IndexedMedia, pixels: Int, scale: ContentScale, load: LoadPreview) {
+internal fun Preview(media: IndexedMedia, pixels: Int, scale: ContentScale, load: LoadPreview) {
     val loaded by produceState<Loaded?>(null, media, pixels) { value = Loaded(load(media, pixels)) }
     val bitmap = loaded?.bitmap
     if (bitmap != null) {
@@ -504,7 +509,7 @@ private fun description(item: ReviewItem, index: Int, result: ReviewResult.Ready
 }
 
 @Composable
-private fun sizeText(size: Long?): String =
+internal fun sizeText(size: Long?): String =
     size?.let { Formatter.formatFileSize(LocalContext.current, it) } ?: stringResource(R.string.unknown_size)
 
 @Composable
@@ -534,11 +539,11 @@ internal fun leftOutTexts(leftOut: LeftOut): List<Pair<Int, Int>> = listOf(
     R.plurals.left_out_unknown_origin to leftOut.unknownOrigin,
 ).filter { (_, count) -> count > 0 }
 
-/** Android hides the location from version 10. */
-internal fun aboutTexts(category: ReviewCategory, sdk: Int): List<Int> = when (category) {
+internal fun aboutTexts(category: ReviewCategory, readsLocation: Boolean, hasBin: Boolean): List<Int> = when (category) {
     ReviewCategory.DUPLICATES -> listOfNotNull(
         R.string.about_duplicates,
-        R.string.about_location.takeIf { sdk >= Build.VERSION_CODES.Q },
+        R.string.about_location.takeIf { !readsLocation },
+        R.string.about_location_bin.takeIf { !readsLocation && hasBin },
         R.string.about_last_copy,
     )
     ReviewCategory.SCREENSHOTS, ReviewCategory.WHATSAPP -> listOf(R.string.about_origin)
@@ -587,8 +592,9 @@ internal fun VideoOrder.text(): Int = when (this) {
     VideoOrder.OLDEST -> R.string.order_oldest
 }
 
-private val PAGE_PADDING = PaddingValues(horizontal = 20.dp, vertical = 20.dp)
+internal val PAGE_PADDING = PaddingValues(horizontal = 20.dp, vertical = 20.dp)
 private const val CELL_PIXELS = 320
 private const val CARD_PIXELS = 1_080
+private val HAS_BIN = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 internal const val GRID_TAG = "review-grid"
 internal const val CARD_TAG = "review-card"
