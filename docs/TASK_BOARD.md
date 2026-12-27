@@ -1,6 +1,6 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2026-12-27 12:34 UTC · **21/37 integrati** · 0 disponibili · 0 inattivi
+Aggiornamento del 2026-12-27 12:54 UTC · **21/37 integrati** · 0 disponibili · 0 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
@@ -75,7 +75,7 @@ Nessun task disponibile.
 | [T-110](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-110.md) | claude-110-a | claude-110-a | claude-110-r | 2 | 1 | claude-110-a | codex-pm | [#18](https://github.com/elkouaitianas/foto-cleanup/pull/18) | 2026-12-26 09:54 |
 | [T-111](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-111.md) | claude-111-a | claude-111-a | claude-111-r | 2 | 1 | claude-111-a | codex-pm | [#20](https://github.com/elkouaitianas/foto-cleanup/pull/20) | 2026-12-26 14:00 |
 | [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | claude-204-a | claude-204-a | claude-204-r | 2 | 1 | claude-204-a | codex-pm | [#27](https://github.com/elkouaitianas/foto-cleanup/pull/27) | 2026-12-26 22:55 |
-| [T-304](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-304.md) | claude-304-a | claude-304-a | — | — | 0 | — | — | — | 2026-12-27 12:33 |
+| [T-304](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-304.md) | claude-304-a | claude-304-a | — | — | 0 | — | — | — | 2026-12-27 12:54 |
 
 ## Passaggi di consegne
 
