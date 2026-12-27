@@ -19,6 +19,8 @@ import it.rekeep.app.work.ScanIssue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -186,6 +188,71 @@ class ReviewSessionTest {
         assertEquals(ReviewMessage.ITEM_GONE, state.message)
     }
 
+    /** The groups are saved also when nothing was chosen in them. */
+    @Test
+    fun aNewProcessProtectsGroupsWithoutChoices() {
+        session.open(ReviewCategory.DUPLICATES)
+        session = ReviewSession(CoroutineScope(Dispatchers.Unconfined), source, store)
+        session.open(ReviewCategory.SCREENSHOTS)
+        session.choose(items[3], Choice.BIN)
+        session.choose(items[4], Choice.BIN)
+        assertEquals(Choice.BIN to null, state.choices.of(items[3]) to state.choices.of(items[4]))
+        assertEquals(ReviewMessage.REFUSED_LAST_COPY, state.message)
+    }
+
+    @Test
+    fun whatACardTookAwayComesBackWithIt() {
+        session.open(ReviewCategory.DUPLICATES)
+        source.hidden = setOf(4, 5)
+        source.missing = MissingMedia(detached = setOf("card"))
+        session.resume()
+        assertEquals(1, ready.groups.size)
+        source.hidden = emptySet()
+        source.missing = MissingMedia()
+        session.resume()
+        assertEquals(source.groups, ready.groups)
+    }
+
+    /** A reader that does not notice the cancellation can still answer. */
+    @Test
+    fun aCancelledSearchChangesNothingLater() {
+        for (failure in listOf(null, MediaReadException.VolumeUnavailable())) {
+            val gate = CompletableDeferred<Unit>()
+            session = ReviewSession(CoroutineScope(Dispatchers.Unconfined), source, Store())
+            source.gate = gate
+            source.deaf = true
+            session.open(ReviewCategory.DUPLICATES)
+            session.back()
+            session.open(ReviewCategory.VIDEOS)
+            val shown = state
+            source.late = failure
+            gate.complete(Unit)
+            assertEquals(shown, state)
+        }
+    }
+
+    @Test
+    fun undoDoesNotMarkWhatMayNowBeTheOnlyCopy() {
+        session.open(ReviewCategory.DUPLICATES)
+        session.choose(items[4], Choice.BIN)
+        session.choose(items[4], null)
+        source.groups = listOf(items.take(3))
+        session.resume()
+        assertFalse(state.canUndo)
+        session.undo()
+        assertNull(state.choices.of(items[4]))
+    }
+
+    @Test
+    fun equalOutcomesAreToldApart() {
+        session.open(ReviewCategory.DUPLICATES)
+        session.choose(items[0], Choice.KEEP)
+        session.choose(items[0], Choice.BIN)
+        val first = state
+        session.choose(items[0], Choice.BIN)
+        assertEquals(first.message to first.messages + 1, state.message to state.messages)
+    }
+
     /** Nothing can be chosen while the results are not known. */
     @Test
     fun aRunningSearchIsNotStartedTwiceAndStopsOnLeaving() {
@@ -254,6 +321,9 @@ class ReviewSessionTest {
         var epoch = "first"
         var during = {}
         var gate: CompletableDeferred<Unit>? = null
+        var hidden = emptySet<Long>()
+        var deaf = false
+        var late: Exception? = null
 
         private fun report() = DuplicateReport(groups.map { DuplicateGroup(10, it) }, 5, 0, 0, 0, 0, missing)
 
@@ -266,13 +336,20 @@ class ReviewSessionTest {
         override suspend fun duplicates(onProgress: suspend (Int, Int) -> Unit): DuplicateReport {
             call("find")
             onProgress(1, 5)
-            gate?.await()
+            if (deaf) withContext(NonCancellable) { gate?.await() } else gate?.await()
+            onProgress(2, 5)
+            late?.let { throw it }
             return report()
         }
 
         override suspend fun recheck(report: DuplicateReport): DuplicateReport {
             call("recheck")
-            return report()
+            // Like the real one, it only removes from the report that it is given.
+            val now = groups.flatten().filter { it.id !in hidden }.toSet()
+            return report.copy(
+                groups = report.groups.map { group -> group.copy(items = group.items.filter { it in now }) }.filter { it.items.size > 1 },
+                missing = missing,
+            )
         }
 
         override suspend fun provenance(): ProvenanceReport {

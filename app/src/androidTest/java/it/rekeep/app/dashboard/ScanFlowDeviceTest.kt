@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Environment
+import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import android.text.format.DateUtils
 import androidx.annotation.StringRes
@@ -457,6 +458,49 @@ class ScanFlowDeviceTest {
         tapReview(R.string.choice_bin)
         compose.onNode(containsText(R.string.message_refused_last_copy)).assertExists()
     }
+
+    /** Android 9 has one volume for the internal storage and the cards. See scripts/removed-card.sh. */
+    @Test
+    fun explainsARemovedCard() {
+        val volume = InstrumentationRegistry.getArguments().getString("cardVolume")
+        assumeTrue(volume != null)
+        val paths = InstrumentationRegistry.getArguments().getString("cardFixtures")!!.split(",")
+        val scanned = CountDownLatch(paths.size)
+        MediaScannerConnection.scanFile(compose.activity, paths.toTypedArray(), null) { _, _ -> scanned.countDown() }
+        assertTrue(scanned.await(60, TimeUnit.SECONDS))
+        fun awaitFiles(count: Int) {
+            runCatching { compose.waitUntil(TIMEOUT) { files().size == count } }
+            assertEquals("${files()}", count, files().size)
+        }
+        fun ready() = review().state.value.result as ReviewResult.Ready
+        fun sizes() = ready().groups.map { it.size }.sorted()
+        awaitFiles(5)
+        startAnyScan()
+        awaitTotals(5, 0)
+        openCategory(R.string.category_duplicates)
+        assertEquals(listOf(2, 3), sizes())
+
+        shell("sm unmount $volume")
+        awaitFiles(3)
+        returnToTheApp()
+        awaitReview()
+        assertEquals(listOf(2), sizes())
+        assertEquals(2 to 1, ready().leftOut.changed to ready().leftOut.alone)
+        val explained = compose.activity.resources.getQuantityString(R.plurals.left_out_changed, 2, 2)
+        assertTrue(explained, "scheda tolta" in explained)
+        compose.onNodeWithTag(GRID_TAG).performScrollToNode(hasText(explained))
+        compose.onNode(hasText(explained)).assertExists()
+
+        shell("sm mount $volume")
+        awaitFiles(5)
+        returnToTheApp()
+        awaitReview()
+        // Android 9 can give the files new identifiers. Then the result must not look complete.
+        assertTrue("${sizes()} ${ready().missing}", sizes() == listOf(2, 3) || !ready().missing.isEmpty())
+    }
+
+    private fun shell(command: String) =
+        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
 
     private fun expectedCopies(): Int {
         val copies = InstrumentationRegistry.getArguments().getString("expectedCopies")

@@ -17,55 +17,75 @@ enum class Choice {
 
 enum class Refusal { KEPT, LAST_COPY }
 
-/** A choice about the item as it was. If the item changes, the choice is no longer valid. */
+/** A choice about the item as it was. If the item changes, it is no longer marked for the bin. */
 data class Mark(val media: IndexedMedia, val choice: Choice)
 
 /**
  * What the user decided, the same in every category. In each known group of identical files at least one is
  * never marked for the bin, whatever the category it is marked from.
  */
-data class Choices(
-    val marks: Map<MediaKey, Mark> = emptyMap(),
-    val groups: List<List<IndexedMedia>> = emptyList(),
+class Choices private constructor(
+    val marks: Map<MediaKey, Mark>,
+    val groups: List<List<IndexedMedia>>,
+    /** Shared by all the choices about the same groups, because it takes time to build. */
+    private val groupOf: Lazy<Map<MediaKey, List<IndexedMedia>>>,
 ) {
-    private val groupOf: Map<MediaKey, List<IndexedMedia>> by lazy {
-        groups.flatMap { group -> group.map { it.key to group } }.toMap()
-    }
+    constructor(marks: Map<MediaKey, Mark> = emptyMap(), groups: List<List<IndexedMedia>> = emptyList()) :
+        this(marks, groups, lazy { groups.flatMap { group -> group.map { it.key to group } }.toMap() })
 
-    fun of(media: IndexedMedia): Choice? = marks[media.key]?.takeIf { it.media.isSameAs(media) }?.choice
+    fun of(media: IndexedMedia): Choice? = marks.choiceOf(media)
 
-    fun refusal(media: IndexedMedia): Refusal? = when {
-        of(media) == Choice.KEEP -> Refusal.KEPT
-        groupOf[media.key]?.none { it.key != media.key && of(it) != Choice.BIN } == true -> Refusal.LAST_COPY
-        else -> null
-    }
+    fun refusal(media: IndexedMedia): Refusal? = marks.refusal(media)
 
     /** Null removes the choice. Check [refusal] before marking for the bin. */
     fun with(items: List<IndexedMedia>, choice: Choice?): Choices {
         require(choice != Choice.BIN || (items.size == 1 && refusal(items.single()) == null))
-        return copy(marks = if (choice == null) marks - items.map { it.key }.toSet()
+        return withMarks(if (choice == null) marks - items.map { it.key }.toSet()
         else marks + items.associate { it.key to Mark(it, choice) })
     }
 
     /** Puts earlier marks back, except those that would now leave a group without a file. */
-    fun restored(earlier: Map<MediaKey, Mark?>): Choices = earlier.entries.fold(
-        copy(marks = marks - earlier.keys),
-    ) { choices, (key, mark) ->
-        if (mark == null || (mark.choice == Choice.BIN && choices.refusal(mark.media) != null)) choices
-        else choices.copy(marks = choices.marks + (key to mark))
+    fun restored(earlier: Map<MediaKey, Mark?>): Choices {
+        val result = marks.toMutableMap()
+        result -= earlier.keys
+        for ((key, mark) in earlier) {
+            if (mark != null && (mark.choice == Choice.KEEP || result.refusal(mark.media) == null)) result[key] = mark
+        }
+        return withMarks(result)
     }
+
+    /** Whether a file of a known group is in none of these. */
+    fun losesSomeOf(found: List<List<IndexedMedia>>): Boolean = left(found).isNotEmpty()
 
     /**
      * Uses the groups of a new report. A file that left its group may now be the only copy, so it is no longer
      * marked for the bin. Nor is the first file of a group that was marked as a whole before it was known.
      */
     fun withGroups(found: List<List<IndexedMedia>>): Choices {
-        val inGroup = found.flatMapTo(mutableSetOf()) { group -> group.map { it.key } }
-        val left = groupOf.keys - inGroup
-        val kept = copy(marks = marks.filterNot { (key, mark) -> key in left && mark.choice == Choice.BIN }, groups = found)
+        val left = left(found)
+        val kept = Choices(marks.filterNot { (key, mark) -> key in left && mark.choice == Choice.BIN }, found)
         val full = found.filter { group -> group.all { kept.of(it) == Choice.BIN } }
-        return kept.copy(marks = kept.marks - full.map { it.first().key }.toSet())
+        return kept.withMarks(kept.marks - full.map { it.first().key }.toSet())
     }
+
+    override fun equals(other: Any?) = other is Choices && marks == other.marks && groups == other.groups
+
+    override fun hashCode() = marks.hashCode()
+
+    private fun withMarks(marks: Map<MediaKey, Mark>) = Choices(marks, groups, groupOf)
+
+    private fun left(found: List<List<IndexedMedia>>): Set<MediaKey> =
+        groupOf.value.keys - found.flatMapTo(mutableSetOf()) { group -> group.map { it.key } }
+
+    private fun Map<MediaKey, Mark>.refusal(media: IndexedMedia): Refusal? = when {
+        choiceOf(media) == Choice.KEEP -> Refusal.KEPT
+        groupOf.value[media.key]?.none { it.key != media.key && choiceOf(it) != Choice.BIN } == true -> Refusal.LAST_COPY
+        else -> null
+    }
+
+    /** A kept file stays kept also after a change, because the user has not said otherwise. */
+    private fun Map<MediaKey, Mark>.choiceOf(media: IndexedMedia): Choice? =
+        this[media.key]?.takeIf { it.choice == Choice.KEEP || it.media.isSameAs(media) }?.choice
 }
 
 /** The scan token is left out, because every scan changes it. */
@@ -74,21 +94,20 @@ internal fun IndexedMedia.isSameAs(other: IndexedMedia) =
         generation == other.generation
 
 /**
- * One line for each marked item, and for the other files of its group, because the protection of the last copy
- * must also hold in a new process. Only the values that are already in the index are written.
+ * One line for each marked item and for each file of a known group, because the protection of the last copy must
+ * also hold in a new process. Only the values that are already in the index are written.
  */
-internal fun Choices.encode(epoch: String): String = buildString {
-    appendLine("$FORMAT|$epoch")
-    val grouped = groups.filter { group -> group.any { it.key in marks } }
-    grouped.forEachIndexed { index, group -> group.forEach { appendLine(line(index, marks[it.key]?.choice, it)) } }
-    val written = grouped.flatMapTo(mutableSetOf()) { group -> group.map { it.key } }
-    marks.filterKeys { it !in written }.values.forEach { appendLine(line(null, it.choice, it.media)) }
+internal fun Choices.encode(epoch: String): String {
+    val written = groups.flatMapTo(mutableSetOf()) { group -> group.map { it.key } }
+    val lines = groups.flatMapIndexed { index, group -> group.map { line(index, marks[it.key], it) } } +
+        marks.filterKeys { it !in written }.values.map { line(null, it, it.media) }
+    return (listOf("$FORMAT|$epoch|${lines.size}") + lines).joinToString("\n", postfix = "\n")
 }
 
 /** Null when it cannot be read whole, or belongs to an index from which something was removed. */
 internal fun decodeChoices(text: String, epoch: String): Choices? = try {
     val lines = text.lines().dropLastWhile { it.isEmpty() }
-    require(lines.firstOrNull() == "$FORMAT|$epoch")
+    require(lines.firstOrNull() == "$FORMAT|$epoch|${lines.size - 1}")
     val marks = mutableMapOf<MediaKey, Mark>()
     val groups = sortedMapOf<Int, MutableList<IndexedMedia>>()
     for (line in lines.drop(1)) {
@@ -107,9 +126,10 @@ internal fun decodeChoices(text: String, epoch: String): Choices? = try {
     null
 }
 
-private fun line(group: Int?, choice: Choice?, media: IndexedMedia) = listOf(
-    group, choice, media.volume, media.id, media.kind, media.size, media.dateModified, media.generation,
-).joinToString("|") { it?.toString().orEmpty() }
+/** The mark can be about the file before a change, and only that one says whether the mark still holds. */
+private fun line(group: Int?, mark: Mark?, media: IndexedMedia) = (mark?.media ?: media).let { listOf(
+    group, mark?.choice, it.volume, it.id, it.kind, it.size, it.dateModified, it.generation,
+) }.joinToString("|") { it?.toString().orEmpty() }
 
 private fun String.optionalLong(): Long? = if (isEmpty()) null else toLong()
 

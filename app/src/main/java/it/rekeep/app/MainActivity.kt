@@ -39,7 +39,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -122,8 +121,6 @@ class MainActivity : ComponentActivity() {
                 // The Compose test rule would otherwise deliver these states on background threads.
                 val scan by remember { scans.observe() }
                     .collectAsState(initial = null, context = Dispatchers.Main.immediate)
-                // The scan state is read again when something leaves the index.
-                LaunchedEffect(scan) { review.session.checkEpoch() }
                 val state by review.session.state.collectAsState(context = Dispatchers.Main.immediate)
                 if (state.category != null) {
                     BackHandler { review.session.back() }

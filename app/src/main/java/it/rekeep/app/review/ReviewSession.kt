@@ -73,6 +73,8 @@ data class ReviewState(
     val choices: Choices = Choices(),
     val canUndo: Boolean = false,
     val message: ReviewMessage? = null,
+    /** How many messages there were, to tell two equal ones apart. */
+    val messages: Int = 0,
 )
 
 /** Reads the current results. Every function can fail with a [MediaReadException]. */
@@ -104,6 +106,11 @@ internal class ReviewSession(
     val state: StateFlow<ReviewState> = mutable.asStateFlow()
 
     private var loading: Job? = null
+
+    /** Tells the last load from earlier ones, which can still answer after they are cancelled. */
+    private var turn = 0
+
+    /** As found by the search. What a check leaves out can come back later, for example with its card. */
     private var duplicates: DuplicateReport? = null
     private var epoch: String? = null
     private var restored: String? = null
@@ -168,7 +175,7 @@ internal class ReviewSession(
             shown = null
             mutable.update { it.copy(position = null, message = null) }
         } else {
-            loading?.cancel()
+            stopLoading()
             mutable.update { it.copy(category = null, result = ReviewResult.Working(), message = null) }
         }
         return true
@@ -178,7 +185,8 @@ internal class ReviewSession(
         val items = ready()?.items ?: return
         val valid = position.coerceIn(0, items.size)
         shown = items.getOrNull(valid)?.media?.key
-        mutable.update { it.copy(position = valid, message = message) }
+        mutable.update { it.copy(position = valid) }
+        say(message)
     }
 
     /** The first item without a choice, or the summary when there is none. */
@@ -221,7 +229,13 @@ internal class ReviewSession(
 
     private fun ready() = state.value.result as? ReviewResult.Ready
 
-    private fun say(message: ReviewMessage) = mutable.update { it.copy(message = message) }
+    private fun say(message: ReviewMessage?) =
+        mutable.update { it.copy(message = message, messages = it.messages + if (message == null) 0 else 1) }
+
+    private fun stopLoading(): Int {
+        loading?.cancel()
+        return ++turn
+    }
 
     private fun change(items: List<IndexedMedia>, choice: Choice?) {
         val choices = state.value.choices
@@ -245,20 +259,22 @@ internal class ReviewSession(
     }
 
     private fun load() {
-        loading?.cancel()
+        val mine = stopLoading()
         mutable.update { it.copy(result = ReviewResult.Working()) }
         loading = scope.launch {
             val category = state.value.category ?: return@launch
             try {
                 val now = followEpoch()
                 restore(now)
-                val result = read(category)
+                val result = read(category, mine)
+                if (mine != turn) return@launch
                 // The rows of this result can have left the index meanwhile.
                 if (source.epoch() != now) throw MediaReadException.AccessChanged()
                 publish(category, result)
             } catch (stop: CancellationException) {
                 throw stop
             } catch (failure: Exception) {
+                if (mine != turn) return@launch
                 // An earlier result is not valid either.
                 if (category == ReviewCategory.DUPLICATES) duplicates = null
                 mutable.update { it.copy(result = ReviewResult.Failed(failure.issue()), position = null) }
@@ -266,12 +282,11 @@ internal class ReviewSession(
         }
     }
 
-    private suspend fun read(category: ReviewCategory): ReviewResult.Ready = when (category) {
+    private suspend fun read(category: ReviewCategory, mine: Int): ReviewResult.Ready = when (category) {
         ReviewCategory.DUPLICATES -> {
             val report = duplicates?.let { source.recheck(it) } ?: source.duplicates { done, total ->
-                mutable.update { it.copy(result = ReviewResult.Working(done, total)) }
-            }
-            duplicates = report
+                if (mine == turn) mutable.update { it.copy(result = ReviewResult.Working(done, total)) }
+            }.also { if (mine == turn) duplicates = it }
             ReviewResult.Ready(
                 items = report.groups.flatMapIndexed { index, group -> group.items.map { ReviewItem(it, group = index) } },
                 groups = report.groups.map { it.items },
@@ -303,6 +318,8 @@ internal class ReviewSession(
         val before = state.value
         if (category == ReviewCategory.DUPLICATES) {
             val choices = before.choices.withGroups(result.groups)
+            // Undoing could mark again what may now be the only copy.
+            if (before.choices.losesSomeOf(result.groups)) history.clear()
             if (choices != before.choices) update(choices)
             if (choices.marks.size < before.choices.marks.size) say(ReviewMessage.RELEASED)
         }
@@ -311,13 +328,8 @@ internal class ReviewSession(
             shown == null -> result.items.size
             else -> result.items.indexOfFirst { it.media.key == shown }.takeIf { it >= 0 }
         }
-        mutable.update {
-            it.copy(
-                result = result,
-                position = position,
-                message = if (before.position != null && position == null) ReviewMessage.ITEM_GONE else it.message,
-            )
-        }
+        mutable.update { it.copy(result = result, position = position) }
+        if (before.position != null && position == null) say(ReviewMessage.ITEM_GONE)
     }
 
     private companion object {

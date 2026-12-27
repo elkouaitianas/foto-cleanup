@@ -194,11 +194,15 @@ internal class ScanAccess(private val context: Context) {
     @SuppressLint("ApplySharedPref")
     fun invalidateResults() {
         preferences.edit().putString(EPOCH, UUID.randomUUID().toString()).commit()
+        invalidations.update { it + 1 }
     }
 
-    private companion object {
-        const val LAST_KEY = "last_key"
-        const val EPOCH = "index_epoch"
+    companion object {
+        private const val LAST_KEY = "last_key"
+        private const val EPOCH = "index_epoch"
+
+        /** Changes with [indexEpoch] while the process lives. */
+        val invalidations = MutableStateFlow(0L)
     }
 }
 

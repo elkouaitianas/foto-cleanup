@@ -29,6 +29,11 @@ import kotlinx.coroutines.withContext
 class ReviewViewModel(app: Application) : AndroidViewModel(app) {
     internal val session = ReviewSession(viewModelScope, IndexReviewSource(app), FileReviewStore(app))
     internal val previews = Previews(app)
+
+    init {
+        // Not from the state of the scan, which can be the same before and after something leaves the index.
+        viewModelScope.launch { ScanAccess.invalidations.collect { session.checkEpoch() } }
+    }
 }
 
 /** Opens the index for one reading at a time, as the scan does. */
@@ -85,7 +90,7 @@ internal class FileReviewStore(context: Context) : ReviewStore {
             turn.withLock {
                 // A later call may already have written everything.
                 val now = latest ?: return@withLock
-                if (now.second.marks.isEmpty()) file.delete() else write(now.second.encode(now.first))
+                if (now.second == Choices()) file.delete() else write(now.second.encode(now.first))
                 if (latest === now) latest = null
             }
         }

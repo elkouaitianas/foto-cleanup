@@ -39,6 +39,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import it.rekeep.app.MainActivity
 import it.rekeep.app.R
@@ -55,10 +56,13 @@ import it.rekeep.app.index.MediaKind as IndexKind
 import it.rekeep.app.media.MediaKind
 import it.rekeep.app.media.MediaReadException
 import it.rekeep.app.media.MediaScope
+import it.rekeep.app.work.ScanAccess
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -192,8 +196,29 @@ class ReviewScreenTest {
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
         click(R.string.review_back)
         act(cell(1), R.string.choice_bin)
-        compose.onNodeWithText(text(R.string.message_marked)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.message_marked), substring = true).assertIsDisplayed()
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+
+        // The same outcome twice must be a new text, or TalkBack would stay silent.
+        act(cell(2), R.string.choice_keep)
+        val texts = List(2) {
+            act(cell(2), R.string.choice_bin)
+            compose.onNodeWithText(text(R.string.message_refused_kept), substring = true)
+                .fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+        }
+        assertNotEquals(texts[0], texts[1])
+    }
+
+    /** With the real view model. The state of the scan does not change here. */
+    @Test
+    fun aCleanedIndexForgetsTheReview() {
+        val real = ViewModelProvider(compose.activity)[ReviewViewModel::class.java].session
+        val file = File(compose.activity.noBackupFilesDir, FileReviewStore.NAME)
+        compose.waitForIdle()
+        on { real.protect(items.take(1), true) }
+        compose.waitUntil(10_000) { file.exists() }
+        ScanAccess(compose.activity).invalidateResults()
+        compose.waitUntil(10_000) { real.state.value.choices == Choices() && !real.state.value.canUndo && !file.exists() }
     }
 
     @Test

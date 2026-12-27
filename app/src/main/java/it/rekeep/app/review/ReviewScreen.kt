@@ -172,6 +172,11 @@ private fun Announced(text: String) {
     )
 }
 
+/** A no-break space tells an outcome from an equal one before it. Otherwise TalkBack would not read it again. */
+@Composable
+private fun ReviewState.outcome(): String? =
+    message?.let { stringResource(it.text()) + if (messages % 2 == 0) "\u00A0" else "" }
+
 @Composable
 private fun Working(result: ReviewResult.Working) {
     Announced(stringResource(R.string.review_working))
@@ -240,7 +245,7 @@ private fun Outcome(state: ReviewState, session: ReviewSession) {
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        state.message?.let { Announced(stringResource(it.text())) }
+        state.outcome()?.let { Announced(it) }
         if (state.canUndo) SecondaryAction(R.string.choice_undo, session::undo)
     }
 }
@@ -386,7 +391,7 @@ private fun SingleItem(
         ) { Preview(media, CARD_PIXELS, ContentScale.Fit, preview) }
     }
     // One text, so that TalkBack reads the outcome of a choice together with the next item.
-    Announced(listOfNotNull(state.message?.let { stringResource(it.text()) }, description, stateText).joinToString("\n"))
+    Announced(listOfNotNull(state.outcome(), description, stateText).joinToString("\n"))
     if (choice != Choice.KEEP) Action(R.string.choice_keep) { session.choose(media, Choice.KEEP) }
     if (choice != Choice.BIN) SecondaryAction(R.string.choice_bin) { session.choose(media, Choice.BIN) }
     if (choice != null) SecondaryAction(R.string.choice_clear) { session.choose(media, null) }
@@ -436,7 +441,7 @@ private fun SwipeCard(
 @Composable
 private fun Summary(state: ReviewState, result: ReviewResult.Ready, session: ReviewSession) {
     Announced(listOfNotNull(
-        state.message?.let { stringResource(it.text()) }, stringResource(R.string.review_finished),
+        state.outcome(), stringResource(R.string.review_finished),
     ).joinToString("\n"))
     Totals(state.choices, result)
     DetailText(stringResource(R.string.review_hint))

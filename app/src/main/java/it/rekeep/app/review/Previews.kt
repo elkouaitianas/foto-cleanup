@@ -16,7 +16,11 @@ import android.util.Size
 import it.rekeep.app.index.IndexedMedia
 import it.rekeep.app.index.MediaKind
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -38,9 +42,22 @@ internal class Previews(context: Context) {
         return turns.withPermit {
             val signal = CancellationSignal()
             try {
-                runInterruptible(Dispatchers.IO) { read(media, pixels, signal) }?.also { cache.put(media to pixels, it) }
+                coroutineScope {
+                    // Ends with the caller, while the reading may still run.
+                    val watcher = launch(start = CoroutineStart.UNDISPATCHED) {
+                        try {
+                            awaitCancellation()
+                        } finally {
+                            signal.cancel()
+                        }
+                    }
+                    try {
+                        runInterruptible(Dispatchers.IO) { read(media, pixels, signal) }
+                    } finally {
+                        watcher.cancel()
+                    }
+                }?.also { cache.put(media to pixels, it) }
             } catch (stop: CancellationException) {
-                signal.cancel()
                 throw stop
             } catch (_: Exception) {
                 // Damaged, removed, or no longer visible to the app.

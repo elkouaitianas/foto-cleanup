@@ -59,9 +59,12 @@ class ChoicesTest {
 
     @Test
     fun aChoiceIsAboutTheItemAsItWas() {
-        val marked = Choices().with(listOf(items[0]), Choice.BIN)
+        val marked = Choices().with(listOf(items[0]), Choice.BIN).with(listOf(items[1]), Choice.KEEP)
         assertEquals(Choice.BIN, marked.of(photo(1, token = "later")))
         assertNull(marked.of(photo(1, size = 11)))
+        // A protection stays until the user removes it.
+        assertEquals(Refusal.KEPT, marked.refusal(photo(2, size = 11)))
+        assertEquals(Choice.KEEP, decodeChoices(marked.encode("e"), "e")!!.of(photo(2, size = 11)))
     }
 
     @Test
@@ -87,12 +90,17 @@ class ChoicesTest {
         assertEquals(Choice.KEEP, read.of(photo(9, size = null)))
         assertEquals(Refusal.LAST_COPY, read.refusal(items[2]))
         assertNull(read.refusal(items[3]))
+        // Nothing was chosen in the second group, but it is protected as well.
+        assertEquals(Refusal.LAST_COPY, read.with(listOf(items[3]), Choice.BIN).refusal(items[4]))
     }
 
     @Test
     fun damagedOrOlderFilesAreNotRead() {
         val text = Choices().with(listOf(items[0]), Choice.BIN).encode("epoch")
         assertNull(decodeChoices(text, "another"))
+        // Without its last line a file would look complete.
+        val group = grouped.with(listOf(items[0]), Choice.BIN).encode("epoch")
+        assertNull(decodeChoices(group.trimEnd().substringBeforeLast('\n') + "\n", "epoch"))
         for (bad in listOf("", "x", text.trimEnd().dropLast(3), text.replace("BIN", "DELETE"), text.replace("|1|", "|one|"))) {
             assertNull(bad, decodeChoices(bad, "epoch"))
         }
