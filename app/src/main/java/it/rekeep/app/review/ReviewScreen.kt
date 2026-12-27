@@ -1,6 +1,7 @@
 package it.rekeep.app.review
 
 import android.graphics.Bitmap
+import android.os.Build
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.annotation.StringRes
@@ -264,7 +265,7 @@ private fun Missing(result: ReviewResult.Ready) {
 private fun About(category: ReviewCategory, result: ReviewResult.Ready, session: ReviewSession) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SecondaryAction(R.string.review_again, session::searchAgain)
-        val about = aboutTexts(category, MediaPermissions.readsLocation(LocalContext.current))
+        val about = aboutTexts(category, MediaPermissions.readsLocation(LocalContext.current), HAS_BIN)
         val excluded = leftOutTexts(result.leftOut)
         if (about.isNotEmpty() || excluded.isNotEmpty()) {
             InfoPanel(stringResource(R.string.review_about)) {
@@ -402,7 +403,7 @@ private fun SingleItem(
     if (position > 0) SecondaryAction(R.string.review_previous) { session.show(position - 1) }
     SecondaryAction(R.string.review_next) { session.show(position + 1) }
     DetailText(stringResource(R.string.review_swipe))
-    aboutTexts(requireNotNull(state.category), MediaPermissions.readsLocation(LocalContext.current)).forEach { DetailText(stringResource(it)) }
+    aboutTexts(requireNotNull(state.category), MediaPermissions.readsLocation(LocalContext.current), HAS_BIN).forEach { DetailText(stringResource(it)) }
 }
 
 /** Follows the finger. A card that is not accepted comes back. The commands below do the same as the gesture. */
@@ -538,10 +539,11 @@ internal fun leftOutTexts(leftOut: LeftOut): List<Pair<Int, Int>> = listOf(
     R.plurals.left_out_unknown_origin to leftOut.unknownOrigin,
 ).filter { (_, count) -> count > 0 }
 
-internal fun aboutTexts(category: ReviewCategory, readsLocation: Boolean): List<Int> = when (category) {
+internal fun aboutTexts(category: ReviewCategory, readsLocation: Boolean, hasBin: Boolean): List<Int> = when (category) {
     ReviewCategory.DUPLICATES -> listOfNotNull(
         R.string.about_duplicates,
         R.string.about_location.takeIf { !readsLocation },
+        R.string.about_location_bin.takeIf { !readsLocation && hasBin },
         R.string.about_last_copy,
     )
     ReviewCategory.SCREENSHOTS, ReviewCategory.WHATSAPP -> listOf(R.string.about_origin)
@@ -593,5 +595,6 @@ internal fun VideoOrder.text(): Int = when (this) {
 internal val PAGE_PADDING = PaddingValues(horizontal = 20.dp, vertical = 20.dp)
 private const val CELL_PIXELS = 320
 private const val CARD_PIXELS = 1_080
+private val HAS_BIN = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 internal const val GRID_TAG = "review-grid"
 internal const val CARD_TAG = "review-card"

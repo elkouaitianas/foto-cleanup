@@ -116,6 +116,17 @@ class DuplicateFinderTest {
         gallery.beforeOpen = { if (gallery.opened.size == 10) gallery.generations = mapOf(1L to 9L) }
         assertEquals(listOf(listOf(2L, 4L, 12L)), copies(given(1)).first)
         assertTrue("${gallery.opened}", gallery.opened.size > 11)
+        // The last look before the system asks reads no content.
+        gallery.generations = mapOf(2L to 9L)
+        gallery.hidden = setOf(4)
+        gallery.opened.clear()
+        val read = given(1, 2, 4, 12)
+        val lost = finder.changedSince(read)
+        assertEquals(setOf(2L, 4L), lost.map { it.id }.toSet())
+        assertEquals(emptyList<Long>(), gallery.opened)
+        val left = Copies(listOf(read, given(5, 6)), emptySet(), emptySet()).without(lost + given(5))
+        assertEquals(listOf(listOf(1L, 12L)), left.groups.map { group -> group.map { it.id } })
+        assertEquals(setOf(2L, 4L, 5L), left.changed.map { it.id }.toSet())
         assertEquals(0, gallery.open)
     }
 

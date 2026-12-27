@@ -21,7 +21,10 @@ enum class Place {
     SHOWN,
     BIN,
 
-    /** Deleted, or replaced by another file. */
+    /** In the bin, but not with the size that it had. */
+    BIN_CHANGED,
+
+    /** Deleted for good. */
     GONE,
 
     /** On a volume that is not mounted now, or perhaps only hidden by the current access. */
@@ -38,6 +41,9 @@ internal interface TrashSource {
 
     suspend fun copiesOf(items: List<IndexedMedia>, onProgress: suspend (done: Int, total: Int) -> Unit): Copies
     suspend fun places(items: List<IndexedMedia>): Map<MediaKey, Place>
+
+    /** Which of these files changed or went away after they were read. */
+    suspend fun changedSince(items: List<IndexedMedia>): Set<IndexedMedia>
 
     /** Whether the file is as it was and can still be read. */
     suspend fun opens(media: IndexedMedia): Boolean
@@ -67,13 +73,13 @@ sealed interface TrashStep {
 
     data class Moved(
         val count: Int,
-        /** Asked, but not in the bin. All of them when the user said no. */
-        val notMoved: Int,
-        /** In the bin, while the identical file that had to stay changed or cannot be opened. */
-        val unsafe: List<TrashEntry>,
+        /** Still in the gallery. All of them when the user said no. */
+        val notMoved: Int = 0,
+        /** Neither in the gallery nor in the bin, for example because their card was removed. */
+        val unknown: Int = 0,
     ) : TrashStep
 
-    data class Restored(val count: Int, val notRestored: Int) : TrashStep
+    data class Restored(val count: Int, val notRestored: Int = 0, val unknown: Int = 0) : TrashStep
 
     /** Nothing was asked to the system, unless [asked]: then only the bin of the system tells what moved. */
     data class Failed(val asked: Boolean) : TrashStep
@@ -85,6 +91,10 @@ data class TrashState(
     val step: TrashStep = TrashStep.Idle,
     /** What ReKeep moved to the bin and is still there. */
     val inBin: List<TrashEntry> = emptyList(),
+    /** Those [inBin] whose identical file, which had to stay, is now changed or cannot be opened. */
+    val atRisk: List<TrashEntry> = emptyList(),
+    /** The list was lost. Only the bin of the system still tells what is there. */
+    val listLost: Boolean = false,
 )
 
 /** Moves the marked files to the bin of the system, and back. Call it from one thread, the one of [scope]. */
@@ -138,14 +148,22 @@ internal class TrashSession(
                         if (now.step is TrashStep.Checking) now.copy(step = TrashStep.Checking(done, total)) else now
                     }
                 }
-                val marks = choices.checked(copies, location)
-                if (marks.leaving.isEmpty() || (marks.staying.isNotEmpty() && marks != seen)) {
+                // The first files can have been read minutes ago.
+                val lost = source.changedSince(copies.groups.flatten() + choices.marked())
+                // Last, because the bin can have changed too. Taking the permission away ends the process.
+                val marks = choices.checked(copies.without(lost), location && source.readsLocation(), reliedOn())
+                if (marks.leaving.isEmpty() || (marks.needsAttention && marks != seen)) {
                     step(TrashStep.Checked(marks))
                 } else {
                     ask(marks.leaving.take(MAX_ITEMS).map { TrashEntry(it.media, it.copy, Asked.TRASH) })
                 }
             }
         }
+    }
+
+    /** The marks are no longer those of the last check. */
+    fun forgetCheck() {
+        if (state.value.step is TrashStep.Checked) step(TrashStep.Idle)
     }
 
     fun restore(entries: List<TrashEntry>) {
@@ -156,13 +174,21 @@ internal class TrashSession(
         }
     }
 
+    /** The files that stayed in place of others that are still in the bin. */
+    private suspend fun reliedOn(): Set<MediaKey> {
+        val entries = log.load().orEmpty()
+        val places = source.places(entries.map { it.media })
+        return entries.filter { places[it.media.key] in IN_BIN }.mapNotNullTo(mutableSetOf()) { it.copy?.key }
+    }
+
     /** Writes first what is about to be asked: the process can end while the system dialog is open. */
     private suspend fun ask(entries: List<TrashEntry>) = turn.withLock {
         val keys = entries.mapTo(mutableSetOf()) { it.media.key }
-        val known = log.load()
+        val known = log.load().orEmpty()
         val places = source.places(known.map { it.media })
         val left = known.filter { it.media.key !in keys && places[it.media.key] in IN_BIN }
-        log.save(left.map { it.copy(asked = null) } + entries)
+        // An earlier outcome that was never seen stays to be verified together with this one.
+        log.save(left + entries)
         launched = false
         step(TrashStep.Asking(entries.map { it.media }, requireNotNull(entries.first().asked)))
     }
@@ -209,37 +235,58 @@ internal class TrashSession(
     }
 
     private suspend fun settle(closed: Boolean) = turn.withLock {
-        val entries = log.load()
+        val saved = log.load()
+        val entries = saved.orEmpty()
         val places = source.places(entries.map { it.media })
         fun TrashEntry.place() = places[media.key]
-        val moved = entries.filter { it.asked == Asked.TRASH && it.place() == Place.BIN }
-        val restored = entries.filter { it.asked == Asked.RESTORE && it.place() == Place.SHOWN }
-        // Until the dialog is closed, what did not move can still do it.
+        fun List<TrashEntry>.asked(what: Asked, vararg at: Place) = filter { it.asked == what && it.place() in at }
+        val moved = entries.asked(Asked.TRASH, Place.BIN, Place.BIN_CHANGED)
+        val restored = entries.asked(Asked.RESTORE, Place.SHOWN)
         val left = entries.mapNotNull { entry ->
             when {
                 entry in moved -> entry.copy(asked = null)
-                entry in restored || entry.place() == Place.GONE -> null
-                !closed && entry.asked != null -> entry
-                entry.place() == Place.SHOWN -> null
+                entry in restored -> null
+                // Until the dialog is closed, what did not move can still do it. A card can come back later.
+                entry.asked != null && (!closed || entry.place() == Place.AWAY) -> entry
+                entry.place() == Place.SHOWN || entry.place() == Place.GONE -> null
                 else -> entry.copy(asked = null)
             }
-        }
-        val unsafe = moved.filter { it.copy != null && !source.opens(it.copy) }.map { it.copy(asked = null) }
+        }.relyingOnWhatStays(moved)
         val files = (moved + restored).mapTo(mutableSetOf()) { it.media.key }
         if (files.isNotEmpty()) {
             marked.moved(files)
             onChange()
         }
-        // Last, so that everything above is repeated if the process ends before.
+        // After what it causes, so that everything above is repeated if the process ends before.
         if (left != entries) log.save(left)
-        mutable.update { it.copy(inBin = left.filter { entry -> entry.place() == Place.BIN }) }
-        val asked = entries.count { it.asked != null }
+        val inBin = left.filter { it.place() == Place.BIN || it.place() == Place.BIN_CHANGED }
+        val opens = inBin.mapNotNull { it.copy }.distinctBy { it.key }.associate { it.key to source.opens(it) }
+        val atRisk = inBin.filter { it.copy != null && (it.place() == Place.BIN_CHANGED || opens[it.copy.key] != true) }
+        mutable.update { it.copy(inBin = inBin, atRisk = atRisk, listLost = saved == null) }
+        // The last request is at the end. Something of an earlier one can still wait, for example for its card.
+        val answered = if (closed) entries.lastOrNull { it.asked != null }?.asked else null
         when {
-            moved.isNotEmpty() || (closed && entries.any { it.asked == Asked.TRASH }) ->
-                show(TrashStep.Moved(moved.size, asked - moved.size, unsafe))
-            restored.isNotEmpty() || (closed && entries.any { it.asked == Asked.RESTORE }) ->
-                show(TrashStep.Restored(restored.size, asked - restored.size))
+            answered == Asked.TRASH || (answered == null && moved.isNotEmpty()) -> show(TrashStep.Moved(
+                moved.size, entries.asked(Asked.TRASH, Place.SHOWN).size,
+                entries.asked(Asked.TRASH, Place.AWAY, Place.GONE).size,
+            ))
+            answered == Asked.RESTORE || restored.isNotEmpty() -> show(TrashStep.Restored(
+                restored.size, entries.asked(Asked.RESTORE, Place.BIN, Place.BIN_CHANGED).size,
+                entries.asked(Asked.RESTORE, Place.AWAY, Place.GONE).size,
+            ))
             closed && state.value.step == TrashStep.Verifying -> step(TrashStep.Idle)
+        }
+    }
+
+    /** When the file that stayed goes to the bin too, the one that stays now takes its place for both. */
+    private fun List<TrashEntry>.relyingOnWhatStays(moved: List<TrashEntry>): List<TrashEntry> {
+        val next = moved.filter { it.copy != null }.associateBy { it.media.key }
+        return map { entry ->
+            // Not when it changed after that, because then it was no longer identical to the first one.
+            val later = next[entry.copy?.key]?.takeIf {
+                it.media.size == entry.copy?.size && it.media.dateModified == entry.copy?.dateModified
+            }
+            if (later == null) entry else entry.copy(copy = later.copy)
         }
     }
 
@@ -267,6 +314,6 @@ internal class TrashSession(
     internal companion object {
         /** The system receives all the addresses in one message, of limited size. */
         const val MAX_ITEMS = 500
-        val IN_BIN = setOf(Place.BIN, Place.AWAY)
+        val IN_BIN = setOf(Place.BIN, Place.BIN_CHANGED, Place.AWAY)
     }
 }

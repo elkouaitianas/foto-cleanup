@@ -31,6 +31,19 @@ class ChoicesTest {
         assertNull(kept.with(listOf(items[5]), null).refusal(items[5]))
     }
 
+    /** Until a new search a file that moved, or came back, does not count as the copy that stays. */
+    @Test
+    fun aMovedFileProtectsNoCopy() {
+        val moved = grouped.with(listOf(items[0]), Choice.BIN).without(setOf(items[0].key))
+        assertNull(moved.of(items[0]))
+        assertNull(moved.refusal(items[1]))
+        assertEquals(Refusal.LAST_COPY, moved.with(listOf(items[1]), Choice.BIN).refusal(items[2]))
+        // A mark that would now take the last copy is removed.
+        val marked = grouped.with(listOf(items[3]), Choice.BIN).without(setOf(items[4].key))
+        assertNull(marked.of(items[3]))
+        assertEquals(Refusal.LAST_COPY, marked.refusal(items[3]))
+    }
+
     /** Whatever the user does, every known group keeps a file, also when files change and in a new process. */
     @Test
     fun noSequenceBreaksTheProtections() {

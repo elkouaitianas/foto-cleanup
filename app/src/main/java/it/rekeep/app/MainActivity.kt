@@ -167,7 +167,7 @@ class MainActivity : ComponentActivity() {
                     val location = LocationAccess(
                         readsLocation, locationRefused, { askLocation() }, scanActions.openSettings,
                     )
-                    TrashScreen(trash, marked, review.trash, location, review.previews::load)
+                    TrashScreen(trash, marked, review.trash, location, review.session::unmarkAll, review.previews::load)
                     return@MaterialTheme
                 }
                 if (state.category != null) {
@@ -290,6 +290,7 @@ internal fun HomeScreen(
             }
             InfoPanel(stringResource(R.string.privacy_title)) {
                 DetailText(stringResource(R.string.privacy_status))
+                DetailText(stringResource(R.string.privacy_files))
             }
             Surface(
                 shape = RoundedCornerShape(20.dp),

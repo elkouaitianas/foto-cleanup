@@ -10,10 +10,12 @@ import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.annotation.StringRes
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -143,7 +145,7 @@ class TrashDeviceTest {
         tap(R.string.bin_move)
         answer(agree = false)
         await { step is TrashStep.Moved }
-        assertEquals(TrashStep.Moved(0, 1, emptyList()), step)
+        assertEquals(TrashStep.Moved(0, 1), step)
         find(R.string.bin_refused)
         assertEquals(before, files())
         assertEquals(1, marked())
@@ -158,7 +160,7 @@ class TrashDeviceTest {
         tap(R.string.bin_move)
         answer(agree = true)
         await { step is TrashStep.Moved }
-        assertEquals(TrashStep.Moved(5, 0, emptyList()), step)
+        assertEquals(TrashStep.Moved(5, 0), step)
         val left = setOf("photo-3.png", "video-2.mp4", "located-a2.jpg", "located-b1.jpg")
         assertEquals(before.filterKeys { it in left }, files())
         assertEquals(0, marked())
@@ -168,6 +170,15 @@ class TrashDeviceTest {
         // The bin opens again in a new activity, with the same list.
         compose.activityRule.scenario.recreate()
         await { trash.state.value.inBin.size == 5 }
+        // A new search no longer sees that this photo is the copy of two in the bin.
+        mark("photo-3.png")
+        tap(R.string.bin_move)
+        await { step is TrashStep.Checked }
+        val checked = (step as TrashStep.Checked).marks
+        assertEquals(emptyList<Leaving>(), checked.leaving)
+        assertEquals(listOf(StayReason.COPY_IN_BIN), checked.staying.map { it.second })
+        tap(R.string.bin_unmark)
+        assertEquals(0, marked())
         tap(R.string.bin_restore_all)
         answer(agree = true)
         await { step is TrashStep.Restored }
@@ -192,7 +203,7 @@ class TrashDeviceTest {
     @Test
     fun findsWhatMovedInANewProcess() {
         await { step is TrashStep.Moved }
-        assertEquals(TrashStep.Moved(1, 0, emptyList()), step)
+        assertEquals(TrashStep.Moved(1, 0), step)
         assertEquals(NAMES - "photo-1.png", files().keys)
         assertEquals(0, marked())
         tap(R.string.bin_restore_all)
@@ -270,7 +281,7 @@ class TrashDeviceTest {
     private fun find(@StringRes id: Int) {
         compose.waitForIdle()
         compose.onNodeWithTag(BIN_TAG).performScrollToNode(text(id))
-        compose.onNode(text(id)).assertExists()
+        compose.onNode(text(id)).performScrollTo().assertIsDisplayed()
     }
 
     private fun tap(@StringRes id: Int) {

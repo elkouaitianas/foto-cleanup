@@ -1,6 +1,7 @@
 package it.rekeep.app.trash
 
 import it.rekeep.app.categories.Copies
+import it.rekeep.app.categories.MissingMedia
 import it.rekeep.app.index.IndexedMedia
 import it.rekeep.app.index.MediaKind
 import it.rekeep.app.review.Choice
@@ -39,6 +40,8 @@ class TrashSessionTest {
 
     private fun ids(files: List<IndexedMedia>) = files.map { it.id.toInt() }
 
+    private fun atRisk() = ids(session.state.value.atRisk.map { it.media })
+
     /** What the user sees after the check. */
     private fun checked(): Pair<List<Int>, Map<Int, StayReason>> = (step as TrashStep.Checked).marks.let { marks ->
         ids(marks.leaving.map { it.media }) to marks.staying.associate { (media, reason) -> media.id.toInt() to reason }
@@ -62,7 +65,7 @@ class TrashSessionTest {
         assertEquals(0, changes)
 
         answer(1, 2, 6)
-        assertEquals(TrashStep.Moved(3, 0, emptyList()), step)
+        assertEquals(TrashStep.Moved(3, 0), step)
         assertEquals(items.filter { it.id in setOf(1L, 2L, 6L) }.map { it.key }.toSet(), review.moved.single())
         assertEquals(1, changes)
         assertEquals(listOf(1, 2, 6), ids(session.state.value.inBin.map { it.media }))
@@ -73,7 +76,7 @@ class TrashSessionTest {
         mark(1)
         session.move()
         answer()
-        assertEquals(TrashStep.Moved(0, 1, emptyList()), step)
+        assertEquals(TrashStep.Moved(0, 1), step)
         assertEquals(emptyList<Any>(), review.moved)
         assertEquals(0, changes)
         assertEquals(emptyList<TrashEntry>(), log.saved)
@@ -151,11 +154,20 @@ class TrashSessionTest {
         answer(1, 4)
         val moved = step as TrashStep.Moved
         assertEquals(2, moved.count)
-        assertEquals(listOf(1), ids(moved.unsafe.map { it.media }))
-        session.restore(moved.unsafe)
+        assertEquals(listOf(1), atRisk())
+        session.restore(session.state.value.atRisk)
+        // A refusal does not hide the warning, and a return to the page neither.
+        answer()
+        assertEquals(TrashStep.Restored(0, 1), step)
+        assertEquals(listOf(1), atRisk())
+        session.close()
+        session.resume()
+        assertEquals(listOf(1), atRisk())
+        session.restore(session.state.value.atRisk)
         assertEquals(TrashStep.Asking(listOf(items[0]), Asked.RESTORE), step)
         answer(1, place = Place.SHOWN)
         assertEquals(TrashStep.Restored(1, 0), step)
+        assertEquals(emptyList<Int>(), atRisk())
         assertEquals(listOf(4), ids(session.state.value.inBin.map { it.media }))
     }
 
@@ -176,7 +188,7 @@ class TrashSessionTest {
         mark(1, 6)
         session.move()
         answer(6)
-        assertEquals(TrashStep.Moved(1, 1, emptyList()), step)
+        assertEquals(TrashStep.Moved(1, 1), step)
         assertEquals(setOf(items[5].key), review.moved.single())
     }
 
@@ -192,7 +204,7 @@ class TrashSessionTest {
         session.resume()
         assertTrue(session.state.value.open)
         assertEquals(2, (step as TrashStep.Moved).count)
-        assertEquals(listOf(1), ids((step as TrashStep.Moved).unsafe.map { it.media }))
+        assertEquals(listOf(1), atRisk())
         assertEquals(1, changes)
         // Only once.
         session.resume()
@@ -211,7 +223,7 @@ class TrashSessionTest {
         assertEquals(TrashStep.Idle, step)
         source.places[items[0].key] = Place.BIN
         session.answered()
-        assertEquals(TrashStep.Moved(1, 0, emptyList()), step)
+        assertEquals(TrashStep.Moved(1, 0), step)
     }
 
     @Test
@@ -224,7 +236,7 @@ class TrashSessionTest {
         assertEquals(emptyList<Any>(), review.moved)
         source.failure = null
         session.resume()
-        assertEquals(TrashStep.Moved(1, 0, emptyList()), step)
+        assertEquals(TrashStep.Moved(1, 0), step)
     }
 
     @Test
@@ -293,6 +305,139 @@ class TrashSessionTest {
     }
 
     @Test
+    fun theCopyOfAFileInTheBinStays() {
+        mark(4)
+        session.move()
+        answer(4)
+        // A new search no longer sees the group, and the user marks the other file in another category.
+        source.found = emptyList()
+        mark(5, known = false)
+        session.move()
+        assertEquals(emptyList<Int>() to mapOf(5 to StayReason.COPY_IN_BIN), checked())
+        // Also when the bin cannot be seen now.
+        source.places[items[3].key] = Place.AWAY
+        session.move()
+        assertEquals(emptyList<Int>() to mapOf(5 to StayReason.COPY_IN_BIN), checked())
+        // After the first one is back, the user can choose again.
+        source.places[items[3].key] = Place.SHOWN
+        session.move()
+        assertEquals(listOf(5), ids((step as TrashStep.Asking).items))
+    }
+
+    @Test
+    fun anotherCopyCanTakeThePlaceOfTheOneThatStayed() {
+        mark(1)
+        session.move()
+        assertEquals(2L, log.saved.single().copy?.id)
+        answer(1)
+        source.found = listOf(items.subList(1, 3))
+        mark(2)
+        session.move()
+        answer(2)
+        assertEquals(listOf(3L, 3L), log.saved.map { it.copy?.id })
+        assertEquals(emptyList<Int>(), atRisk())
+        // Now 3 stays for both.
+        source.found = emptyList()
+        mark(3, known = false)
+        session.move()
+        assertEquals(emptyList<Int>() to mapOf(3 to StayReason.COPY_IN_BIN), checked())
+    }
+
+    @Test
+    fun aChangedFileDoesNotHandOverItsPlace() {
+        mark(1)
+        session.move()
+        answer(1)
+        log.saved = log.saved.map { it.copy(copy = items[1].copy(dateModified = 1)) }
+        source.closed = setOf(items[1].copy(dateModified = 1))
+        source.found = listOf(items.subList(1, 3))
+        mark(2)
+        session.move()
+        answer(2)
+        assertEquals(listOf(1), atRisk())
+    }
+
+    @Test
+    fun anUnknownOutcomeIsNotCalledARefusal() {
+        mark(1, 4, 6)
+        session.move()
+        source.places[items[0].key] = Place.AWAY
+        source.places[items[3].key] = Place.BIN_CHANGED
+        answer()
+        assertEquals(TrashStep.Moved(1, 1, 1), step)
+        // It is in the bin, but no longer the file that was compared.
+        assertEquals(listOf(4), atRisk())
+        // The refusal of a later request is told as such.
+        session.restore(session.state.value.inBin)
+        answer()
+        assertEquals(TrashStep.Restored(0, 1), step)
+        // The card comes back.
+        source.places[items[0].key] = Place.BIN
+        session.resume()
+        assertEquals(TrashStep.Moved(1), step)
+        assertTrue(items[0].key in review.moved.last())
+    }
+
+    @Test
+    fun aChangeAfterTheReadingStopsTheFile() {
+        mark(1, 4, 6)
+        // The copy that stays, and a marked file.
+        source.lost = setOf(items[4], items[5])
+        session.move()
+        assertEquals(listOf(1) to mapOf(4 to StayReason.NO_COPY, 6 to StayReason.CHANGED), checked())
+    }
+
+    @Test
+    fun anIncompleteSearchIsToldFirst() {
+        source.missing = MissingMedia(detached = setOf("other"))
+        mark(6)
+        session.move()
+        assertEquals(source.missing, (step as TrashStep.Checked).marks.missing)
+        source.location = false
+        session.move()
+        // The unseen file can be a copy with another location.
+        assertEquals(emptyList<Int>() to mapOf(6 to StayReason.LOCATION), checked())
+        source.missing = MissingMedia()
+        source.unreadable = setOf(items[2])
+        session.move()
+        assertEquals(emptyList<Int>() to mapOf(6 to StayReason.LOCATION), checked())
+        source.unreadable = emptySet()
+        session.move()
+        assertTrue(step is TrashStep.Asking)
+    }
+
+    @Test
+    fun aPermissionLostDuringTheCheckCounts() {
+        source.whileReading = { source.location = false }
+        mark(1)
+        session.move()
+        assertEquals(emptyList<Int>() to mapOf(1 to StayReason.LOCATION), checked())
+    }
+
+    @Test
+    fun anOutcomeNeverReadIsVerifiedWithTheNextOne() {
+        mark(1)
+        session.move()
+        source.failure = IllegalStateException()
+        answer(1)
+        source.failure = null
+        source.closed = setOf(items[1])
+        mark(6)
+        session.move()
+        answer(6)
+        assertEquals(TrashStep.Moved(2), step)
+        assertEquals(listOf(1), atRisk())
+    }
+
+    @Test
+    fun aLostListIsTold() {
+        log.damaged = true
+        session.resume()
+        assertTrue(session.state.value.listLost)
+        assertEquals(TrashStep.Idle, step)
+    }
+
+    @Test
     fun withoutASystemBinNothingIsOffered() {
         source.supported = false
         mark(1)
@@ -325,6 +470,9 @@ class TrashSessionTest {
         var changed = emptySet<IndexedMedia>()
         var unreadable = emptySet<IndexedMedia>()
         var closed = emptySet<IndexedMedia>()
+        var lost = emptySet<IndexedMedia>()
+        var missing = MissingMedia()
+        var whileReading: () -> Unit = {}
         val places = mutableMapOf<MediaKey, Place>()
         var checks = 0
         var failure: Exception? = null
@@ -340,8 +488,11 @@ class TrashSessionTest {
             onProgress(1, 3)
             gate?.await()
             failure?.let { throw it }
-            return Copies(found ?: groups, changed, unreadable)
+            whileReading()
+            return Copies(found ?: groups, changed, unreadable, missing)
         }
+
+        override suspend fun changedSince(items: List<IndexedMedia>) = lost intersect items.toSet()
 
         override suspend fun places(items: List<IndexedMedia>): Map<MediaKey, Place> {
             failure?.let { throw it }
@@ -356,7 +507,9 @@ class TrashSessionTest {
         var saved = emptyList<TrashEntry>()
         var failure: IOException? = null
 
-        override suspend fun load() = requireNotNull(decodeTrash(saved.encode()))
+        var damaged = false
+
+        override suspend fun load() = if (damaged) null else requireNotNull(decodeTrash(saved.encode()))
 
         override suspend fun save(entries: List<TrashEntry>) {
             failure?.let { throw it }

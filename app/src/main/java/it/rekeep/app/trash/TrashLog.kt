@@ -17,13 +17,14 @@ data class TrashEntry(
     val media: IndexedMedia,
     /** The identical file that stayed, if there was one. */
     val copy: IndexedMedia?,
-    /** What was asked to the system. Null once the outcome is known. */
+    /** What was asked to the system. Null once the outcome was seen. */
     val asked: Asked?,
 )
 
 /** Only MediaStore knows where a file is. This list says which files concern ReKeep, also in a new process. */
 internal interface TrashLog {
-    suspend fun load(): List<TrashEntry>
+    /** Null when it cannot be read. */
+    suspend fun load(): List<TrashEntry>?
 
     /** Returns when it is written, and fails with an [IOException] otherwise. */
     suspend fun save(entries: List<TrashEntry>)
@@ -33,14 +34,13 @@ internal interface TrashLog {
 internal class FileTrashLog(context: Context) : TrashLog {
     private val file = AtomicFile(File(context.noBackupFilesDir, NAME))
 
-    override suspend fun load(): List<TrashEntry> = withContext(Dispatchers.IO) {
+    override suspend fun load(): List<TrashEntry>? = withContext(Dispatchers.IO) {
         val text = try {
             file.readFully().decodeToString()
         } catch (_: FileNotFoundException) {
             return@withContext emptyList()
         }
-        // The files of a damaged list are still in the bin of the system, and can be restored from there.
-        decodeTrash(text).orEmpty()
+        decodeTrash(text)
     }
 
     override suspend fun save(entries: List<TrashEntry>) = withContext(Dispatchers.IO) {

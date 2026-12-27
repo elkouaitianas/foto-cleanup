@@ -90,6 +90,7 @@ class DiagnosticsTest {
             add(permission.READ_MEDIA_IMAGES)
             add(permission.READ_MEDIA_VIDEO)
             add(permission.READ_MEDIA_VISUAL_USER_SELECTED)
+            add(permission.ACCESS_MEDIA_LOCATION)
             if (Build.VERSION.SDK_INT <= 32) add(permission.READ_EXTERNAL_STORAGE)
         }
 

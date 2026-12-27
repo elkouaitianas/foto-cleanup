@@ -39,14 +39,18 @@ internal class AndroidTrashSource(private val context: Context) : TrashSource {
     override fun readsLocation() = MediaPermissions.readsLocation(context)
 
     override suspend fun copiesOf(items: List<IndexedMedia>, onProgress: suspend (done: Int, total: Int) -> Unit) =
-        withContext(Dispatchers.IO) {
-            val database = ReKeepIndexDatabase.open(context)
-            try {
-                DuplicateFinder(media, content, database.indexDao(), access::grants).copiesOf(items, onProgress)
-            } finally {
-                database.close()
-            }
+        withFinder { copiesOf(items, onProgress) }
+
+    override suspend fun changedSince(items: List<IndexedMedia>) = withFinder { changedSince(items) }
+
+    private suspend fun <T> withFinder(read: suspend DuplicateFinder.() -> T): T = withContext(Dispatchers.IO) {
+        val database = ReKeepIndexDatabase.open(context)
+        try {
+            DuplicateFinder(media, content, database.indexDao(), access::grants).read()
+        } finally {
+            database.close()
         }
+    }
 
     override suspend fun places(items: List<IndexedMedia>): Map<MediaKey, Place> = withContext(Dispatchers.IO) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return@withContext emptyMap()
@@ -60,7 +64,7 @@ internal class AndroidTrashSource(private val context: Context) : TrashSource {
                     val found = find(scope, some.map { it.id })
                     some.map { item ->
                         val (size, place) = found[item.id] ?: (item.size to absent)
-                        item.key to if (size == item.size) place else Place.GONE
+                        item.key to if (place == Place.BIN && size != item.size) Place.BIN_CHANGED else place
                     }
                 }
             }
@@ -89,8 +93,9 @@ internal class AndroidTrashSource(private val context: Context) : TrashSource {
     override suspend fun opens(media: IndexedMedia): Boolean = withContext(Dispatchers.IO) {
         try {
             val row = this@AndroidTrashSource.media.item(media.scope(), media.id)
+            // Not the generation, which changes also when the user makes the file a favourite.
             row != null && row.size == media.size && row.dateModified == media.dateModified &&
-                row.generation == media.generation && content.open(media.scope(), media.id).use { it.read() >= 0 }
+                content.open(media.scope(), media.id).use { it.read() >= 0 }
         } catch (_: IOException) {
             false
         } catch (_: MediaReadException) {

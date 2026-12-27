@@ -9,6 +9,7 @@ import it.rekeep.app.categories.VideoReport
 import it.rekeep.app.index.IndexedMedia
 import it.rekeep.app.media.MediaKind
 import it.rekeep.app.media.MediaReadException
+import it.rekeep.app.trash.marked
 import it.rekeep.app.work.ScanIssue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -239,6 +240,12 @@ internal class ReviewSession(
     fun protect(group: List<IndexedMedia>, protect: Boolean) {
         change(group, if (protect) Choice.KEEP else null)
         say(if (protect) ReviewMessage.KEPT else ReviewMessage.CLEARED)
+    }
+
+    /** Removes the marks for the bin in every category. */
+    fun unmarkAll() {
+        val marked = state.value.choices.marked()
+        if (marked.isNotEmpty()) change(marked, null)
     }
 
     fun undo() {

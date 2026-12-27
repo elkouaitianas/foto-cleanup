@@ -14,10 +14,12 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -25,6 +27,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import it.rekeep.app.MainActivity
 import it.rekeep.app.R
 import it.rekeep.app.categories.Copies
+import it.rekeep.app.categories.MissingMedia
 import it.rekeep.app.index.IndexedMedia
 import it.rekeep.app.index.MediaKind
 import it.rekeep.app.review.Choice
@@ -53,6 +56,9 @@ class TrashScreenTest {
     private var location = true
     private var bin = true
     private var asked = 0
+    private var unmarked = 0
+    private var damaged = false
+    private var missing = MissingMedia()
     private val places = mutableMapOf<MediaKey, Place>()
     private var lost = false
     private var entries = emptyList<TrashEntry>()
@@ -63,11 +69,12 @@ class TrashScreenTest {
             override val supported get() = bin
             override fun readsLocation() = location
             override suspend fun copiesOf(items: List<IndexedMedia>, onProgress: suspend (Int, Int) -> Unit) =
-                Copies(listOf(items.take(2)), emptySet(), setOf(items[2]))
+                Copies(listOf(items.take(2)), emptySet(), setOf(items[2]), missing)
             override suspend fun places(items: List<IndexedMedia>) = items.associate { it.key to (places[it.key] ?: Place.SHOWN) }
+            override suspend fun changedSince(items: List<IndexedMedia>) = emptySet<IndexedMedia>()
             override suspend fun opens(media: IndexedMedia) = !lost
         }, object : TrashLog {
-            override suspend fun load() = entries
+            override suspend fun load() = entries.takeUnless { damaged }
             override suspend fun save(entries: List<TrashEntry>) { this@TrashScreenTest.entries = entries }
         }, object : Marked {
             override suspend fun choices() = choices
@@ -82,7 +89,7 @@ class TrashScreenTest {
                     MaterialTheme {
                         Box(Modifier.width(320.dp)) {
                             val access = LocationAccess(location, !location, { asked++ }, {})
-                            TrashScreen(state, choices.marked(), session, access) { _, _ -> null }
+                            TrashScreen(state, choices.marked(), session, access, { unmarked++ }) { _, _ -> null }
                         }
                     }
                 }
@@ -92,7 +99,8 @@ class TrashScreenTest {
 
     private fun find(text: String) = hasText(text).let { matcher ->
         compose.onNodeWithTag(BIN_TAG).performScrollToNode(matcher)
-        compose.onNode(matcher).assertExists()
+        // The first part of the page can be taller than the screen.
+        compose.onNode(matcher).performScrollTo().assertIsDisplayed()
     }
 
     private fun find(@StringRes id: Int) = find(compose.activity.getString(id))
@@ -130,6 +138,26 @@ class TrashScreenTest {
         find(plural(R.plurals.bin_unsafe, 1))
         tap(R.string.bin_unsafe_restore)
         assertEquals(TrashStep.Asking(listOf(items[1]), Asked.RESTORE), session.state.value.step)
+    }
+
+    @Test
+    fun tellsWhatItCannotKnow() {
+        entries = listOf(TrashEntry(items[3], null, Asked.TRASH))
+        places[items[3].key] = Place.AWAY
+        show()
+        compose.runOnUiThread { session.answered() }
+        find(plural(R.plurals.bin_unknown, 1))
+        compose.onNode(hasText(compose.activity.getString(R.string.bin_refused))).assertDoesNotExist()
+        damaged = true
+        compose.runOnUiThread { session.resume() }
+        find(R.string.bin_list_lost)
+        missing = MissingMedia(detached = setOf("other"))
+        tap(R.string.bin_move)
+        find(R.string.bin_incomplete)
+        // The way out for marks of another day.
+        tap(R.string.bin_unmark)
+        assertEquals(1, unmarked)
+        assertEquals(TrashStep.Idle, session.state.value.step)
     }
 
     @Test

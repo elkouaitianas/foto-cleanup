@@ -124,6 +124,18 @@ class ReviewSessionTest {
     }
 
     @Test
+    fun allTheMarksForTheBinGoAwayTogether() {
+        session.open(ReviewCategory.DUPLICATES)
+        session.choose(items[0], Choice.BIN)
+        session.choose(items[2], Choice.KEEP)
+        session.choose(items[3], Choice.BIN)
+        session.unmarkAll()
+        assertEquals(listOf(Choice.KEEP), state.choices.marks.values.map { it.choice })
+        session.undo()
+        assertEquals(3, state.choices.marks.size)
+    }
+
+    @Test
     fun theEndIsASummaryAndNextSkipsWhatIsDecided() {
         session.open(ReviewCategory.DUPLICATES)
         session.choose(items[0], Choice.KEEP)
@@ -337,8 +349,8 @@ class ReviewSessionTest {
     fun everythingLeftOutIsTold() {
         assertEquals(5, leftOutTexts(LeftOut(1, 2, 3, 4, 5)).toSet().size)
         assertEquals(emptyList<Any>(), leftOutTexts(LeftOut()))
-        assertTrue(R.string.about_location in aboutTexts(ReviewCategory.DUPLICATES, readsLocation = false))
-        assertFalse(R.string.about_location in aboutTexts(ReviewCategory.DUPLICATES, readsLocation = true))
+        assertTrue(R.string.about_location in aboutTexts(ReviewCategory.DUPLICATES, readsLocation = false, hasBin = false))
+        assertFalse(R.string.about_location in aboutTexts(ReviewCategory.DUPLICATES, readsLocation = true, hasBin = true))
     }
 
     private inner class Source : ReviewSource {
