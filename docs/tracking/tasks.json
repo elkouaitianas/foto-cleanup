@@ -1180,19 +1180,19 @@
   {
     "owner": "claude-301-a",
     "developer": "claude-301-a",
-    "reviewer": "claude-301-r",
+    "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 1,
     "rejections": 1,
-    "updatedAt": "2026-12-27T02:28:46.180Z",
+    "updatedAt": "2026-12-27T03:26:10.169Z",
     "issue": 28,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": "1ff19d7cecd620a16d728f13b0fcd9fc1bb7c50a",
+    "commit": "843f3cf6650fd59fb2dcdca4052c0da947d9cd2e",
     "pr": null,
     "checkpoint": null,
-    "reason": "r1 FAIL: B1-B5 e prova TalkBack mancante. Verbale al commit 14ea671 su claude/t-301-revisione-r1",
-    "review": "docs/reviews/T-301-r1.md",
+    "reason": null,
+    "review": null,
     "history": [
       {
         "at": "2026-12-26T23:56:34.818Z",
@@ -1242,9 +1242,17 @@
         "to": "IN_PROGRESS",
         "commit": "1ff19d7cecd620a16d728f13b0fcd9fc1bb7c50a",
         "review": "docs/reviews/T-301-r1.md"
+      },
+      {
+        "at": "2026-12-27T03:26:10.169Z",
+        "agent": "claude-301-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "843f3cf6650fd59fb2dcdca4052c0da947d9cd2e"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-301",
     "title": "Griglia, revisione e protezioni",
