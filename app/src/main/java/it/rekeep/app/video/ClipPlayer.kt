@@ -57,6 +57,9 @@ internal class ClipPlayer(
     private var player: MediaPlayer? = null
     private var ended = false
 
+    /** False while playing means that the player is still going to the right moment. */
+    private var started = false
+
     /**
      * Each surface has its own player, prepared only when the surface is there. When a surface comes later,
      * the software decoders of Android 8 forget that the video has to be turned.
@@ -88,7 +91,9 @@ internal class ClipPlayer(
         created.setOnSeekCompleteListener {
             ifCurrent {
                 seeking = false
-                next?.let { position -> next = null; show(position) }
+                val position = next
+                next = null
+                if (position != null) show(position) else if (state.value.playing && !started) start(created)
             }
         }
         created.setOnCompletionListener { ifCurrent(::stopAtTheEnd) }
@@ -130,7 +135,8 @@ internal class ClipPlayer(
         if (position !in part.startMs until part.endMs - NEARLY_MS) show(part.startMs)
         // The image on the screen can be older than the moment to hear.
         else if (position > last) show(position)
-        player?.start()
+        // Otherwise it would first be heard from where it was, which can be the end.
+        if (!seeking) player?.let(::start)
     }
 
     /** Nobody tells when the sound is free again. */
@@ -140,7 +146,9 @@ internal class ClipPlayer(
 
     fun pause() {
         if (!state.value.playing) return
-        player?.pause()
+        // Android refuses to pause what never started.
+        if (started) player?.pause()
+        started = false
         leaveAudio()
         mutable.value = state.value.copy(playing = false)
     }
@@ -180,6 +188,11 @@ internal class ClipPlayer(
         }
     }
 
+    private fun start(player: MediaPlayer) {
+        player.start()
+        started = true
+    }
+
     private fun leaveAudio() {
         audio.abandonAudioFocusRequest(focus)
         context.unregisterReceiver(unplugged)
@@ -187,6 +200,7 @@ internal class ClipPlayer(
 
     private fun fail() {
         if (state.value.playing) leaveAudio()
+        started = false
         mutable.value = ClipState(failed = true)
     }
 

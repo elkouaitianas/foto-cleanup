@@ -1,5 +1,6 @@
 package it.rekeep.app.video
 
+import android.content.Context
 import android.graphics.Matrix
 import android.graphics.SurfaceTexture
 import android.os.Build
@@ -59,6 +60,7 @@ import it.rekeep.app.R
 import it.rekeep.app.dashboard.Action
 import it.rekeep.app.dashboard.SecondaryAction
 import it.rekeep.app.index.IndexedMedia
+import it.rekeep.app.permissions.MediaPermissions
 import it.rekeep.app.review.Announced
 import it.rekeep.app.review.Heading
 import it.rekeep.app.review.PAGE_PADDING
@@ -77,7 +79,13 @@ import kotlinx.coroutines.withContext
 internal typealias OpenVideo = (media: IndexedMedia) -> ParcelFileDescriptor
 
 @Composable
-internal fun VideoScreen(state: EditorState, session: VideoSession, open: OpenVideo) {
+internal fun VideoScreen(
+    state: EditorState,
+    session: VideoSession,
+    open: OpenVideo,
+    export: ExportState,
+    actions: ExportActions,
+) {
     Box(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding(),
         contentAlignment = Alignment.TopCenter,
@@ -91,21 +99,23 @@ internal fun VideoScreen(state: EditorState, session: VideoSession, open: OpenVi
                 Text(stringResource(R.string.review_back))
             }
             Heading(stringResource(R.string.video_title))
-            when (val step = state.step) {
+            if (export != ExportState.Idle) ExportPanel(export, actions)
+            // The choices of a running export cannot change.
+            if (export !is ExportState.Running) when (val step = state.step) {
                 EditorStep.Reading -> {
                     Announced(stringResource(R.string.video_reading))
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
                 is EditorStep.Unavailable ->
                     Announced(stringResource(if (step.gone) R.string.video_gone else R.string.video_unreadable))
-                is EditorStep.Editing -> Editor(state.media, step, session, open)
+                is EditorStep.Editing -> Editor(state.media, step, session, open, actions)
             }
         }
     }
 }
 
 @Composable
-private fun Editor(media: IndexedMedia, step: EditorStep.Editing, session: VideoSession, open: OpenVideo) {
+private fun Editor(media: IndexedMedia, step: EditorStep.Editing, session: VideoSession, open: OpenVideo, actions: ExportActions) {
     var closed by remember(media, step.info) { mutableStateOf(false) }
     val player = rememberPlayer(media, step.info, open) { closed = true }
     val clip = player?.state?.collectAsState(context = Dispatchers.Main.immediate)?.value ?: ClipState(failed = closed)
@@ -128,8 +138,63 @@ private fun Editor(media: IndexedMedia, step: EditorStep.Editing, session: Video
     }
     Trimming(step, clip, session)
     Qualities(step, session)
+    if (step.changesSomething()) {
+        Action(R.string.export_start) { player?.pause(); actions.start(ExportRequest(media, step.info, step.trim, step.quality)) }
+    } else {
+        DetailText(stringResource(R.string.export_nothing))
+    }
     DetailText(stringResource(R.string.video_original_stays))
-    DetailText(stringResource(R.string.video_not_saved_yet))
+    DetailText(stringResource(if (keepsLocation(LocalContext.current)) R.string.export_location else R.string.export_no_location))
+    DetailText(stringResource(R.string.export_date))
+}
+
+private fun EditorStep.Editing.changesSomething() = trim != info.whole || quality != Quality.ORIGINAL
+
+private fun keepsLocation(context: Context) =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || MediaPermissions.readsLocation(context)
+
+internal class ExportActions(val start: (ExportRequest) -> Unit, val cancel: () -> Unit, val dismiss: () -> Unit)
+
+/** Also on the home screen, because an export goes on without its page. */
+@Composable
+internal fun ExportPanel(state: ExportState, actions: ExportActions) {
+    if (state == ExportState.Idle) return
+    InfoPanel(stringResource(R.string.export_title)) {
+        when (state) {
+            is ExportState.Running -> {
+                // Not the percentage, which TalkBack would read each time.
+                Announced(stringResource(R.string.export_running))
+                val percent = state.percent
+                if (percent == null) LinearProgressIndicator(Modifier.fillMaxWidth()) else {
+                    LinearProgressIndicator({ percent / 100f }, Modifier.fillMaxWidth())
+                    DetailText(stringResource(R.string.export_percent, percent))
+                }
+                DetailText(stringResource(R.string.export_background))
+                SecondaryAction(R.string.export_cancel, actions.cancel)
+            }
+            is ExportState.Done -> {
+                Announced(stringResource(R.string.export_done, sizeText(state.bytes), sizeText(state.originalBytes)))
+                DetailText(stringResource(R.string.export_done_original))
+                SecondaryAction(R.string.export_dismiss, actions.dismiss)
+            }
+            is ExportState.Failed -> {
+                Announced(stringResource(state.problem.text()))
+                DetailText(stringResource(R.string.export_failed))
+                SecondaryAction(R.string.export_dismiss, actions.dismiss)
+            }
+            ExportState.Idle -> Unit
+        }
+    }
+}
+
+@StringRes
+private fun ExportProblem.text(): Int = when (this) {
+    ExportProblem.SOURCE_CHANGED -> R.string.export_source_changed
+    ExportProblem.NO_SPACE -> R.string.export_no_space
+    ExportProblem.UNSUPPORTED -> R.string.export_unsupported
+    ExportProblem.WRONG_RESULT -> R.string.export_wrong
+    ExportProblem.NOT_SAVED -> R.string.export_not_saved
+    ExportProblem.STOPPED -> R.string.export_stopped
 }
 
 /** Null until the file is open. It ends together with the page, and stops when the app leaves the screen. */

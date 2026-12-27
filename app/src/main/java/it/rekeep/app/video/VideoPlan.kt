@@ -63,12 +63,15 @@ private fun even(side: Int, scale: Double) = ((side * scale / 2).roundToInt() * 
 /** Bytes, approximately. Null when the size of the original is not known. */
 fun VideoInfo.estimate(trim: Trim, quality: Quality): Long? {
     if (quality.shortSide == null) return bytes?.let { (it.toDouble() * trim.lengthMs / durationMs).roundToLong() }
-    val video = if ((frameRate ?: 0f) > FAST_FRAMES) quality.bitsPerSecond * 3 / 2 else quality.bitsPerSecond
-    return (video + if (hasAudio) AUDIO_BITS else 0) * trim.lengthMs / 8_000
+    return (bitrate(quality) + if (hasAudio) AUDIO_BITS else 0) * trim.lengthMs / 8_000
 }
 
+/** More images in a second need more data. */
+internal fun VideoInfo.bitrate(quality: Quality): Long =
+    if ((frameRate ?: 0f) > FAST_FRAMES) quality.bitsPerSecond * 3 / 2 else quality.bitsPerSecond
+
 private const val SHORTEST_MS = 1_000L
-private const val AUDIO_BITS = 128_000L
+internal const val AUDIO_BITS = 128_000L
 private const val FAST_FRAMES = 45f
 
 /** A smaller gain is not worth a loss of quality. */
