@@ -1328,19 +1328,19 @@
   {
     "owner": "claude-302-a",
     "developer": "claude-302-a",
-    "reviewer": null,
-    "completedBy": null,
+    "reviewer": "claude-302-r",
+    "completedBy": "claude-302-a",
     "integratedBy": null,
-    "rounds": 1,
+    "rounds": 2,
     "rejections": 1,
-    "updatedAt": "2026-12-27T10:29:19.503Z",
+    "updatedAt": "2026-12-27T10:49:51.641Z",
     "issue": 30,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "96d84a229b24488fb1e4e29908b344c1722d0251",
     "pr": null,
     "checkpoint": null,
     "reason": null,
-    "review": null,
+    "review": "docs/reviews/T-302-r2.md",
     "history": [
       {
         "at": "2026-12-26T23:56:34.818Z",
@@ -1397,9 +1397,18 @@
         "from": "IN_PROGRESS",
         "to": "IN_REVIEW",
         "commit": "96d84a229b24488fb1e4e29908b344c1722d0251"
+      },
+      {
+        "at": "2026-12-27T10:49:51.641Z",
+        "agent": "claude-302-r",
+        "command": "approve",
+        "from": "IN_REVIEW",
+        "to": "APPROVED",
+        "commit": "96d84a229b24488fb1e4e29908b344c1722d0251",
+        "review": "docs/reviews/T-302-r2.md"
       }
     ],
-    "status": "IN_REVIEW",
+    "status": "APPROVED",
     "gated": false,
     "id": "T-302",
     "title": "Cestino Android e ripristino",
