@@ -19,7 +19,8 @@ class ProvenanceTest {
 
     @Test
     fun aFileNameAloneIsUncertain() {
-        for (name in listOf("Screenshot_20260102-101010.png", "Screenshot 2026-01-02.png", "Schermata del 2 gennaio.png")) {
+        for (name in listOf("Screenshot_20260102-101010.png", "Screenshot 2026-01-02.png", "Schermata del 2 gennaio.png",
+            "Copia di Screenshot_2026.png", "Copy of Screenshot_2026.png")) {
             assertEquals(name, Evidence.UNCERTAIN, MediaSignals("Download/", name).screenshot())
             assertEquals(name, Evidence.UNCERTAIN, MediaSignals(null, name).screenshot())
         }

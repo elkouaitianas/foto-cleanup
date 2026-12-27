@@ -357,7 +357,7 @@ jobs:
             # An assumption failure also prints OK. Every method called here must really run.
             if ! tr -d '\r' <<< "$result" | grep -Fx 'OK (1 test)' ||
               grep -Eq 'AssumptionViolated|INSTRUMENTATION_STATUS_CODE: -[34]' <<< "$result"; then
-              "$adb" logcat -d | grep -E 'WM-|ReKeepScanFlow|AndroidRuntime' | tail -n 80 >&2 || true
+              "$adb" logcat -d | grep -E 'WM-|ReKeepScanFlow|AndroidRuntime|WATCHDOG|Fatal signal|system_server' | tail -n 80 >&2 || true
               capture_failure "$method"
               return 1
             fi
@@ -405,6 +405,10 @@ jobs:
             # Whether a tap arrived and what the scan did after it.
             echo "Last tap: ${last_tap:-none}" >&2
             "$adb" logcat -d | grep -E 'WM-WorkerWrapper|WM-SystemJob|ANR in|Displayed |NotificationShade' | tail -n 40 >&2 || true
+            # Which window received the last touches.
+            "$adb" logcat -b events -d | grep -E 'input_interaction|input_focus' | tail -n 20 | cut -c1-300 >&2 || true
+            "$adb" shell dumpsys input | grep -v InputGestureData | grep -E 'MotionEvent|TouchedWindow|FocusedWindow' |
+              tail -n 20 | cut -c1-300 >&2 || true
             return 1
           }
           tap_node() {
@@ -458,32 +462,82 @@ jobs:
           instrument keepsAnOldScan -e expectedPhotos "$photos" -e expectedVideos "$videos"
           instrument findsRealCopies -e expectedCopies 3
           instrument separatesRealCategories -e moved "$moved"
+          # Two of the three copies are marked, and nothing happens to the files. The choices survive the process.
+          instrument reviewsRealCopies -e expectedCopies 3
+          instrument remembersTheReview -e expectedCopies 3
           # The completed scan must survive a new process.
           launch_and_verify 2
           wait_for_node 'Scansione completata' scan-restored
           screenshot scan-complete
 
+          # The review opens from the home screen, and the back key returns there.
+          for attempt in {1..5}; do
+            if find_node 'Duplicati identici'; then break; fi
+            "$adb" shell input swipe 540 1400 540 500 300
+            sleep 1
+          done
+          tap_node 'Duplicati identici' review-duplicates
+          wait_for_node 'Cerca di nuovo' review-result
+          screenshot review-duplicates
+          "$adb" shell input keyevent KEYCODE_BACK
+          wait_for_node 'Scansione completata' review-closed
+
           # It must also survive a restart of the device.
           boot_id() { timeout 10 "$adb" shell cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -d '\r'; }
-          first_boot=$(boot_id)
-          [[ -n "$first_boot" ]]
+          restart_device() {
+            local first_boot this_boot
+            first_boot=$(boot_id)
+            [[ -n "$first_boot" ]] || return 1
+            "$adb" reboot
+            for attempt in {1..150}; do
+              sleep 2
+              this_boot=$(boot_id) || true
+              if [[ -n "$this_boot" && "$this_boot" != "$first_boot" ]] &&
+                [[ $("$adb" shell getprop sys.boot_completed | tr -d '\r') == 1 ]] &&
+                [[ $(media_count images 2>/dev/null) == "$photos" ]]; then
+                return 0
+              fi
+            done
+            return 1
+          }
+          # After a restart the API 37 emulator can stay without a focused window, also in the launcher.
+          # Then no tap reaches any app. Any sign of a fault of ReKeep ends the test at once.
+          touches_reach_app() {
+            for attempt in {1..30}; do
+              focus=$("$adb" shell dumpsys input | tr -d '\r' | grep -E -A2 'FocusedWindows?:' || true)
+              if grep -F "$app/" <<< "$focus" >/dev/null; then return 0; fi
+              sleep 1
+            done
+            return 1
+          }
+          only_the_emulator_failed() {
+            local faults
+            printf 'Focus: %s\n' "$focus" >&2
+            "$adb" logcat -b events -d | grep input_focus | tail -n 10 | cut -c1-300 >&2 || true
+            faults=$("$adb" logcat -b all -d | grep -E "am_(crash|anr|proc_died|kill).*$app|ANR in $app|Process: $app|>>> $app <<<" || true)
+            if [[ -n "$faults" ]]; then
+              cut -c1-300 <<< "$faults" >&2
+              return 1
+            fi
+            [[ $("$adb" shell pidof "$app" | tr -d '\r') == "$app_process" ]] &&
+              grep -Eq 'FocusedWindows?: .*<(none|null)>' <<< "$focus"
+          }
           # A slow emulator can report that System UI does not answer, on top of the app.
           "$adb" shell settings put global hide_error_dialogs 1
-          "$adb" reboot
-          restarted=no
-          for attempt in {1..150}; do
-            sleep 2
-            this_boot=$(boot_id) || true
-            if [[ -n "$this_boot" && "$this_boot" != "$first_boot" ]] &&
-              [[ $("$adb" shell getprop sys.boot_completed | tr -d '\r') == 1 ]] &&
-              [[ $(media_count images 2>/dev/null) == "$photos" ]]; then
-              restarted=yes
+          ready=no
+          for restart in {1..3}; do
+            restart_device
+            unlock_screen
+            launch_and_verify 2
+            app_process=$("$adb" shell pidof "$app" | tr -d '\r')
+            if touches_reach_app; then
+              ready=yes
               break
             fi
+            only_the_emulator_failed
+            echo "::warning::Restart $restart: the emulator gives no window the focus"
           done
-          [[ "$restarted" == yes ]]
-          unlock_screen
-          launch_and_verify 2
+          [[ "$ready" == yes ]]
           wait_for_node 'Scansione completata' scan-after-restart
           wait_for_node "${photos:0:1},${photos:1} foto" totals-after-restart
           screenshot scan-after-restart
@@ -620,6 +674,48 @@ jobs:
             app/build/reports/androidTests/connected/
           if-no-files-found: warn
           retention-days: 7
+
+  removed-card:
+    name: Removed card, API 28
+    if: ${{ !inputs.large_library }}
+    runs-on: ubuntu-latest
+    env:
+      SYSTEM_IMAGE: system-images;android-28;google_apis;x86_64
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Review copies on a card that is removed
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools" "emulator" "$SYSTEM_IMAGE"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/rekeep-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          mkdir -p "$ANDROID_USER_HOME"
+          REKEEP_VERSION_CODE=1 ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
+          sudo chown "$(id -u)" /dev/kvm
+          sudo chmod u+rw /dev/kvm
+          "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name rekeep --package "$SYSTEM_IMAGE" --sdcard 128M <<< no
+          "$ANDROID_HOME/emulator/emulator" -avd rekeep -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'kill "$!" 2>/dev/null || true' EXIT
+          if ! timeout 300 bash -c 'until [[ $(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r") == 1 ]]; do sleep 2; done'; then
+            cat "$RUNNER_TEMP/emulator.log"
+            exit 1
+          fi
+          adb shell wm size 1080x1920
+          adb shell wm density 280
+          adb shell svc power stayon true
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          scripts/removed-card.sh app/build/outputs/apk/debug/app-debug.apk \
+            app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 
   # Started by hand: see docs/testing/T-106.md.
   large-library:

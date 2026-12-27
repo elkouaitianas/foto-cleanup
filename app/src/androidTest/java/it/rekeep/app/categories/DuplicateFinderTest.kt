@@ -16,6 +16,16 @@ import it.rekeep.app.media.MediaSnapshot
 import it.rekeep.app.media.MediaSource
 import it.rekeep.app.permissions.MediaAccess
 import it.rekeep.app.permissions.MediaAccessStatus
+import it.rekeep.app.review.Choice
+import it.rekeep.app.review.Choices
+import it.rekeep.app.review.ReviewCategory
+import it.rekeep.app.review.ReviewMessage
+import it.rekeep.app.review.ReviewResult
+import it.rekeep.app.review.ReviewSession
+import it.rekeep.app.review.ReviewSource
+import it.rekeep.app.review.ReviewStore
+import it.rekeep.app.review.decodeChoices
+import it.rekeep.app.review.encode
 import it.rekeep.app.work.IndexPruner
 import it.rekeep.app.work.IndexScanner
 import it.rekeep.app.work.coverage
@@ -29,7 +39,9 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -74,7 +86,7 @@ class DuplicateFinderTest {
         gallery.photos(1L to bytes(0), 2L to bytes(0), 3L to bytes(9), 4L to bytes(9))
         gallery.unknownSize = setOf(3, 4)
         scan()
-        assertEquals(DuplicateReport(emptyList(), 0, 0, 0, 0, unknownSize = 2, MissingMedia()), finder.find())
+        assertEquals(DuplicateReport(emptyList(), 0, 0, 0, 0, unknownSize = 2, MissingMedia()), finder.find().copy(scans = emptyMap()))
         assertEquals(emptyList<Long>(), gallery.opened)
     }
 
@@ -163,19 +175,73 @@ class DuplicateFinderTest {
     fun earlierGroupsLoseWhatChangedOrLeftTheIndex() = runBlocking {
         gallery.photos(1L to bytes(300), 2L to bytes(300), 3L to bytes(300))
         scan()
-        val groups = finder.find().groups
-        assertEquals(groups, finder.retainCurrent(groups))
+        val report = finder.find()
+        assertEquals(report, finder.recheck(report))
 
         gallery.date = mapOf(3L to 99L)
-        assertEquals(listOf(listOf(1L, 2L)), finder.retainCurrent(groups).map { it.ids() })
+        val two = finder.recheck(report)
+        assertEquals(listOf(listOf(1L, 2L)), ids(two))
+        assertEquals(listOf(2, 1, 0), listOf(two.compared, two.changed, two.alone))
+        gallery.date = mapOf(2L to 99L, 3L to 99L)
+        val none = finder.recheck(report)
+        assertEquals(emptyList<List<Long>>(), ids(none))
+        assertEquals(listOf(0, 2, 1), listOf(none.compared, none.changed, none.alone))
         gallery.date = emptyMap()
 
         // The rows are removed with the access, and stay out when it returns.
         access = NONE
-        assertEquals(emptyList<DuplicateGroup>(), finder.retainCurrent(groups))
+        try {
+            finder.recheck(report)
+            fail("Expected to stop without access")
+        } catch (_: MediaReadException.AccessChanged) {
+        }
         IndexPruner(gallery, dao, { access }, {}).prune()
         access = FULL
-        assertEquals(emptyList<DuplicateGroup>(), finder.retainCurrent(groups))
+        val returned = finder.recheck(report)
+        assertEquals(emptyList<List<Long>>(), ids(returned))
+        assertEquals(MediaKind.entries.toSet(), returned.missing.unfinished.map { it.kind }.toSet())
+    }
+
+    /** An earlier result says again what it leaves out, and does not pass for a complete one. */
+    @Test
+    fun anEarlierResultSaysWhatItLeavesOutNow() = runBlocking {
+        val photos = MediaScope("synthetic", MediaKind.IMAGE)
+        gallery.card = true
+        gallery.photos(1L to bytes(300), 2L to bytes(300))
+        scan()
+        val report = finder.find()
+        assertTrue(finder.recheck(report).missing.isEmpty())
+
+        gallery.photos(1L to bytes(300), 2L to bytes(300), 3L to bytes(300))
+        gallery.generations = mapOf(3L to gallery.generation + 1)
+        val outdated = finder.recheck(report)
+        assertEquals(ids(report), ids(outdated))
+        assertEquals(setOf(photos, photos.copy(volume = "card")), outdated.missing.outdated)
+        // The new scan knows the third copy, but this result does not.
+        scan()
+        assertTrue(photos in finder.recheck(report).missing.unfinished)
+        assertTrue(finder.find().missing.isEmpty())
+
+        val later = finder.find()
+        gallery.card = false
+        val removed = finder.recheck(later)
+        assertEquals(listOf(listOf(1L, 2L, 3L)), ids(removed))
+        assertEquals(3 to setOf("card"), removed.changed to removed.missing.detached)
+
+        // During the check itself.
+        gallery.card = true
+        for (loss in listOf({ gallery.card = false }, { access = MediaAccess(true, false, false, MediaAccessStatus.PARTIAL) })) {
+            var pages = 0
+            gallery.beforePage = { if (++pages == 2) loss() }
+            try {
+                finder.recheck(later)
+                fail("Expected to stop")
+            } catch (_: MediaReadException) {
+            }
+            gallery.beforePage = {}
+            gallery.card = true
+            access = FULL
+        }
     }
 
     /** Android reads a long result in parts, and a scan can add rows between them. */
@@ -252,18 +318,18 @@ class DuplicateFinderTest {
     fun aNewGenerationOrIndexRowMakesAnItemOld() = runBlocking {
         gallery.photos(1L to bytes(300), 2L to bytes(300), 3L to bytes(300))
         scan()
-        val groups = finder.find().groups
+        val report = finder.find()
         gallery.generations = mapOf(2L to 2L)
-        assertEquals(listOf(listOf(1L, 3L)), finder.retainCurrent(groups).map { it.ids() })
+        assertEquals(listOf(listOf(1L, 3L)), ids(finder.recheck(report)))
         gallery.generations = emptyMap()
         for (change in listOf("size = 301", "dateModified = 6", "generation = 2", "kind = 'VIDEO'")) {
             database.openHelper.writableDatabase.execSQL("UPDATE indexed_media SET $change WHERE id = 3")
-            assertEquals(change, listOf(listOf(1L, 2L)), finder.retainCurrent(groups).map { it.ids() })
+            assertEquals(change, listOf(listOf(1L, 2L)), ids(finder.recheck(report)))
             database.openHelper.writableDatabase.execSQL(
                 "UPDATE indexed_media SET size = 300, dateModified = 5, generation = 1, kind = 'IMAGE' WHERE id = 3",
             )
         }
-        assertEquals(groups, finder.retainCurrent(groups))
+        assertEquals(report, finder.recheck(report))
     }
 
     @Test
@@ -419,13 +485,13 @@ class DuplicateFinderTest {
     }
 
     @Test
-    fun retainingFailsWhenMediaStoreDoesNotAnswer() = runBlocking<Unit> {
+    fun recheckingFailsWhenMediaStoreDoesNotAnswer() = runBlocking<Unit> {
         gallery.photos(1L to bytes(300), 2L to bytes(300))
         scan()
-        val groups = finder.find().groups
-        gallery.failItem = MediaReadException.CursorUnavailable()
+        val report = finder.find()
+        gallery.beforePage = { throw MediaReadException.CursorUnavailable() }
         try {
-            finder.retainCurrent(groups)
+            finder.recheck(report)
             fail("Expected to fail")
         } catch (_: MediaReadException.CursorUnavailable) {
         }
@@ -445,6 +511,74 @@ class DuplicateFinderTest {
         assertTrue(job.isCancelled)
         assertTrue("Read $read bytes", read < 1_500_000)
         assertEquals(0, gallery.open)
+    }
+
+    /** With the real check, which dissolves a group of two when one of them changes or is missing. */
+    @Test
+    fun aGroupThatACheckDissolvesStaysProtected() = runBlocking {
+        for (changes in listOf(true, false)) for (newProcess in listOf(true, false)) {
+            val label = "$changes $newProcess"
+            gallery.photos(1L to bytes(300), 2L to bytes(300))
+            scan()
+            val store = Store()
+            var session = ReviewSession(this, Source(), store)
+            session.openAndWait(ReviewCategory.DUPLICATES)
+            assertEquals(label, listOf(listOf(1L, 2L)), session.groups())
+
+            if (changes) gallery.generations = mapOf(1L to gallery.generation + 1) else gallery.hidden = setOf(1L)
+            session.openAndWait(ReviewCategory.DUPLICATES)
+            assertEquals(label, emptyList<List<Long>>(), session.groups())
+            gallery.hidden = emptySet()
+            scan()
+
+            if (newProcess) session = ReviewSession(this, Source(), store)
+            session.openAndWait(ReviewCategory.SCREENSHOTS)
+            val (first, second) = listOf(1L, 2L).map { dao.item("synthetic", it)!! }
+            session.choose(first, Choice.BIN)
+            session.choose(second, Choice.BIN)
+            assertTrue(label, listOf(first, second).any { session.state.value.choices.of(it) == null })
+            assertEquals(label, ReviewMessage.REFUSED_LAST_COPY, session.state.value.message)
+
+            // A new search finds them again, and then one of them can be marked.
+            session.openAndWait(ReviewCategory.DUPLICATES)
+            session.searchAgain()
+            session.awaitResult()
+            assertEquals(label, listOf(listOf(1L, 2L)), session.groups())
+            session.choose(second, Choice.BIN)
+            session.choose(first, Choice.BIN)
+            assertEquals(label, listOf(null, Choice.BIN), listOf(first, second).map(session.state.value.choices::of))
+        }
+    }
+
+    private suspend fun ReviewSession.openAndWait(category: ReviewCategory) {
+        open(category)
+        awaitResult()
+    }
+
+    private suspend fun ReviewSession.awaitResult() = withTimeout(10_000) {
+        state.first { it.result !is ReviewResult.Working }
+        assertTrue("${state.value.result}", state.value.result is ReviewResult.Ready)
+    }
+
+    private fun ReviewSession.groups() = (state.value.result as ReviewResult.Ready).groups.map { group -> group.map { it.id } }
+
+    private inner class Source : ReviewSource {
+        override suspend fun duplicates(onProgress: suspend (Int, Int) -> Unit) = finder.find(onProgress)
+        override suspend fun recheck(report: DuplicateReport) = finder.recheck(report)
+        override suspend fun videos(order: VideoOrder) = error("Not used")
+        override fun epoch() = "epoch"
+
+        /** Every photo that is in the index. */
+        override suspend fun provenance() = ProvenanceReport(
+            dao.collection("synthetic", IndexKind.IMAGE).map { CategoryItem(it, Evidence.PROBABLE) }, emptyList(), 0, 0, MissingMedia(),
+        )
+    }
+
+    /** Goes through the text of the real file. */
+    private class Store : ReviewStore {
+        private var text = ""
+        override suspend fun load(epoch: String) = decodeChoices(text, epoch) ?: Choices()
+        override fun save(epoch: String, choices: Choices) { text = choices.encode(epoch) }
     }
 
     private suspend fun assertReport(groups: List<List<Long>>, unreadable: Int = 0, changed: Int = 0): DuplicateReport {
@@ -480,6 +614,7 @@ class DuplicateFinderTest {
         var generations = emptyMap<Long, Long>()
         var beforeOpen: () -> Unit = {}
         var beforeItem: () -> Unit = {}
+        var beforePage: () -> Unit = {}
         var failItem: MediaReadException? = null
         var afterRead: (Int) -> Unit = {}
         var failClose: Exception? = null
@@ -501,6 +636,7 @@ class DuplicateFinderTest {
             MediaSnapshot("synthetic-version", generation.takeIf { hasGenerations }, access.coverage(scope.kind) ?: throw MediaReadException.AccessChanged())
 
         override fun page(scope: MediaScope, afterId: Long, limit: Int, changedSince: Long?): List<MediaRow> {
+            beforePage()
             if (access.coverage(scope.kind) == null) throw MediaReadException.AccessChanged()
             if (scope.volume !in volumes()) throw MediaReadException.VolumeUnavailable()
             return visible(scope).filter { it.key > afterId }.toSortedMap().entries.map { (id, file) ->

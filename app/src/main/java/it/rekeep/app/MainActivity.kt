@@ -7,8 +7,10 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -60,7 +62,11 @@ import it.rekeep.app.dashboard.canRead
 import it.rekeep.app.permissions.MediaAccess
 import it.rekeep.app.permissions.MediaAccessStatus
 import it.rekeep.app.permissions.MediaPermissions
+import it.rekeep.app.review.ReviewPanel
+import it.rekeep.app.review.ReviewScreen
+import it.rekeep.app.review.ReviewViewModel
 import it.rekeep.app.work.ScanCoordinator
+import it.rekeep.app.work.ScanStatus
 import kotlinx.coroutines.Dispatchers
 
 class MainActivity : ComponentActivity() {
@@ -70,6 +76,7 @@ class MainActivity : ComponentActivity() {
         private set
     private var requestDeclined by mutableStateOf(false)
     private val scans by lazy { ScanCoordinator(this) }
+    private val review by viewModels<ReviewViewModel>()
     private val accessRequest = registerForActivityResult(RequestMultiplePermissions()) {
         refreshMediaAccess()
         // Android can stop showing the dialog after repeated refusals. Settings remains available.
@@ -95,6 +102,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         refreshMediaAccess()
         scans.refreshAccess()
+        review.session.resume()
     }
 
     private fun refreshMediaAccess() {
@@ -113,6 +121,12 @@ class MainActivity : ComponentActivity() {
                 // The Compose test rule would otherwise deliver these states on background threads.
                 val scan by remember { scans.observe() }
                     .collectAsState(initial = null, context = Dispatchers.Main.immediate)
+                val state by review.session.state.collectAsState(context = Dispatchers.Main.immediate)
+                if (state.category != null) {
+                    BackHandler { review.session.back() }
+                    ReviewScreen(state, review.session, review.previews::load)
+                    return@MaterialTheme
+                }
                 HomeScreen(
                     lightTheme = lightTheme,
                     onLightThemeChange = { enabled ->
@@ -122,6 +136,9 @@ class MainActivity : ComponentActivity() {
                     },
                 ) {
                     ScanDashboard(mediaAccess, scan, requestDeclined, scanActions)
+                    if (mediaAccess.canRead && scan?.status == ScanStatus.COMPLETE) {
+                        ReviewPanel(mediaAccess, review.session::open)
+                    }
                 }
             }
         }
