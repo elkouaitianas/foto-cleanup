@@ -78,7 +78,7 @@ class Choices private constructor(
 
     /**
      * Uses the groups of a new search. A file that left its group may now be the only copy, so it is no longer
-     * marked for the bin. Nor is the first file of a group that was marked as a whole before it was known.
+     * marked for the bin. Nor is one file of a group that was marked as a whole before it was known.
      */
     fun withGroups(found: List<List<IndexedMedia>>): Choices =
         Choices(marks.withoutBin(left(found)), found).withCurrent(found.flatten()).withACopyLeft()
@@ -95,7 +95,7 @@ class Choices private constructor(
             val confirmed = group.filter { it.key !in unconfirmed }
             when {
                 confirmed.any { marks[it.key]?.choice != Choice.BIN } -> emptyList()
-                confirmed.isNotEmpty() -> listOf(confirmed.first().key)
+                confirmed.isNotEmpty() -> listOf(confirmed.lasting()!!.key)
                 else -> group.map { it.key }
             }
         }
@@ -128,6 +128,12 @@ class Choices private constructor(
     private fun Map<MediaKey, Mark>.choiceOf(media: IndexedMedia): Choice? =
         this[media.key]?.takeIf { it.choice == Choice.KEEP || it.media.isSameAs(media) }?.choice
 }
+
+/** The memory of the phone is always there, unlike a card. */
+internal fun List<IndexedMedia>.lasting() = firstOrNull { it.volume == PHONE } ?: firstOrNull()
+
+/** MediaStore.VOLUME_EXTERNAL_PRIMARY, which has this name since Android 10. */
+private const val PHONE = "external_primary"
 
 /** The scan token is left out, because every scan changes it. */
 internal fun IndexedMedia.isSameAs(other: IndexedMedia) =

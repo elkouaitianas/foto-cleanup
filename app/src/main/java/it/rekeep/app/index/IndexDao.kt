@@ -72,6 +72,9 @@ abstract class IndexDao {
     """)
     abstract suspend fun sharingSize(volumes: Set<String>, kinds: Set<MediaKind>): List<IndexedMedia>
 
+    @Query("SELECT * FROM indexed_media WHERE volume IN (:volumes) AND size = :size ORDER BY volume, id")
+    abstract suspend fun ofSize(volumes: Set<String>, size: Long): List<IndexedMedia>
+
     @Query("SELECT COUNT(*) FROM indexed_media WHERE volume IN (:volumes) AND kind IN (:kinds) AND size IS NULL")
     abstract suspend fun countUnknownSizes(volumes: Set<String>, kinds: Set<MediaKind>): Int
 

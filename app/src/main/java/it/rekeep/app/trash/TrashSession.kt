@@ -36,6 +36,9 @@ internal interface TrashSource {
     /** Whether the system has a bin. Without it nothing is offered, because deleting would be permanent. */
     val supported: Boolean
 
+    /** Milliseconds that also count while the phone sleeps. */
+    fun now(): Long
+
     /** Whether the files are read with their location. */
     fun readsLocation(): Boolean
 
@@ -44,6 +47,15 @@ internal interface TrashSource {
 
     /** Which of these files changed or went away after they were read. */
     suspend fun changedSince(items: List<IndexedMedia>): Set<IndexedMedia>
+
+    /** Which of these have an identical file in the bin of the system, whoever moved it, or one that cannot be read. */
+    suspend fun withCopyInBin(items: List<IndexedMedia>): Set<MediaKey>
+
+    /** A file of the gallery identical to this one, which is in the bin. */
+    suspend fun copyOf(binned: IndexedMedia): IndexedMedia?
+
+    /** Which of these are in the gallery as they were. Reads no content. */
+    suspend fun intact(items: List<IndexedMedia>): Set<IndexedMedia>
 
     /** Whether the file is as it was and can still be read. */
     suspend fun opens(media: IndexedMedia): Boolean
@@ -93,6 +105,8 @@ data class TrashState(
     val inBin: List<TrashEntry> = emptyList(),
     /** Those [inBin] whose identical file, which had to stay, is now changed or cannot be opened. */
     val atRisk: List<TrashEntry> = emptyList(),
+    /** What ReKeep moved and cannot be seen now, for example because its card is not here. */
+    val away: List<TrashEntry> = emptyList(),
     /** The list was lost. Only the bin of the system still tells what is there. */
     val listLost: Boolean = false,
 )
@@ -116,8 +130,27 @@ internal class TrashSession(
     /** Whether the system dialog was already opened for the current [TrashStep.Asking]. */
     private var launched = false
 
+    /** What the last check read, for the request that it led to. */
+    private var checked: Reading? = null
+
+    /** The marked files that stayed after the last check. The next request begins with the others. */
+    private var stayed = emptySet<MediaKey>()
+
     /** One change of the log at a time. */
     private val turn = Mutex()
+
+    /** Whether the files are being looked at after a return, and whether another return came meanwhile. */
+    private var returning = false
+    private var returned = false
+
+    private var opening: Job? = null
+
+    /** The copies that were opened since the last request of their files, and those that did not open. */
+    private val opened = mutableSetOf<MediaKey>()
+    private val broken = mutableSetOf<MediaKey>()
+
+    /** When another copy of these files in the bin was last searched. */
+    private val searched = mutableMapOf<MediaKey, Long>()
 
     fun open() = mutable.update { it.copy(open = true) }
 
@@ -132,8 +165,8 @@ internal class TrashSession(
     }
 
     /**
-     * Reads all the marked files again and compares each with the identical one that stays. When every file can
-     * go, or the user has already seen which ones stay, the system asks at once.
+     * Reads marked files again, as many as the system receives at once, and compares each with the identical one
+     * that stays. When all of them can go, or the user has already seen which ones stay, the system asks at once.
      */
     fun move() {
         if (!supported || isBusy()) return
@@ -143,19 +176,55 @@ internal class TrashSession(
             failing {
                 val location = source.readsLocation()
                 val choices = marked.choices()
-                val copies = source.copiesOf(choices.marked()) { done, total ->
-                    mutable.update { now ->
-                        if (now.step is TrashStep.Checking) now.copy(step = TrashStep.Checking(done, total)) else now
-                    }
+                val marks = check(choices, location)
+                if (marks.leaving.isEmpty() || (marks.needsAttention && marks != seen)) step(TrashStep.Checked(marks)) else {
+                    stayed = marks.staying.mapTo(mutableSetOf()) { it.first.key }
+                    checked = Reading(source.now(), location, marks.leaving.flatMap { listOfNotNull(it.media, it.copy) })
+                    ask(marks.leaving.map { TrashEntry(it.media, it.copy, Asked.TRASH) })
                 }
-                // The first files can have been read minutes ago.
-                val lost = source.changedSince(copies.groups.flatten() + choices.marked())
-                // Last, because the bin can have changed too. Taking the permission away ends the process.
-                val marks = choices.checked(copies.without(lost), location && source.readsLocation(), reliedOn())
-                if (marks.leaving.isEmpty() || (marks.needsAttention && marks != seen)) {
-                    step(TrashStep.Checked(marks))
-                } else {
-                    ask(marks.leaving.take(MAX_ITEMS).map { TrashEntry(it.media, it.copy, Asked.TRASH) })
+            }
+        }
+    }
+
+    /** Goes on past the files that all stay, until something can go. */
+    private suspend fun check(choices: Choices, location: Boolean): CheckedMarks {
+        val order = choices.marked().sortedWith(compareBy({ it.key in stayed }, { -(it.size ?: 0) }))
+        val read = mutableListOf<Pair<List<IndexedMedia>, Copies>>()
+        val alone = mutableSetOf<MediaKey>()
+        val binned = reliedOn(order).toMutableSet()
+        for (some in order.chunked(MAX_ITEMS)) {
+            val copies = source.copiesOf(some) { done, total ->
+                mutable.update { now ->
+                    if (now.step is TrashStep.Checking) now.copy(step = TrashStep.Checking(done, total)) else now
+                }
+            }
+            read += some to copies
+            val leaving = choices.checked(copies, location, binned, some).leaving
+            val without = leaving.filter { it.copy == null }.map { it.media }
+            val inBin = source.withCopyInBin(without)
+            without.mapTo(alone) { it.key }
+            binned += inBin
+            if (leaving.any { it.media.key !in inBin }) break
+        }
+        // The first files can have been read minutes ago.
+        val lost = source.changedSince(read.flatMap { (some, copies) -> some + copies.groups.flatten() })
+        // Last, because the bin can have changed too. Taking the permission away ends the process.
+        val relied = reliedOn(order, read.flatMapTo(mutableSetOf()) { (_, copies) -> copies.unreadable.map { it.key } }) + binned
+        val reads = location && source.readsLocation()
+        return read.map { (some, copies) -> choices.checked(copies.without(lost), reads, relied, some) }
+            .fold(CheckedMarks(emptyList(), emptyList())) { all, some -> all + some }
+            .stayingUnless(alone)
+    }
+
+    /** Forgets files that the user no longer expects to see again. The ones that stayed in their place are free. */
+    fun forget(entries: List<TrashEntry>) {
+        if (isBusy()) return
+        val keys = entries.mapTo(mutableSetOf()) { it.media.key }
+        scope.launch {
+            failing {
+                turn.withLock {
+                    log.load()?.let { known -> log.save(known.filter { it.media.key !in keys }) }
+                    mutable.update { now -> now.copy(away = now.away.filter { it.media.key !in keys }) }
                 }
             }
         }
@@ -174,11 +243,21 @@ internal class TrashSession(
         }
     }
 
-    /** The files that stayed in place of others that are still in the bin. */
-    private suspend fun reliedOn(): Set<MediaKey> {
+    /**
+     * Which of the [items] stayed in place of others that are still in the bin, or can be identical to those.
+     * The [unreadable] files take no place.
+     */
+    private suspend fun reliedOn(items: List<IndexedMedia>, unreadable: Set<MediaKey> = emptySet()): Set<MediaKey> {
         val entries = log.load().orEmpty()
         val places = source.places(entries.map { it.media })
-        return entries.filter { places[it.media.key] in IN_BIN }.mapNotNullTo(mutableSetOf()) { it.copy?.key }
+        // After a change it is no longer the copy, and only its content tells.
+        fun IndexedMedia.version() = Triple(key, size, dateModified)
+        val stayed = entries.filter { places[it.media.key] in IN_BIN }.mapNotNullTo(mutableSetOf()) { it.copy?.version() }
+        // What cannot be seen cannot be compared. While its copy is intact, no other one is needed.
+        val away = entries.filter { places[it.media.key] == Place.AWAY }
+        val intact = source.intact(away.mapNotNull { it.copy }.distinct()).filterNot { it.key in unreadable }.toSet()
+        val sizes = away.filter { it.copy == null || it.copy !in intact }.mapTo(mutableSetOf()) { it.media.size }
+        return items.filter { it.version() in stayed || it.size in sizes }.mapTo(mutableSetOf()) { it.key }
     }
 
     /** Writes first what is about to be asked: the process can end while the system dialog is open. */
@@ -218,18 +297,40 @@ internal class TrashSession(
     fun resume() {
         val waiting = state.value.step as? TrashStep.Asking
         if (waiting != null && !launched) {
-            // The app left the screen before the dialog, and the last check may be old.
+            // The app left the screen before the dialog.
             step(TrashStep.Idle)
-            if (waiting.asked == Asked.TRASH) move()
+            if (waiting.asked == Asked.TRASH) goOn(waiting)
         }
         if (!supported) return
+        returned = true
+        if (returning) return
+        returning = true
         scope.launch {
             try {
-                settle(closed = false)
+                while (returned) {
+                    returned = false
+                    settle(closed = false)
+                }
             } catch (stop: CancellationException) {
                 throw stop
             } catch (_: Exception) {
                 // Nothing is lost: the list is read again on the next return.
+            } finally {
+                returning = false
+            }
+        }
+    }
+
+    /** For a short time it is enough that nothing changed. Then the files are read again. */
+    private fun goOn(waiting: TrashStep.Asking) {
+        val last = checked
+        if (last == null || source.now() - last.at > MAX_WAIT || last.location != source.readsLocation()) return move()
+        step(TrashStep.Checking())
+        checking = scope.launch {
+            failing {
+                val changed = source.changedSince(last.files).isNotEmpty()
+                step(if (changed) TrashStep.Idle else waiting)
+                if (changed) move()
             }
         }
     }
@@ -259,10 +360,21 @@ internal class TrashSession(
         }
         // After what it causes, so that everything above is repeated if the process ends before.
         if (left != entries) log.save(left)
+        moved.forEach { entry -> entry.copy?.let { opened -= it.key } }
         val inBin = left.filter { it.place() == Place.BIN || it.place() == Place.BIN_CHANGED }
-        val opens = inBin.mapNotNull { it.copy }.distinctBy { it.key }.associate { it.key to source.opens(it) }
-        val atRisk = inBin.filter { it.copy != null && (it.place() == Place.BIN_CHANGED || opens[it.copy.key] != true) }
-        mutable.update { it.copy(inBin = inBin, atRisk = atRisk, listLost = saved == null) }
+        val copies = inBin.mapNotNull { it.copy }.distinct()
+        val intact = source.intact(copies)
+        val replaced = inBin.filter { it.place() == Place.BIN_CHANGED }.mapTo(mutableSetOf()) { it.media.key }
+        fun atRisk() = inBin.filter { entry ->
+            entry.copy != null &&
+                (entry.media.key in replaced || entry.copy !in intact || entry.copy.key in broken)
+        }
+        mutable.update {
+            it.copy(
+                inBin = inBin, atRisk = atRisk(), away = left.filter { entry -> entry.place() == Place.AWAY },
+                listLost = it.listLost || saved == null,
+            )
+        }
         // The last request is at the end. Something of an earlier one can still wait, for example for its card.
         val answered = if (closed) entries.lastOrNull { it.asked != null }?.asked else null
         when {
@@ -275,6 +387,45 @@ internal class TrashSession(
                 entries.asked(Asked.RESTORE, Place.AWAY, Place.GONE).size,
             ))
             closed && state.value.step == TrashStep.Verifying -> step(TrashStep.Idle)
+        }
+        opening?.cancel()
+        opening = scope.launch {
+            try {
+                open(copies.filter { it in intact && (it.key !in opened || it.key in broken) })
+                mutable.update { it.copy(atRisk = atRisk()) }
+                if (source.readsLocation()) {
+                    atRisk().filter { it.media.key !in replaced && isToSearch(it) }.chunked(SEARCHES).forEach { replace(it) }
+                }
+            } catch (stop: CancellationException) {
+                throw stop
+            } catch (_: Exception) {
+                // The warning stays as it is until the next return.
+            }
+        }
+    }
+
+    /** Whoever asked does not wait for this. The outcome is already on screen. */
+    private suspend fun open(copies: List<IndexedMedia>) = copies.forEach { copy ->
+        if (source.opens(copy)) broken -= copy.key else broken += copy.key
+        opened += copy.key
+    }
+
+    /** Without a result, the next returns do not repeat a long search at once. */
+    private fun isToSearch(entry: TrashEntry) = searched[entry.media.key].let { it == null || source.now() - it > MAX_WAIT }
+
+    /** Another identical file can take the place of the one that was lost. */
+    private suspend fun replace(atRisk: List<TrashEntry>) {
+        val found = atRisk.mapNotNull { entry -> source.copyOf(entry.media)?.let { entry.media.key to it } }.toMap()
+        if (found.isNotEmpty()) turn.withLock {
+            log.load()?.let { known -> log.save(known.map { it.copy(copy = found[it.media.key] ?: it.copy) }) }
+        }
+        // Not before, because a return can stop the search and lose what it found.
+        atRisk.forEach { searched[it.media.key] = source.now() }
+        mutable.update { now ->
+            now.copy(
+                inBin = now.inBin.map { it.copy(copy = found[it.media.key] ?: it.copy) },
+                atRisk = now.atRisk.filter { it.media.key !in found },
+            )
         }
     }
 
@@ -311,9 +462,17 @@ internal class TrashSession(
         step(TrashStep.Failed(asked))
     }
 
+    private class Reading(val at: Long, val location: Boolean, val files: List<IndexedMedia>)
+
     internal companion object {
         /** The system receives all the addresses in one message, of limited size. */
         const val MAX_ITEMS = 500
+
+        /** How long a check is still good for a dialog that did not open yet, and a search without a result. */
+        const val MAX_WAIT = 5 * 60_000L
+
+        /** Lost copies to look for before writing what was found. */
+        private const val SEARCHES = 20
         val IN_BIN = setOf(Place.BIN, Place.BIN_CHANGED, Place.AWAY)
     }
 }

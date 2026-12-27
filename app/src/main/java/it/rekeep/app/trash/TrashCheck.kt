@@ -7,6 +7,7 @@ import it.rekeep.app.review.Choice
 import it.rekeep.app.review.Choices
 import it.rekeep.app.review.MediaKey
 import it.rekeep.app.review.key
+import it.rekeep.app.review.lasting
 
 /** Why a marked file stays where it is. */
 enum class StayReason {
@@ -25,7 +26,7 @@ enum class StayReason {
     /** It looks like a copy, or can be one, but the system hides whether only one of them has the location. */
     LOCATION,
 
-    /** An identical file went to the bin because this one stayed. */
+    /** An identical file is in the bin, or can be, and no other copy is left. */
     COPY_IN_BIN,
 }
 
@@ -37,32 +38,56 @@ data class CheckedMarks(
     val staying: List<Pair<IndexedMedia, StayReason>>,
     /** Where a file that seems to have no copy can still have one. */
     val missing: MissingMedia = MissingMedia(),
+    /** How many [leaving] have no known copy, while a file that can be one could not be read. */
+    val unsure: Int = 0,
 ) {
     /** Whether the user has to know something before the system asks. */
-    val needsAttention get() = leaving.isEmpty() || staying.isNotEmpty() || !missing.isEmpty()
+    val needsAttention get() = leaving.isEmpty() || staying.isNotEmpty() || !missing.isEmpty() || unsure > 0
+
+    /** What was checked in more than one part. */
+    operator fun plus(other: CheckedMarks) = CheckedMarks(
+        leaving + other.leaving, staying + other.staying,
+        MissingMedia(
+            missing.unfinished + other.missing.unfinished, missing.outdated + other.missing.outdated,
+            missing.denied + other.missing.denied, missing.selected + other.missing.selected,
+            missing.detached + other.missing.detached,
+        ),
+        unsure + other.unsure,
+    )
+
+    /** Keeps the files that seemed to have a copy during the reading, and now do not, for any other reason. */
+    fun stayingUnless(alone: Set<MediaKey>): CheckedMarks {
+        val (surprise, rest) = leaving.partition { it.copy == null && it.media.key !in alone }
+        return copy(leaving = rest, staying = staying + surprise.map { it.media to StayReason.NO_COPY })
+    }
 }
 
 internal fun Choices.marked(): List<IndexedMedia> =
     marks.values.filter { it.choice == Choice.BIN }.map { it.media }
 
 /**
- * What can go to the bin of all that is marked, given the files as they were just read. [relied] are the files
- * that stayed in place of others that are still in the bin.
+ * What can go to the bin of these marked [items], given the files as they were just read. [relied] are the files
+ * of which an identical one is still in the bin.
  */
-internal fun Choices.checked(copies: Copies, readsLocation: Boolean, relied: Set<MediaKey> = emptySet()): CheckedMarks {
-    val marked = marked()
-    val keys = marked.mapTo(mutableSetOf()) { it.key }
+internal fun Choices.checked(
+    copies: Copies,
+    readsLocation: Boolean,
+    relied: Set<MediaKey> = emptySet(),
+    items: List<IndexedMedia> = marked(),
+): CheckedMarks {
+    val keys = marked().mapTo(mutableSetOf()) { it.key }
+    val unknown = (copies.changed + copies.unreadable).mapTo(mutableSetOf()) { it.size }
     val changed = copies.changed.mapTo(mutableSetOf()) { it.key }
     val unreadable = copies.unreadable.mapTo(mutableSetOf()) { it.key }
     val groupOf = copies.groups.flatMap { group -> group.map { it.key to group } }.toMap()
     val leaving = mutableListOf<Leaving>()
     val staying = mutableListOf<Pair<IndexedMedia, StayReason>>()
-    for (media in marked) {
+    for (media in items) {
         val group = groupOf[media.key]
         // Only a file that is not marked can stay in place of the others. Without one, the first marked file stays.
         val copy = group?.let { files ->
-            files.filter { it.key !in keys }.let { free -> free.firstOrNull { of(it) == Choice.KEEP } ?: free.firstOrNull() }
-                ?: files.first()
+            files.filter { it.key !in keys }.let { free -> free.firstOrNull { of(it) == Choice.KEEP } ?: free.lasting() }
+                ?: files.lasting()
         }
         val reason = when {
             media.key in changed -> StayReason.CHANGED
@@ -70,7 +95,7 @@ internal fun Choices.checked(copies: Copies, readsLocation: Boolean, relied: Set
             copy == null -> when {
                 hasCopies(media) -> StayReason.NO_COPY
                 media.key in relied -> StayReason.COPY_IN_BIN
-                !readsLocation && copies.canHideOneOf(media) -> StayReason.LOCATION
+                !readsLocation && (!copies.missing.isEmpty() || media.mayBeAmong(unknown)) -> StayReason.LOCATION
                 else -> null
             }
             !readsLocation -> StayReason.LOCATION
@@ -80,9 +105,10 @@ internal fun Choices.checked(copies: Copies, readsLocation: Boolean, relied: Set
         }
         if (reason == null) leaving += Leaving(media, copy) else staying += media to reason
     }
-    return CheckedMarks(leaving, staying, copies.missing)
+    return CheckedMarks(
+        leaving, staying, copies.missing, unsure = leaving.count { it.copy == null && it.media.mayBeAmong(unknown) },
+    )
 }
 
-/** Whether a copy of [media] can be among the files that were not compared. */
-private fun Copies.canHideOneOf(media: IndexedMedia) =
-    !missing.isEmpty() || (changed + unreadable).any { it.size == null || it.size == media.size }
+/** Whether a copy of this file can be among others of these sizes. */
+private fun IndexedMedia.mayBeAmong(sizes: Set<Long?>) = null in sizes || size in sizes

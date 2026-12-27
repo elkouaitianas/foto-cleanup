@@ -242,9 +242,10 @@ internal class ReviewSession(
         say(if (protect) ReviewMessage.KEPT else ReviewMessage.CLEARED)
     }
 
-    /** Removes the marks for the bin in every category. */
-    fun unmarkAll() {
-        val marked = state.value.choices.marked()
+    /** Removes the marks for the bin of these files, in every category. */
+    fun unmark(items: List<IndexedMedia>) {
+        val keys = items.mapTo(mutableSetOf()) { it.key }
+        val marked = state.value.choices.marked().filter { it.key in keys }
         if (marked.isNotEmpty()) change(marked, null)
     }
 

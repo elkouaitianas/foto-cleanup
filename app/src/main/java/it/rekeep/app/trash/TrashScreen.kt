@@ -19,9 +19,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -64,10 +66,11 @@ internal fun TrashScreen(
     marked: List<IndexedMedia>,
     session: TrashSession,
     location: LocationAccess,
-    unmark: () -> Unit,
+    unmark: (List<IndexedMedia>) -> Unit,
     preview: LoadPreview,
 ) {
     BackHandler { session.close() }
+    if (state.step is TrashStep.Checking) KeepScreenOn()
     Box(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding(),
         contentAlignment = Alignment.TopCenter,
@@ -87,6 +90,7 @@ internal fun TrashScreen(
                         Step(state.step)
                         if (state.step.isAtRest()) {
                             AtRisk(state, session)
+                            Away(state, session)
                             Marks(marked, state.step, session, location, unmark)
                         }
                     }
@@ -106,6 +110,16 @@ internal fun TrashScreen(
                 }
             }
         }
+    }
+}
+
+/** Long videos take longer to read than the screen stays on, and the system asks only while ReKeep is visible. */
+@Composable
+private fun KeepScreenOn() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
     }
 }
 
@@ -161,16 +175,28 @@ private fun AtRisk(state: TrashState, session: TrashSession) {
     }
 }
 
+/** Without this a lost card would hold the copy that stayed forever. */
+@Composable
+private fun Away(state: TrashState, session: TrashSession) {
+    if (state.away.isNotEmpty()) InfoPanel(stringResource(R.string.bin_away_title)) {
+        DetailText(countText(R.plurals.bin_away, state.away.size.toLong()))
+        DetailText(stringResource(R.string.bin_forget_hint))
+        SecondaryAction(R.string.bin_forget) { session.forget(state.away) }
+    }
+}
+
 @Composable
 private fun Checked(marks: CheckedMarks) {
     val leaving = marks.leaving
     Announced(
         if (leaving.isEmpty()) stringResource(R.string.bin_nothing)
-        else pluralStringResource(R.plurals.bin_ready, leaving.size, leaving.size, sizeText(leaving.sumOf { it.media.size ?: 0 })),
+        else pluralStringResource(R.plurals.bin_ready, leaving.size, leaving.size, sizeText(leaving.sumOf { it.media.size ?: 0 })) +
+            "\n" + stringResource(R.string.bin_not_asked),
     )
     val missing = missingTexts(marks.missing)
-    if (missing.isNotEmpty()) InfoPanel(stringResource(R.string.bin_incomplete_title)) {
-        DetailText(stringResource(R.string.bin_incomplete))
+    if (missing.isNotEmpty() || marks.unsure > 0) InfoPanel(stringResource(R.string.bin_incomplete_title)) {
+        if (missing.isNotEmpty()) DetailText(stringResource(R.string.bin_incomplete))
+        if (marks.unsure > 0) DetailText(countText(R.plurals.bin_unsure, marks.unsure.toLong()))
         missing.forEach { DetailText(stringResource(it)) }
     }
     if (marks.staying.isEmpty()) return
@@ -186,7 +212,7 @@ private fun Marks(
     step: TrashStep,
     session: TrashSession,
     location: LocationAccess,
-    unmark: () -> Unit,
+    unmark: (List<IndexedMedia>) -> Unit,
 ) {
     if (marked.isEmpty()) {
         DetailText(stringResource(R.string.bin_no_marks))
@@ -203,9 +229,14 @@ private fun Marks(
     if (marked.size > TrashSession.MAX_ITEMS) Batches()
     val ready = (step as? TrashStep.Checked)?.marks?.leaving?.isNotEmpty() == true
     Action(if (ready) R.string.bin_move_rest else R.string.bin_move, session::move)
+    val staying = (step as? TrashStep.Checked)?.marks?.staying.orEmpty().map { it.first }
+    if (staying.isNotEmpty()) SecondaryAction(R.string.bin_unmark_staying) {
+        session.forgetCheck()
+        unmark(staying)
+    }
     SecondaryAction(R.string.bin_unmark) {
         session.forgetCheck()
-        unmark()
+        unmark(marked)
     }
 }
 
