@@ -1,6 +1,8 @@
 package it.rekeep.app.video
 
+import android.graphics.Matrix
 import android.graphics.SurfaceTexture
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.view.Surface
 import android.view.TextureView
@@ -167,7 +169,7 @@ private fun Images(info: VideoInfo, player: ClipPlayer?) {
     Box(Modifier.fillMaxWidth().heightIn(max = 360.dp), Alignment.Center) {
         if (player != null) key(player) { AndroidView(
             factory = { context ->
-                TextureView(context).apply { surfaceTextureListener = SurfaceTo(player) }
+                TextureView(context).apply { surfaceTextureListener = SurfaceTo(player, this, info.rotation) }
             },
             modifier = Modifier.aspectRatio(info.width.toFloat() / info.height, matchHeightConstraintsFirst = info.height > info.width)
                 .semantics { contentDescription = description },
@@ -175,7 +177,11 @@ private fun Images(info: VideoInfo, player: ClipPlayer?) {
     }
 }
 
-private class SurfaceTo(private val player: ClipPlayer) : TextureView.SurfaceTextureListener {
+private class SurfaceTo(
+    private val player: ClipPlayer,
+    private val view: TextureView,
+    private val rotation: Int,
+) : TextureView.SurfaceTextureListener {
     private var surface: Surface? = null
 
     override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
@@ -189,9 +195,29 @@ private class SurfaceTo(private val player: ClipPlayer) : TextureView.SurfaceTex
         return true
     }
 
-    override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = Unit
+    override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = turnIfForgotten(texture)
 
-    override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
+    override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {
+        turnIfForgotten(texture)
+        // The image can still be on its way to the screen, and it can be the only one.
+        if (forgets) view.postDelayed({ if (view.surfaceTexture === texture) turnIfForgotten(texture) }, SETTLE_MS)
+    }
+
+    /** Android 8.0 loses the rotation when it decodes without hardware. Android 8.1 does not. */
+    private val forgets = Build.VERSION.SDK_INT == Build.VERSION_CODES.O && rotation != 0
+
+    private fun turnIfForgotten(texture: SurfaceTexture) {
+        if (!forgets) return
+        val matrix = FloatArray(16).also(texture::getTransformMatrix)
+        // An image as it is in the file is only upside down. Before the first one nothing is.
+        if (matrix[0] < 0.5f || matrix[5] > -0.5f) return
+        val width = view.width.toFloat()
+        val height = view.height.toFloat()
+        view.setTransform(Matrix().apply {
+            setRotate(rotation.toFloat(), width / 2, height / 2)
+            if (rotation % 180 != 0) postScale(width / height, height / width, width / 2, height / 2)
+        })
+    }
 }
 
 /** The buttons do the same as the slider, one step at a time and with TalkBack. */
@@ -281,4 +307,5 @@ internal fun timeText(ms: Long, locale: Locale = Locale.getDefault()): String {
 
 private const val STEP_MS = 1_000L
 private const val TICK_MS = 50L
+private const val SETTLE_MS = 200L
 internal const val EDITOR_TAG = "video-editor"

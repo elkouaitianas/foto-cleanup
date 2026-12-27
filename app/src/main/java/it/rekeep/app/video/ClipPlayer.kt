@@ -47,8 +47,8 @@ internal class ClipPlayer(context: Context, private val file: ParcelFileDescript
     private var ended = false
 
     /**
-     * Each surface has its own player, prepared only when the surface is there. With a surface that comes
-     * later Android 8 forgets that the video has to be turned.
+     * Each surface has its own player, prepared only when the surface is there. When a surface comes later,
+     * the software decoders of Android 8 forget that the video has to be turned.
      */
     fun setSurface(surface: Surface?) {
         if (ended) return

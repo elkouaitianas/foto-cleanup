@@ -74,6 +74,7 @@ class VideoScreenTest {
         assertEquals(240 to 320, info.width to info.height)
         assertTrue("$info", abs(info.durationMs - 4_000) < 150)
         assertTrue(info.hasAudio)
+        assertEquals(90, info.rotation)
         assertEquals(video.size, info.bytes)
     }
 

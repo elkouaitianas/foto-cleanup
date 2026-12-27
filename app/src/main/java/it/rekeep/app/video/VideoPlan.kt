@@ -12,6 +12,8 @@ data class VideoInfo(
     val hasAudio: Boolean = true,
     /** Null when the file does not say it. */
     val frameRate: Float? = null,
+    /** Clockwise degrees from the images in the file to those on screen. */
+    val rotation: Int = 0,
 ) {
     val whole get() = Trim(0, durationMs)
 

@@ -60,7 +60,8 @@ internal fun videoInfo(file: FileDescriptor, bytes: Long?): VideoInfo? {
         val duration = number(MediaMetadataRetriever.METADATA_KEY_DURATION) ?: return null
         val width = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toInt() ?: return null
         val height = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toInt() ?: return null
-        val turned = (number(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) ?: 0) % 180 != 0L
+        val rotation = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toInt() ?: 0
+        val turned = rotation % 180 != 0
         return VideoInfo(
             durationMs = duration,
             width = if (turned) height else width,
@@ -68,6 +69,7 @@ internal fun videoInfo(file: FileDescriptor, bytes: Long?): VideoInfo? {
             bytes = bytes?.takeIf { it > 0 },
             hasAudio = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) != null,
             frameRate = frameRate(file),
+            rotation = rotation,
         )
     } finally {
         retriever.release()
