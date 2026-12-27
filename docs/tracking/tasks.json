@@ -1443,10 +1443,10 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-27T12:24:38.713Z",
+    "updatedAt": "2026-12-27T12:31:18.924Z",
     "issue": 32,
     "branch": "claude/t-303-verifica-m3",
-    "commit": null,
+    "commit": "7e9a8401436aeb3aaeb8d0cecc28865efb011940",
     "pr": null,
     "checkpoint": "Prove locali superate; percorso completo, sequenze casuali e prove mirate in corso",
     "reason": null,
@@ -1482,9 +1482,17 @@
         "from": "IN_PROGRESS",
         "to": "IN_PROGRESS",
         "checkpoint": "Prove locali superate; percorso completo, sequenze casuali e prove mirate in corso"
+      },
+      {
+        "at": "2026-12-27T12:31:18.924Z",
+        "agent": "claude-303-r",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "7e9a8401436aeb3aaeb8d0cecc28865efb011940"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-303",
     "title": "Verifica revisione M3",
