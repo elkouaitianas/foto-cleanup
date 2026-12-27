@@ -1328,19 +1328,19 @@
   {
     "owner": "claude-302-a",
     "developer": "claude-302-a",
-    "reviewer": "claude-302-r",
+    "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 1,
     "rejections": 1,
-    "updatedAt": "2026-12-27T09:55:39.937Z",
+    "updatedAt": "2026-12-27T10:29:19.503Z",
     "issue": 30,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": "db79d035b9c625937f4489de6c909d9c8c56664d",
+    "commit": "96d84a229b24488fb1e4e29908b344c1722d0251",
     "pr": null,
     "checkpoint": null,
-    "reason": "B1-B4: copia garante spostabile in seguito, esito sconosciuto, istruzioni di prova, suite",
-    "review": "docs/reviews/T-302-r1.md",
+    "reason": null,
+    "review": null,
     "history": [
       {
         "at": "2026-12-26T23:56:34.818Z",
@@ -1389,9 +1389,17 @@
         "to": "IN_PROGRESS",
         "commit": "db79d035b9c625937f4489de6c909d9c8c56664d",
         "review": "docs/reviews/T-302-r1.md"
+      },
+      {
+        "at": "2026-12-27T10:29:19.503Z",
+        "agent": "claude-302-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "96d84a229b24488fb1e4e29908b344c1722d0251"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-302",
     "title": "Cestino Android e ripristino",
