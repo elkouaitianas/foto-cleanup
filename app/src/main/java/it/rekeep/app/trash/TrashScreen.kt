@@ -115,7 +115,7 @@ internal fun TrashScreen(
 
 /** Long videos take longer to read than the screen stays on, and the system asks only while ReKeep is visible. */
 @Composable
-private fun KeepScreenOn() {
+internal fun KeepScreenOn() {
     val view = LocalView.current
     DisposableEffect(view) {
         view.keepScreenOn = true

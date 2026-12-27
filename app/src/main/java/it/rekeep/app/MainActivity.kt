@@ -78,6 +78,8 @@ import it.rekeep.app.trash.TrashScreen
 import it.rekeep.app.trash.TrashStep
 import it.rekeep.app.trash.marked
 import it.rekeep.app.trash.trashRequest
+import it.rekeep.app.video.VideoScreen
+import it.rekeep.app.video.openVideo
 import it.rekeep.app.work.ScanCoordinator
 import it.rekeep.app.work.ScanStatus
 import kotlinx.coroutines.Dispatchers
@@ -125,6 +127,7 @@ class MainActivity : ComponentActivity() {
         scans.refreshAccess()
         review.session.resume()
         review.trash.resume()
+        review.video.resume()
     }
 
     /** Only while ReKeep is on screen. The files were just read again. */
@@ -162,6 +165,7 @@ class MainActivity : ComponentActivity() {
                     .collectAsState(initial = null, context = Dispatchers.Main.immediate)
                 val state by review.session.state.collectAsState(context = Dispatchers.Main.immediate)
                 val trash by review.trash.state.collectAsState(context = Dispatchers.Main.immediate)
+                val video by review.video.state.collectAsState(context = Dispatchers.Main.immediate)
                 val marked = remember(state.choices) { state.choices.marked() }
                 if (trash.open) {
                     val location = LocationAccess(
@@ -170,9 +174,14 @@ class MainActivity : ComponentActivity() {
                     TrashScreen(trash, marked, review.trash, location, review.session::unmark, review.previews::load)
                     return@MaterialTheme
                 }
+                video?.let { editing ->
+                    BackHandler { review.video.close() }
+                    VideoScreen(editing, review.video, ::openVideo)
+                    return@MaterialTheme
+                }
                 if (state.category != null) {
                     BackHandler { review.session.back() }
-                    ReviewScreen(state, review.session, review.previews::load, review.trash::open)
+                    ReviewScreen(state, review.session, review.previews::load, review.trash::open, review.video::open)
                     return@MaterialTheme
                 }
                 HomeScreen(

@@ -2,6 +2,10 @@
 [Dashboard task](https://github.com/elkouaitianas/foto-cleanup/blob/coordination/state/docs/TASK_BOARD.md) · [Coordinamento](docs/AGENT_COORDINATION.md) · [Specifiche e dipendenze](docs/REQUIREMENTS_TRACEABILITY.md)
 
 
+## M7 · Editor video
+
+Dalla revisione, la scheda di un video apre **Taglia o riduci questo video**. La pagina mostra solo la parte scelta, con un cursore e con pulsanti che fanno le stesse cose, e propone le qualità che riducono davvero quel video, ciascuna con una stima della dimensione. Il file originale viene solo letto. Il salvataggio di un nuovo file arriva con T-702: finché manca, la pagina lo dice. Prova sul telefono: [docs/testing/T-701.md](docs/testing/T-701.md).
+
 ## M3 · Revisione
 
 A scansione completata la schermata iniziale apre quattro categorie: duplicati identici, screenshot, WhatsApp e video. Ogni elemento si può conservare o segnare per il cestino, dalla griglia o uno alla volta, con uno swipe o con i pulsanti. Nulla è scelto in anticipo, un elemento conservato è protetto e in ogni gruppo di duplicati una copia non può essere segnata. Da Android 11 la pagina **Cestino** sposta i file segnati nel cestino di Android e li ripristina, sempre dopo la conferma di sistema. Prima ReKeep rilegge i file e confronta ogni duplicato con la copia che resta. Con `ACCESS_MEDIA_LOCATION` confronta anche la posizione. Senza quel permesso restano dove sono i duplicati e i file che possono avere una copia non confrontata. Un file senza altre copie resta dov’è finché nel cestino di Android ce n’è uno identico, chiunque l’abbia spostato. L’elenco dei file spostati resta sul dispositivo, senza nomi né percorsi, anche se l’accesso viene ristretto: serve per ripristinarli. Prima di Android 11 non c’è un cestino di sistema e nessun file viene spostato. ReKeep non elimina mai in modo definitivo. Le scelte restano sul dispositivo, fuori dai backup, e si azzerano se l’accesso a foto e video viene ristretto. Prova con TalkBack: [docs/testing/T-301.md](docs/testing/T-301.md).

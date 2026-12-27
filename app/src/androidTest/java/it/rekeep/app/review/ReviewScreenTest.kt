@@ -81,6 +81,7 @@ class ReviewScreenTest {
     private val source = Source()
     private lateinit var session: ReviewSession
     private var fontScale by mutableStateOf(1f)
+    private val edited = mutableListOf<IndexedMedia>()
     private var narrow by mutableStateOf(false)
 
     @Before
@@ -100,12 +101,22 @@ class ReviewScreenTest {
                                 // The last one has no preview.
                                 if (media.id == 5L) null else Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
                             }
-                            ReviewScreen(state, session, preview) {}
+                            ReviewScreen(state, session, preview, {}) { edited += it }
                         }
                     }
                 }
             }
         }
+    }
+
+    @Test
+    fun onlyAVideoCanBeEdited() {
+        show(0)
+        compose.onNodeWithText(compose.activity.getString(R.string.video_edit)).assertDoesNotExist()
+        show(4)
+        compose.onNodeWithText(compose.activity.getString(R.string.video_edit)).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(5L), edited.map { it.id })
     }
 
     @Test

@@ -110,7 +110,13 @@ internal fun ReviewPanel(access: MediaAccess, open: (ReviewCategory) -> Unit) {
 }
 
 @Composable
-internal fun ReviewScreen(state: ReviewState, session: ReviewSession, preview: LoadPreview, openBin: () -> Unit) {
+internal fun ReviewScreen(
+    state: ReviewState,
+    session: ReviewSession,
+    preview: LoadPreview,
+    openBin: () -> Unit,
+    editVideo: (IndexedMedia) -> Unit,
+) {
     val category = state.category ?: return
     // It outlives the grid, which leaves the screen while one item is shown or the results are checked.
     val grid = key(category, state.order) { rememberLazyGridState() }
@@ -130,7 +136,7 @@ internal fun ReviewScreen(state: ReviewState, session: ReviewSession, preview: L
                     Outcome(state, session, openBin)
                 }
                 result.items.size -> Page(category, session) { Summary(state, result, session, openBin) }
-                else -> Page(category, session) { SingleItem(state, result, position, session, preview) }
+                else -> Page(category, session) { SingleItem(state, result, position, session, preview, editVideo) }
             }
         }
     }
@@ -376,6 +382,7 @@ private fun SingleItem(
     position: Int,
     session: ReviewSession,
     preview: LoadPreview,
+    editVideo: (IndexedMedia) -> Unit,
 ) {
     val item = result.items[position]
     val media = item.media
@@ -402,6 +409,7 @@ private fun SingleItem(
     if (state.canUndo) SecondaryAction(R.string.choice_undo, session::undo)
     if (position > 0) SecondaryAction(R.string.review_previous) { session.show(position - 1) }
     SecondaryAction(R.string.review_next) { session.show(position + 1) }
+    if (media.kind == IndexKind.VIDEO) SecondaryAction(R.string.video_edit) { editVideo(media) }
     DetailText(stringResource(R.string.review_swipe))
     aboutTexts(requireNotNull(state.category), MediaPermissions.readsLocation(LocalContext.current), HAS_BIN).forEach { DetailText(stringResource(it)) }
 }
