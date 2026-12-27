@@ -1,7 +1,12 @@
 package it.rekeep.app.video
 
 import android.graphics.Color
+import android.graphics.Matrix
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.view.TextureView
+import android.view.View
+import android.view.ViewGroup
 import androidx.activity.compose.setContent
 import androidx.annotation.StringRes
 import androidx.compose.material3.MaterialTheme
@@ -211,9 +216,39 @@ class VideoScreenTest {
                 seen.take(2).all { near(it, colour) } && seen.drop(2).all { near(it, Color.BLACK) }
             }
         } catch (error: Throwable) {
-            throw AssertionError("Expected %08x, seen ${seen.map { "%08x".format(it) }}".format(colour), error)
+            throw AssertionError("Expected %08x, seen ${hex(seen)}, ${surface()}".format(colour), error)
         }
     }
+
+    /** Why an image is not as expected: what Android says of it, and what a rotation would change. */
+    private fun surface(): String {
+        fun find(view: View): TextureView? = when (view) {
+            is TextureView -> view
+            is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it)) }
+            else -> null
+        }
+        val view = find(compose.activity.window.decorView) ?: return "no surface"
+        fun state() = compose.runOnUiThread {
+            val matrix = FloatArray(16).also { view.surfaceTexture?.getTransformMatrix(it) }
+            val bitmap = view.bitmap
+            val colours = bitmap?.let { b ->
+                listOf(1, 3).flatMap { y -> listOf(1, 3).map { x -> b.getPixel(b.width * x / 4, b.height * y / 4) } }
+            }
+            "image ${matrix.toList()} view ${view.getTransform(null)} ${view.width}x${view.height} bitmap ${hex(colours.orEmpty())}"
+        }
+        val before = state()
+        compose.runOnUiThread {
+            view.setTransform(Matrix().apply { setRotate(90f, view.width / 2f, view.height / 2f) })
+            view.invalidate()
+        }
+        SystemClock.sleep(500)
+        val images = compose.onNode(hasContentDescription(compose.activity.getString(R.string.video_images)))
+        val pixels = images.captureToImage().toPixelMap()
+        val after = listOf(1, 3).flatMap { y -> listOf(1, 3).map { x -> pixels[pixels.width * x / 4, pixels.height * y / 4].toArgb() } }
+        return "$info $before turned ${hex(after)} ${state()}"
+    }
+
+    private fun hex(colours: List<Int>) = colours.map { "%08x".format(it) }
 
     private fun near(one: Int, other: Int) = listOf<(Int) -> Int>(Color::red, Color::green, Color::blue)
         .all { part -> abs(part(one) - part(other)) < 70 }
