@@ -406,7 +406,9 @@ jobs:
             echo "Last tap: ${last_tap:-none}" >&2
             "$adb" logcat -d | grep -E 'WM-WorkerWrapper|WM-SystemJob|ANR in|Displayed |NotificationShade' | tail -n 40 >&2 || true
             # Which window received the last touches.
-            "$adb" shell dumpsys input | grep -E 'MotionEvent|TouchedWindow|FocusedWindow' | tail -n 20 | cut -c1-300 >&2 || true
+            "$adb" logcat -b events -d | grep -E 'input_interaction|input_focus' | tail -n 20 | cut -c1-300 >&2 || true
+            "$adb" shell dumpsys input | grep -v InputGestureData | grep -E 'MotionEvent|TouchedWindow|FocusedWindow' |
+              tail -n 20 | cut -c1-300 >&2 || true
             return 1
           }
           tap_node() {
