@@ -1440,10 +1440,10 @@
     "developer": "claude-303-r",
     "reviewer": "codex-pm",
     "completedBy": "claude-303-r",
-    "integratedBy": null,
+    "integratedBy": "codex-pm",
     "rounds": 1,
     "rejections": 0,
-    "updatedAt": "2026-12-27T12:31:55.022Z",
+    "updatedAt": "2026-12-27T12:33:47.023Z",
     "issue": 32,
     "branch": "claude/t-303-verifica-m3",
     "commit": "7e9a8401436aeb3aaeb8d0cecc28865efb011940",
@@ -1499,9 +1499,17 @@
         "to": "APPROVED",
         "commit": "7e9a8401436aeb3aaeb8d0cecc28865efb011940",
         "review": "docs/reviews/T-303-r1.md"
+      },
+      {
+        "at": "2026-12-27T12:33:47.023Z",
+        "agent": "codex-pm",
+        "command": "done",
+        "from": "APPROVED",
+        "to": "DONE",
+        "commit": "7e9a8401436aeb3aaeb8d0cecc28865efb011940"
       }
     ],
-    "status": "APPROVED",
+    "status": "DONE",
     "gated": false,
     "id": "T-303",
     "title": "Verifica revisione M3",
