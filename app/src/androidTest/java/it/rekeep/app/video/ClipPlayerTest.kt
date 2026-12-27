@@ -4,10 +4,10 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.Surface
 import android.view.TextureView
-import androidx.activity.ComponentActivity
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import it.rekeep.app.MainActivity
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.After
@@ -22,7 +22,7 @@ import org.junit.runner.RunWith
 /** What the page cannot ask at the right moment. Only synthetic videos, and nobody looks at the images. */
 @RunWith(AndroidJUnit4::class)
 class ClipPlayerTest {
-    @get:Rule val screen = ActivityScenarioRule(ComponentActivity::class.java)
+    @get:Rule val screen = ActivityScenarioRule(MainActivity::class.java)
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val file = File(instrumentation.targetContext.cacheDir, "synthetic-clip.mp4")
