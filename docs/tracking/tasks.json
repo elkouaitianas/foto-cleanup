@@ -2471,21 +2471,21 @@
     "deps": [
       "T-303"
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "owner": "claude-304-a",
     "developer": "claude-304-a",
-    "reviewer": "claude-304-r",
+    "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 1,
-    "updatedAt": "2026-12-27T13:40:11.610Z",
+    "updatedAt": "2026-12-27T13:56:09.271Z",
     "issue": 33,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": "e54b4051d5c882b86f044d021c4d392efd21569a",
+    "commit": "bf4bb3e2fc97f0b80fc9018adc0f00d0af7f5f7d",
     "pr": null,
     "checkpoint": null,
-    "reason": "B1: la guida di prova fa segnare video personali",
-    "review": "docs/reviews/T-304-r1.md",
+    "reason": null,
+    "review": null,
     "history": [
       {
         "at": "2026-12-27T12:33:51.369Z",
@@ -2526,6 +2526,14 @@
         "to": "IN_PROGRESS",
         "commit": "e54b4051d5c882b86f044d021c4d392efd21569a",
         "review": "docs/reviews/T-304-r1.md"
+      },
+      {
+        "at": "2026-12-27T13:56:09.271Z",
+        "agent": "claude-304-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "bf4bb3e2fc97f0b80fc9018adc0f00d0af7f5f7d"
       }
     ],
     "rejections": 1
