@@ -2,17 +2,18 @@ package it.rekeep.app.video
 
 import android.graphics.Color
 import android.os.ParcelFileDescriptor
-import android.view.TextureView
-import android.view.View
-import android.view.ViewGroup
 import androidx.activity.compose.setContent
 import androidx.annotation.StringRes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
@@ -182,33 +183,25 @@ class VideoScreenTest {
         compose.waitForIdle()
     }
 
-    /** The upper half has the colour of that second. The lower one is always black. */
+    /** What is really on the screen: the two upper quarters have the colour of that second, the lower ones are black. */
     private fun awaitColour(colour: Int) {
-        var seen = ""
+        val images = compose.onNode(hasContentDescription(compose.activity.getString(R.string.video_images)))
+        var seen = emptyList<Int>()
         try {
             compose.waitUntil(TIMEOUT) {
-                val (top, bottom) = compose.runOnUiThread { pixels() } ?: return@waitUntil false
-                seen = "%08x %08x".format(top, bottom)
-                near(top, colour) && near(bottom, Color.BLACK)
+                val pixels = images.performScrollTo().captureToImage().toPixelMap()
+                seen = listOf(1, 3).flatMap { y ->
+                    listOf(1, 3).map { x -> pixels[pixels.width * x / 4, pixels.height * y / 4].toArgb() }
+                }
+                seen.take(2).all { near(it, colour) } && seen.drop(2).all { near(it, Color.BLACK) }
             }
         } catch (error: Throwable) {
-            throw AssertionError("Expected %08x, seen $seen".format(colour), error)
+            throw AssertionError("Expected %08x, seen ${seen.map { "%08x".format(it) }}".format(colour), error)
         }
     }
 
     private fun near(one: Int, other: Int) = listOf<(Int) -> Int>(Color::red, Color::green, Color::blue)
         .all { part -> abs(part(one) - part(other)) < 70 }
-
-    private fun pixels(): Pair<Int, Int>? {
-        val bitmap = texture(compose.activity.window.decorView)?.takeIf { it.isAvailable }?.bitmap ?: return null
-        return bitmap.getPixel(bitmap.width / 2, bitmap.height / 5) to bitmap.getPixel(bitmap.width / 2, bitmap.height * 4 / 5)
-    }
-
-    private fun texture(view: View): TextureView? = when (view) {
-        is TextureView -> view
-        is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { texture(view.getChildAt(it)) }
-        else -> null
-    }
 
     private fun shows(@StringRes id: Int): Boolean {
         val label = compose.activity.getString(id).substringBefore("%")
