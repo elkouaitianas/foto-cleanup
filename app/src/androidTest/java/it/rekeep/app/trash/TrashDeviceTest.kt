@@ -172,6 +172,7 @@ class TrashDeviceTest {
         await { trash.state.value.inBin.size == 5 }
         // A new search no longer sees that this photo is the copy of two in the bin.
         mark("photo-3.png")
+        openBin()
         tap(R.string.bin_move)
         await { step is TrashStep.Checked }
         val checked = (step as TrashStep.Checked).marks
