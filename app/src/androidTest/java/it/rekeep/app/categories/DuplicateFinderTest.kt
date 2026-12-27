@@ -566,6 +566,8 @@ class DuplicateFinderTest {
         override suspend fun duplicates(onProgress: suspend (Int, Int) -> Unit) = finder.find(onProgress)
         override suspend fun recheck(report: DuplicateReport) = finder.recheck(report)
         override suspend fun videos(order: VideoOrder) = error("Not used")
+        override fun readsLocation() = true
+
         override fun epoch() = "epoch"
 
         /** Every photo that is in the index. */

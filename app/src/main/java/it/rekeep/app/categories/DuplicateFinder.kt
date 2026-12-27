@@ -36,6 +36,14 @@ data class DuplicateReport(
     internal val scans: Map<MediaScope, String> = emptyMap(),
 )
 
+/** Which files are the same as some given ones, just read. Every given item without a copy is in none of these. */
+internal class Copies(
+    val groups: List<List<IndexedMedia>>,
+    /** Hidden, removed or modified since they were indexed. */
+    val changed: Set<IndexedMedia>,
+    val unreadable: Set<IndexedMedia>,
+)
+
 /**
  * Finds identical files among the indexed items of the mounted volumes. Empty files are left out.
  * It only reads, and keeps nothing.
@@ -100,6 +108,31 @@ internal class DuplicateFinder(
         }
         return reading.value.copy(missing = reading.missing)
     }
+
+    /**
+     * Reads these items again, together with every indexed item of the same size, whatever an earlier search
+     * found. Fails like [find].
+     */
+    suspend fun copiesOf(items: List<IndexedMedia>, onProgress: suspend (done: Int, total: Int) -> Unit = { _, _ -> }): Copies =
+        current.read { view ->
+            val valid = current.stillCurrent(view, items)
+            val sizes = valid.mapTo(mutableSetOf()) { it.size }
+            val candidates = dao.sharingSize(view.volumes, view.kinds.mapTo(mutableSetOf()) { it.indexed() })
+                .filter { it.size in sizes }
+            val run = Run(view.grants)
+            var done = 0
+            val groups = candidates.groupBy { it.size }.values.flatMap { same ->
+                run.identical(same).flatMap { run.confirm(it) }.also {
+                    done += same.size
+                    onProgress(done, candidates.size)
+                }
+            }
+            Copies(
+                groups,
+                changed = (items - valid).toSet() + run.lost.filterValues { it == Loss.CHANGED }.keys,
+                unreadable = run.lost.filterValues { it == Loss.UNREADABLE }.keys,
+            )
+        }.value
 
     private enum class Loss { UNREADABLE, CHANGED }
 

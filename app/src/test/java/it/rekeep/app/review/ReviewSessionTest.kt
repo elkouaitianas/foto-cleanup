@@ -1,6 +1,5 @@
 package it.rekeep.app.review
 
-import android.os.Build
 import it.rekeep.app.R
 import it.rekeep.app.categories.CategoryItem
 import it.rekeep.app.categories.DuplicateGroup
@@ -338,8 +337,8 @@ class ReviewSessionTest {
     fun everythingLeftOutIsTold() {
         assertEquals(5, leftOutTexts(LeftOut(1, 2, 3, 4, 5)).toSet().size)
         assertEquals(emptyList<Any>(), leftOutTexts(LeftOut()))
-        assertTrue(R.string.about_location in aboutTexts(ReviewCategory.DUPLICATES, Build.VERSION_CODES.Q))
-        assertFalse(R.string.about_location in aboutTexts(ReviewCategory.DUPLICATES, Build.VERSION_CODES.P))
+        assertTrue(R.string.about_location in aboutTexts(ReviewCategory.DUPLICATES, readsLocation = false))
+        assertFalse(R.string.about_location in aboutTexts(ReviewCategory.DUPLICATES, readsLocation = true))
     }
 
     private inner class Source : ReviewSource {
@@ -393,6 +392,8 @@ class ReviewSessionTest {
             call(order.name)
             return VideoReport(emptyList(), 0, missing)
         }
+
+        override fun readsLocation() = true
 
         override fun epoch() = epoch
     }

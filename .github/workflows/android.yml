@@ -45,6 +45,7 @@ jobs:
               ("uses-permission", "android.permission.READ_MEDIA_IMAGES", None),
               ("uses-permission", "android.permission.READ_MEDIA_VIDEO", None),
               ("uses-permission", "android.permission.READ_MEDIA_VISUAL_USER_SELECTED", None),
+              ("uses-permission", "android.permission.ACCESS_MEDIA_LOCATION", None),
               ("uses-permission", "android.permission.WAKE_LOCK", None),
               ("uses-permission", "android.permission.RECEIVE_BOOT_COMPLETED", None),
               ("uses-permission", "it.rekeep.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION", None),
@@ -56,7 +57,7 @@ jobs:
           ]
           if len(actual) != len(expected) or set(actual) != expected:
               sys.exit(f"Unexpected release permission declarations: {actual!r}")
-          print("Release permission declarations match the M1 allowlist.")
+          print("Release permission declarations match the M3 allowlist.")
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

@@ -3,6 +3,7 @@ package it.rekeep.app
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -11,7 +12,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +60,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import it.rekeep.app.dashboard.ScanActions
 import it.rekeep.app.dashboard.ScanDashboard
 import it.rekeep.app.dashboard.canRead
@@ -65,9 +72,16 @@ import it.rekeep.app.permissions.MediaPermissions
 import it.rekeep.app.review.ReviewPanel
 import it.rekeep.app.review.ReviewScreen
 import it.rekeep.app.review.ReviewViewModel
+import it.rekeep.app.trash.LocationAccess
+import it.rekeep.app.trash.TrashPanel
+import it.rekeep.app.trash.TrashScreen
+import it.rekeep.app.trash.TrashStep
+import it.rekeep.app.trash.marked
+import it.rekeep.app.trash.trashRequest
 import it.rekeep.app.work.ScanCoordinator
 import it.rekeep.app.work.ScanStatus
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private var appearance by mutableStateOf(Appearance.DARK)
@@ -82,6 +96,13 @@ class MainActivity : ComponentActivity() {
         // Android can stop showing the dialog after repeated refusals. Settings remains available.
         requestDeclined = !mediaAccess.canRead
     }
+    private var readsLocation by mutableStateOf(false)
+    private var locationRefused by mutableStateOf(false)
+    private val locationRequest = registerForActivityResult(RequestPermission()) { granted ->
+        refreshMediaAccess()
+        locationRefused = !granted
+    }
+    private val trashRequest = registerForActivityResult(StartIntentSenderForResult()) { review.trash.answered() }
     private val scanActions = ScanActions(
         requestAccess = { accessRequest.launch(MediaPermissions.requestPermissions()) },
         openSettings = {
@@ -103,10 +124,23 @@ class MainActivity : ComponentActivity() {
         refreshMediaAccess()
         scans.refreshAccess()
         review.session.resume()
+        review.trash.resume()
+    }
+
+    /** Only while ReKeep is on screen. The files were just read again. */
+    private fun askTheSystem(request: TrashStep.Asking) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !review.trash.launching()) return
+        try {
+            trashRequest.launch(IntentSenderRequest.Builder(trashRequest(contentResolver, request).intentSender).build())
+        } catch (_: RuntimeException) {
+            // The files or the volume are gone meanwhile, or this device has no such dialog.
+            review.trash.failed()
+        }
     }
 
     private fun refreshMediaAccess() {
         mediaAccess = readMediaPermissions(this)
+        readsLocation = MediaPermissions.readsLocation(this)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -115,6 +149,11 @@ class MainActivity : ComponentActivity() {
         appearance = Appearance.fromPreference(preferences.getString("theme", null))
         updateSystemBars()
 
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                review.trash.state.collect { state -> (state.step as? TrashStep.Asking)?.let(::askTheSystem) }
+            }
+        }
         setContent {
             val lightTheme = appearance == Appearance.LIGHT
             MaterialTheme(colorScheme = if (lightTheme) LightColors else DarkColors) {
@@ -122,9 +161,18 @@ class MainActivity : ComponentActivity() {
                 val scan by remember { scans.observe() }
                     .collectAsState(initial = null, context = Dispatchers.Main.immediate)
                 val state by review.session.state.collectAsState(context = Dispatchers.Main.immediate)
+                val trash by review.trash.state.collectAsState(context = Dispatchers.Main.immediate)
+                val marked = remember(state.choices) { state.choices.marked() }
+                if (trash.open) {
+                    val location = LocationAccess(
+                        readsLocation, locationRefused, { askLocation() }, scanActions.openSettings,
+                    )
+                    TrashScreen(trash, marked, review.trash, location, review.previews::load)
+                    return@MaterialTheme
+                }
                 if (state.category != null) {
                     BackHandler { review.session.back() }
-                    ReviewScreen(state, review.session, review.previews::load)
+                    ReviewScreen(state, review.session, review.previews::load, review.trash::open)
                     return@MaterialTheme
                 }
                 HomeScreen(
@@ -139,8 +187,15 @@ class MainActivity : ComponentActivity() {
                     if (mediaAccess.canRead && scan?.status == ScanStatus.COMPLETE) {
                         ReviewPanel(mediaAccess, review.session::open)
                     }
+                    if (mediaAccess.canRead) TrashPanel(marked, trash, review.trash::open)
                 }
             }
+        }
+    }
+
+    private fun askLocation() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            locationRequest.launch(android.Manifest.permission.ACCESS_MEDIA_LOCATION)
         }
     }
 

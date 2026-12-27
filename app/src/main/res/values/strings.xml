@@ -45,9 +45,9 @@
         <item quantity="other">%1$,d video</item>
     </plurals>
     <string name="privacy_title">Privacy sul dispositivo</string>
-    <string name="privacy_status">L’indice conserva solo identificativo, dimensione e data di foto e video. Durante la revisione ReKeep legge anche contenuto, cartella e nome dei file, senza salvarli. Le tue scelte restano su questo dispositivo. L’app non usa la rete e non modifica né elimina file.</string>
+    <string name="privacy_status">L’indice conserva solo identificativo, dimensione e data di foto e video. Durante la revisione ReKeep legge anche contenuto, cartella e nome dei file, senza salvarli. Se lo consenti, il contenuto comprende la posizione. Le tue scelte restano su questo dispositivo. L’app non usa la rete e non elimina file. Li sposta nel cestino di Android solo quando lo chiedi e lo confermi.</string>
     <string name="review_title">Rivedi</string>
-    <string name="review_hint">Tu scegli che cosa conservare e che cosa segnare per il cestino. In questa versione nessun file viene spostato o eliminato.</string>
+    <string name="review_hint">Tu scegli che cosa conservare e che cosa segnare per il cestino. Segnare non sposta nulla: i file vanno nel cestino di Android solo quando lo chiedi e lo confermi.</string>
     <string name="category_duplicates">Duplicati identici</string>
     <string name="category_screenshots">Screenshot</string>
     <string name="category_whatsapp">WhatsApp</string>
@@ -95,7 +95,7 @@
         <item quantity="other">%1$,d elementi di origine sconosciuta, perché mancano la cartella o il nome.</item>
     </plurals>
     <string name="about_duplicates">«Identici» riguarda il contenuto dei file, non nome, data o cartella. I file vuoti sono esclusi.</string>
-    <string name="about_location">Attenzione: Android nasconde a ReKeep la posizione salvata nei file. Due copie possono sembrare identiche anche se solo una contiene la posizione.</string>
+    <string name="about_location">Attenzione: Android nasconde a ReKeep la posizione salvata nei file. Due copie possono sembrare identiche anche se solo una contiene la posizione. Prima di spostarle, ReKeep ti chiede il permesso di confrontarla.</string>
     <string name="about_last_copy">In ogni gruppo almeno una copia resta sempre protetta.</string>
     <string name="about_origin">«Probabile» si basa sulla cartella o sull’app che ha salvato il file. «Incerto» si basa solo sul nome. Alcuni elementi possono mancare, per esempio se il nome è tradotto.</string>
     <string name="evidence_probable">Probabile</string>
@@ -157,6 +157,93 @@
     <string name="message_refused_last_copy">Questa è l’ultima copia sicura del gruppo e resta protetta. Se i file sono cambiati, apri i duplicati e tocca «Cerca di nuovo».</string>
     <string name="message_item_gone">L’elemento non è più disponibile o è cambiato.</string>
     <string name="message_released">Alcuni elementi non sono più segnati per il cestino, perché sono cambiati o per proteggere l’ultima copia.</string>
+    <string name="bin_title">Cestino</string>
+    <string name="bin_open">Vai al cestino</string>
+    <string name="bin_unsupported">Questa versione di Android non ha un cestino di sistema. ReKeep non elimina file in modo definitivo, quindi qui puoi solo rivedere le scelte. Il cestino richiede Android 11 o successivo.</string>
+    <string name="bin_hint">Prima ReKeep rilegge i file e confronta ogni duplicato con la copia che resta. Poi Android ti chiede conferma. I file vanno nel cestino di Android, che li elimina dopo circa 30 giorni. Lo spazio si libera solo allora.</string>
+    <string name="bin_batches">Android riceve al massimo %1$,d file alla volta. Per gli altri ripeti l’operazione.</string>
+    <string name="bin_no_marks">Nessun elemento è segnato per il cestino.</string>
+    <string name="bin_move">Controlla e sposta nel cestino</string>
+    <string name="bin_move_rest">Sposta nel cestino quelli pronti</string>
+    <string name="bin_checking">Controllo dei file in corso</string>
+    <string name="bin_asking">Android chiede la tua conferma</string>
+    <string name="bin_verifying">Verifica dei file in corso</string>
+    <string name="bin_nothing">Nessun file può essere spostato.</string>
+    <plurals name="bin_ready">
+        <item quantity="one">%1$,d file pronto · %2$s</item>
+        <item quantity="many">%1$,d file pronti · %2$s</item>
+        <item quantity="other">%1$,d file pronti · %2$s</item>
+    </plurals>
+    <string name="bin_staying">Restano dove sono</string>
+    <plurals name="stay_changed">
+        <item quantity="one">%1$,d file è cambiato o non è più disponibile.</item>
+        <item quantity="many">%1$,d file sono cambiati o non sono più disponibili.</item>
+        <item quantity="other">%1$,d file sono cambiati o non sono più disponibili.</item>
+    </plurals>
+    <plurals name="stay_unreadable">
+        <item quantity="one">%1$,d file non si può leggere, quindi ReKeep non sa se ha copie.</item>
+        <item quantity="many">%1$,d file non si possono leggere, quindi ReKeep non sa se hanno copie.</item>
+        <item quantity="other">%1$,d file non si possono leggere, quindi ReKeep non sa se hanno copie.</item>
+    </plurals>
+    <plurals name="stay_last_copy">
+        <item quantity="one">%1$,d file è l’ultima copia, perché anche le altre sono segnate.</item>
+        <item quantity="many">%1$,d file sono l’ultima copia, perché anche le altre sono segnate.</item>
+        <item quantity="other">%1$,d file sono l’ultima copia, perché anche le altre sono segnate.</item>
+    </plurals>
+    <plurals name="stay_no_copy">
+        <item quantity="one">%1$,d file era un duplicato, ma ora ReKeep non trova una copia identica.</item>
+        <item quantity="many">%1$,d file erano duplicati, ma ora ReKeep non trova una copia identica.</item>
+        <item quantity="other">%1$,d file erano duplicati, ma ora ReKeep non trova una copia identica.</item>
+    </plurals>
+    <plurals name="stay_location">
+        <item quantity="one">%1$,d duplicato può essere l’unica copia con la posizione, che Android nasconde a ReKeep.</item>
+        <item quantity="many">%1$,d duplicati possono essere l’unica copia con la posizione, che Android nasconde a ReKeep.</item>
+        <item quantity="other">%1$,d duplicati possono essere l’unica copia con la posizione, che Android nasconde a ReKeep.</item>
+    </plurals>
+    <plurals name="bin_moved">
+        <item quantity="one">%1$,d file spostato nel cestino.</item>
+        <item quantity="many">%1$,d file spostati nel cestino.</item>
+        <item quantity="other">%1$,d file spostati nel cestino.</item>
+    </plurals>
+    <plurals name="bin_not_moved">
+        <item quantity="one">%1$,d file non è stato spostato.</item>
+        <item quantity="many">%1$,d file non sono stati spostati.</item>
+        <item quantity="other">%1$,d file non sono stati spostati.</item>
+    </plurals>
+    <string name="bin_refused">Nessun file è stato spostato.</string>
+    <string name="bin_unsafe_title">Controlla subito</string>
+    <plurals name="bin_unsafe">
+        <item quantity="one">La copia che doveva restare di %1$,d file spostato è cambiata o non si apre. Ripristinalo.</item>
+        <item quantity="many">Le copie che dovevano restare di %1$,d file spostati sono cambiate o non si aprono. Ripristinali.</item>
+        <item quantity="other">Le copie che dovevano restare di %1$,d file spostati sono cambiate o non si aprono. Ripristinali.</item>
+    </plurals>
+    <string name="bin_unsafe_restore">Ripristina questi file</string>
+    <string name="bin_failed">Non riesco a controllare i file adesso. Nessun file è stato spostato da questa richiesta. Riprova.</string>
+    <string name="bin_failed_after">Non riesco a verificare l’esito. Controlla il cestino di Android, poi torna qui.</string>
+    <plurals name="bin_holds">
+        <item quantity="one">%1$,d file spostato con ReKeep è nel cestino</item>
+        <item quantity="many">%1$,d file spostati con ReKeep sono nel cestino</item>
+        <item quantity="other">%1$,d file spostati con ReKeep sono nel cestino</item>
+    </plurals>
+    <string name="bin_restore_title">Da ripristinare</string>
+    <string name="bin_restore_hint">Questi file spostati con ReKeep sono ancora nel cestino di Android. Anche per ripristinarli Android ti chiede conferma.</string>
+    <string name="bin_restore_all">Ripristina tutto</string>
+    <string name="bin_restore_one">Ripristina il file %1$,d</string>
+    <plurals name="bin_restored">
+        <item quantity="one">%1$,d file ripristinato.</item>
+        <item quantity="many">%1$,d file ripristinati.</item>
+        <item quantity="other">%1$,d file ripristinati.</item>
+    </plurals>
+    <plurals name="bin_not_restored">
+        <item quantity="one">%1$,d file non è stato ripristinato.</item>
+        <item quantity="many">%1$,d file non sono stati ripristinati.</item>
+        <item quantity="other">%1$,d file non sono stati ripristinati.</item>
+    </plurals>
+    <string name="bin_restore_refused">Nessun file è stato ripristinato.</string>
+    <string name="location_title">Posizione nelle foto</string>
+    <string name="location_reason">Android nasconde a ReKeep la posizione salvata nei file. Con il tuo permesso ReKeep la usa solo per confrontare i duplicati per intero. Non la salva e non la invia, perché non usa la rete.</string>
+    <string name="location_without">Senza permesso il resto dell’app funziona, ma i duplicati non vengono spostati nel cestino.</string>
+    <string name="location_ask">Consenti di leggere la posizione</string>
     <string name="build_title">Versione installata</string>
     <string name="build_details">Versione %1$s · Build %2$d</string>
     <string name="build_hint">Dopo un aggiornamento, confronta il numero di build con quello indicato per il rilascio.</string>

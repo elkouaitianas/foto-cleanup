@@ -96,10 +96,11 @@ class ReviewScreenTest {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                     MaterialTheme {
                         Box(if (narrow) Modifier.width(320.dp) else Modifier) {
-                            ReviewScreen(state, session) { media, _ ->
+                            val preview: LoadPreview = { media, _ ->
                                 // The last one has no preview.
                                 if (media.id == 5L) null else Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
                             }
+                            ReviewScreen(state, session, preview) {}
                         }
                     }
                 }
@@ -400,6 +401,8 @@ class ReviewScreenTest {
             failure?.let { throw it }
             return VideoReport(listOf(items[4]), 0, missing)
         }
+
+        override fun readsLocation() = true
 
         override fun epoch() = ""
     }

@@ -43,6 +43,13 @@ object MediaPermissions {
     /** Pass to the system permission launcher only in response to an explicit user gesture. */
     fun requestPermissions(): Array<String> = requestPermissions(Build.VERSION.SDK_INT)
 
+    /**
+     * Whether files are read as they are. From Android 10 the system otherwise blanks the location inside them,
+     * so two files that differ only there look identical.
+     */
+    fun readsLocation(context: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+        context.checkSelfPermission(permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED
+
     internal fun requestPermissions(sdk: Int): Array<String> = when {
         sdk >= 34 -> arrayOf(
             permission.READ_MEDIA_IMAGES,
