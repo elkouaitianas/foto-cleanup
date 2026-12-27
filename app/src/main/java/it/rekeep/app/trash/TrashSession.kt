@@ -21,10 +21,10 @@ enum class Place {
     SHOWN,
     BIN,
 
-    /** Deleted, replaced by another file, or no longer visible to the app. */
+    /** Deleted, or replaced by another file. */
     GONE,
 
-    /** On a volume that is not mounted now. */
+    /** On a volume that is not mounted now, or perhaps only hidden by the current access. */
     AWAY,
 }
 

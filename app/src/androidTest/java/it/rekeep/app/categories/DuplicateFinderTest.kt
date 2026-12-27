@@ -81,6 +81,42 @@ class DuplicateFinderTest {
         assertEquals("Every stream is closed", 0, gallery.open)
     }
 
+    /** What the bin asks right before moving a file, whatever was found earlier. */
+    @Test
+    fun findsTheCopiesOfSomeFiles() = runBlocking {
+        gallery.photos(
+            1L to bytes(300), 2L to bytes(300), 3L to bytes(300, 299), 4L to bytes(300),
+            5L to bytes(400), 6L to bytes(400), 7L to bytes(500), 8L to bytes(600), 9L to bytes(0),
+        )
+        gallery.videos(12L to bytes(300))
+        gallery.unknownSize = setOf(8)
+        scan()
+        suspend fun given(vararg ids: Long) = ids.map { dao.item("synthetic", it)!! }
+        suspend fun copies(items: List<IndexedMedia>) = finder.copiesOf(items).let { found ->
+            Triple(found.groups.map { group -> group.map { it.id } }, found.changed.map { it.id }, found.unreadable.map { it.id })
+        }
+        val some = given(1, 3, 7, 9)
+        assertEquals(Triple(listOf(listOf(1L, 2L, 4L, 12L)), emptyList<Long>(), emptyList<Long>()), copies(some))
+        assertTrue("Only files of the same size are read", gallery.opened.all { it in setOf(1L, 2L, 3L, 4L, 12L) })
+        // Nothing tells whether the last one has copies.
+        assertEquals(Triple(listOf(listOf(5L, 6L)), emptyList<Long>(), listOf(8L)), copies(given(5, 8)))
+
+        // Every call reads the files as they are now.
+        gallery.failOpen = { id, _ -> IOException().takeIf { id == 2L } }
+        gallery.generations = mapOf(4L to 9L)
+        gallery.hidden = setOf(7)
+        val (groups, changed, unreadable) = copies(some)
+        assertEquals(listOf(listOf(1L, 12L)), groups)
+        assertEquals(setOf(4L, 7L) to listOf(2L), changed.toSet() to unreadable)
+        // A file that changes while the others are read is in no group.
+        gallery.failOpen = { _, _ -> null }
+        gallery.generations = emptyMap()
+        gallery.opened.clear()
+        gallery.beforeOpen = { if (gallery.opened.size == 7) gallery.generations = mapOf(1L to 9L) }
+        assertEquals(listOf(listOf(2L, 4L, 12L)), copies(given(1)).first)
+        assertEquals(0, gallery.open)
+    }
+
     @Test
     fun leavesOutEmptyAndUnknownSizes() = runBlocking {
         gallery.photos(1L to bytes(0), 2L to bytes(0), 3L to bytes(9), 4L to bytes(9))

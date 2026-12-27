@@ -16,7 +16,16 @@ adb shell settings put global hide_error_dialogs 1
 python3 "$root/scripts/synthetic_media.py" "$work" 0 2 0 1
 python3 "$root/scripts/located_photos.py" "$work"
 folder=/sdcard/Pictures/ReKeepFixture
-adb shell mkdir -p "$folder"
+# The shared storage can refuse new files for a while after the emulator says that it has started.
+ready=
+for attempt in {1..60}; do
+  if adb shell "mkdir -p $folder && echo ready > $folder/probe.txt && rm $folder/probe.txt"; then
+    ready=1
+    break
+  fi
+  sleep 1
+done
+[[ -n "$ready" ]]
 for copy in 1 2 3; do adb push "$work/synthetic-00000.png" "$folder/photo-$copy.png"; done
 for copy in 1 2; do adb push "$work/synthetic-00000.mp4" "$folder/video-$copy.mp4"; done
 adb push "$work/synthetic-00001.png" "$folder/alone.png"

@@ -41,6 +41,7 @@ internal class Copies(
     val groups: List<List<IndexedMedia>>,
     /** Hidden, removed or modified since they were indexed. */
     val changed: Set<IndexedMedia>,
+    /** Not compared, so nothing tells whether they have copies. */
     val unreadable: Set<IndexedMedia>,
 )
 
@@ -130,7 +131,8 @@ internal class DuplicateFinder(
             Copies(
                 groups,
                 changed = (items - valid).toSet() + run.lost.filterValues { it == Loss.CHANGED }.keys,
-                unreadable = run.lost.filterValues { it == Loss.UNREADABLE }.keys,
+                unreadable = valid.filterTo(mutableSetOf()) { it.size == null } +
+                    run.lost.filterValues { it == Loss.UNREADABLE }.keys,
             )
         }.value
 

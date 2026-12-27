@@ -15,6 +15,7 @@ import it.rekeep.app.categories.MediaStoreContent
 import it.rekeep.app.categories.scope
 import it.rekeep.app.index.IndexedMedia
 import it.rekeep.app.index.ReKeepIndexDatabase
+import it.rekeep.app.media.MediaCoverage
 import it.rekeep.app.media.MediaReadException
 import it.rekeep.app.media.MediaScope
 import it.rekeep.app.media.MediaStoreSource
@@ -22,6 +23,7 @@ import it.rekeep.app.permissions.MediaPermissions
 import it.rekeep.app.review.MediaKey
 import it.rekeep.app.review.key
 import it.rekeep.app.work.ScanAccess
+import it.rekeep.app.work.coverage
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -49,11 +51,17 @@ internal class AndroidTrashSource(private val context: Context) : TrashSource {
     override suspend fun places(items: List<IndexedMedia>): Map<MediaKey, Place> = withContext(Dispatchers.IO) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return@withContext emptyMap()
         val mounted = media.volumes()
+        val grants = access.grants()
         items.groupBy { it.scope() }.flatMap { (scope, own) ->
             if (scope.volume !in mounted) own.map { it.key to Place.AWAY } else {
+                // An access given only once ends with the app, and the files are still in the bin.
+                val absent = if (grants.coverage(scope.kind) == MediaCoverage.FULL) Place.GONE else Place.AWAY
                 own.chunked(MAX_IDS).flatMap { some ->
                     val found = find(scope, some.map { it.id })
-                    some.map { it.key to (found[it.id]?.takeIf { (size) -> size == it.size }?.second ?: Place.GONE) }
+                    some.map { item ->
+                        val (size, place) = found[item.id] ?: (item.size to absent)
+                        item.key to if (size == item.size) place else Place.GONE
+                    }
                 }
             }
         }.toMap()
