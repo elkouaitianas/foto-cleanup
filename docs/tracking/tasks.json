@@ -1522,19 +1522,19 @@
   {
     "owner": "claude-701-a",
     "developer": "claude-701-a",
-    "reviewer": null,
+    "reviewer": "claude-701-r",
     "completedBy": null,
     "integratedBy": null,
-    "rounds": 0,
-    "rejections": 0,
-    "updatedAt": "2026-12-27T20:09:11.066Z",
+    "rounds": 1,
+    "rejections": 1,
+    "updatedAt": "2026-12-27T20:44:10.266Z",
     "issue": 35,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "6645b01fbbe95dc702c5b45eabd0269c541259e0",
     "pr": null,
     "checkpoint": null,
-    "reason": null,
-    "review": null,
+    "reason": "B1: con la fine scelta in fondo al video l'anteprima mostra il momento sbagliato",
+    "review": "docs/reviews/T-701-r1.md",
     "history": [
       {
         "at": "2026-12-27T18:11:39.466Z",
@@ -1566,9 +1566,19 @@
         "from": "IN_PROGRESS",
         "to": "IN_REVIEW",
         "commit": "6645b01fbbe95dc702c5b45eabd0269c541259e0"
+      },
+      {
+        "at": "2026-12-27T20:44:10.266Z",
+        "agent": "claude-701-r",
+        "command": "reject",
+        "from": "IN_REVIEW",
+        "reason": "B1: con la fine scelta in fondo al video l'anteprima mostra il momento sbagliato",
+        "to": "IN_PROGRESS",
+        "commit": "6645b01fbbe95dc702c5b45eabd0269c541259e0",
+        "review": "docs/reviews/T-701-r1.md"
       }
     ],
-    "status": "IN_REVIEW",
+    "status": "IN_PROGRESS",
     "gated": false,
     "id": "T-701",
     "title": "Editor video locale",
