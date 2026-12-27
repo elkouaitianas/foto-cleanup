@@ -1443,7 +1443,7 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-27T12:10:48.779Z",
+    "updatedAt": "2026-12-27T12:10:50.829Z",
     "issue": null,
     "branch": "claude/t-303-verifica-m3",
     "commit": null,
@@ -1467,9 +1467,16 @@
         "from": "TODO",
         "to": "CLAIMED",
         "branch": "claude/t-303-verifica-m3"
+      },
+      {
+        "at": "2026-12-27T12:10:50.829Z",
+        "agent": "claude-303-r",
+        "command": "start",
+        "from": "CLAIMED",
+        "to": "IN_PROGRESS"
       }
     ],
-    "status": "CLAIMED",
+    "status": "IN_PROGRESS",
     "gated": false,
     "id": "T-303",
     "title": "Verifica revisione M3",
