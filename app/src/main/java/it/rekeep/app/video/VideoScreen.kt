@@ -195,28 +195,34 @@ private class SurfaceTo(
         return true
     }
 
-    override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = turnIfForgotten(texture)
+    override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = checkRotation(texture)
 
-    override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {
-        turnIfForgotten(texture)
-        // The image can still be on its way to the screen, and it can be the only one.
-        if (forgets) view.postDelayed({ if (view.surfaceTexture === texture) turnIfForgotten(texture) }, SETTLE_MS)
-    }
+    override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = checkRotation(texture)
 
     /** Android 8.0 loses the rotation when it decodes without hardware. Android 8.1 does not. */
     private val forgets = Build.VERSION.SDK_INT == Build.VERSION_CODES.O && rotation != 0
 
+    /** Not now, because the view is drawing, and again later, because this image can still be on its way. */
+    private fun checkRotation(texture: SurfaceTexture) {
+        if (forgets) for (delay in longArrayOf(0, SETTLE_MS)) {
+            view.postDelayed({ if (view.surfaceTexture === texture) turnIfForgotten(texture) }, delay)
+        }
+    }
+
     private fun turnIfForgotten(texture: SurfaceTexture) {
-        if (!forgets) return
         val matrix = FloatArray(16).also(texture::getTransformMatrix)
         // An image as it is in the file is only upside down. Before the first one nothing is.
         if (matrix[0] < 0.5f || matrix[5] > -0.5f) return
         val width = view.width.toFloat()
         val height = view.height.toFloat()
-        view.setTransform(Matrix().apply {
+        val turn = Matrix().apply {
             setRotate(rotation.toFloat(), width / 2, height / 2)
             if (rotation % 180 != 0) postScale(width / height, height / width, width / 2, height / 2)
-        })
+        }
+        if (view.getTransform(null) == turn) return
+        view.setTransform(turn)
+        // The transform alone does not draw again the image that is already there.
+        view.invalidate()
     }
 }
 
