@@ -349,6 +349,21 @@ class TrashSessionTest {
     }
 
     @Test
+    fun aFileThatReachesTheBinDuringTheCheckCounts() {
+        mark(4)
+        session.move()
+        assertTrue(session.launching())
+        session.answered()
+        // An earlier request is still in the list, and Android moves its file only now.
+        log.saved = listOf(TrashEntry(items[3], items[4], Asked.TRASH))
+        source.found = emptyList()
+        source.whileReading = { source.places[items[3].key] = Place.BIN }
+        mark(5, known = false)
+        session.move()
+        assertEquals(emptyList<Int>() to mapOf(5 to StayReason.COPY_IN_BIN), checked())
+    }
+
+    @Test
     fun aCopyLostWhileReadingIsNotAFileWithoutCopies() {
         // Its group was never known, so nothing else tells that it had a copy.
         mark(4, known = false)

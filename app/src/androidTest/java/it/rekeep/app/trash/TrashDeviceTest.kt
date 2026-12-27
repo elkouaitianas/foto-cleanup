@@ -232,11 +232,14 @@ class TrashDeviceTest {
     /** Another app changes the photo that stayed. A third identical one takes its place. */
     @Test
     fun anotherCopyTakesTheLostPlace() {
+        // The scan that the last restore started. Until its end ReKeep would first tell that something is missing.
+        awaitIndex(NAMES)
         mark("photo-1.png")
         openBin()
         tap(R.string.bin_move)
         answer(agree = true)
         await { step == TrashStep.Moved(1, 0) }
+        awaitIndex(NAMES - "photo-1.png")
         val names = named()
         fun copy() = names[trash.state.value.inBin.single().copy?.id]
         val lost = requireNotNull(copy())
