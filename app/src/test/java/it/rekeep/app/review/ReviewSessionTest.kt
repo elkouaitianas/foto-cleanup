@@ -200,6 +200,35 @@ class ReviewSessionTest {
         assertEquals(ReviewMessage.REFUSED_LAST_COPY, state.message)
     }
 
+    /** MediaStore can change a file without changing its content. */
+    @Test
+    fun aChangedCopyDoesNotOpenAWayAroundTheProtection() {
+        for (newProcess in listOf(false, true)) {
+            session = ReviewSession(CoroutineScope(Dispatchers.Unconfined), source, Store())
+            source.screenshots = items.drop(3)
+            source.groups = listOf(items.take(3), items.drop(3))
+            session.open(ReviewCategory.DUPLICATES)
+            session.choose(items[3], Choice.BIN)
+            val changed = items[3].copy(generation = 2)
+            source.screenshots = listOf(changed, items[4])
+            source.groups = listOf(items.take(3), source.screenshots)
+            if (newProcess) {
+                session.searchAgain()
+                assertEquals(ReviewMessage.RELEASED, state.message)
+                val saved = Store().apply { save(source.epoch, state.choices) }
+                session = ReviewSession(CoroutineScope(Dispatchers.Unconfined), source, saved)
+            }
+            session.open(ReviewCategory.SCREENSHOTS)
+            // What is shown as free is free, and the old choice cannot come back.
+            assertNull(state.choices.marks[changed.key])
+            assertFalse(state.canUndo)
+            session.choose(changed, Choice.BIN)
+            session.choose(items[4], Choice.BIN)
+            assertEquals(Choice.BIN to null, state.choices.of(changed) to state.choices.of(items[4]))
+            assertEquals(ReviewMessage.REFUSED_LAST_COPY, state.message)
+        }
+    }
+
     @Test
     fun whatACardTookAwayComesBackWithIt() {
         session.open(ReviewCategory.DUPLICATES)
@@ -316,6 +345,7 @@ class ReviewSessionTest {
     private inner class Source : ReviewSource {
         val calls = mutableListOf<String>()
         var groups = listOf(items.take(3), items.drop(3))
+        var screenshots = items.take(3)
         var missing = MissingMedia()
         var failure: Exception? = null
         var epoch = "first"
@@ -355,7 +385,7 @@ class ReviewSessionTest {
         override suspend fun provenance(): ProvenanceReport {
             call("provenance")
             val found = listOf(Evidence.UNCERTAIN, Evidence.UNCERTAIN, Evidence.PROBABLE)
-                .mapIndexed { index, evidence -> CategoryItem(items[index], evidence) }
+                .mapIndexed { index, evidence -> CategoryItem(screenshots.getOrElse(index) { items[index] }, evidence) }
             return ProvenanceReport(found, found, 7, 2, missing)
         }
 

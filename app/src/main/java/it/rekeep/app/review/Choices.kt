@@ -57,6 +57,12 @@ class Choices private constructor(
     /** Whether a file of a known group is in none of these. */
     fun losesSomeOf(found: List<List<IndexedMedia>>): Boolean = left(found).isNotEmpty()
 
+    /** Without what was marked for the bin before a change of these files. */
+    fun withCurrent(items: List<IndexedMedia>): Choices {
+        val changed = items.filter { marks[it.key]?.choice == Choice.BIN && of(it) == null }
+        return if (changed.isEmpty()) this else withMarks(marks - changed.map { it.key }.toSet())
+    }
+
     /**
      * Uses the groups of a new report. A file that left its group may now be the only copy, so it is no longer
      * marked for the bin. Nor is the first file of a group that was marked as a whole before it was known.
@@ -64,6 +70,7 @@ class Choices private constructor(
     fun withGroups(found: List<List<IndexedMedia>>): Choices {
         val left = left(found)
         val kept = Choices(marks.filterNot { (key, mark) -> key in left && mark.choice == Choice.BIN }, found)
+            .withCurrent(found.flatten())
         val full = found.filter { group -> group.all { kept.of(it) == Choice.BIN } }
         return kept.withMarks(kept.marks - full.map { it.first().key }.toSet())
     }
@@ -77,9 +84,10 @@ class Choices private constructor(
     private fun left(found: List<List<IndexedMedia>>): Set<MediaKey> =
         groupOf.value.keys - found.flatMapTo(mutableSetOf()) { group -> group.map { it.key } }
 
+    /** The group can know a copy as it was before or after a change, so its marks count for any version. */
     private fun Map<MediaKey, Mark>.refusal(media: IndexedMedia): Refusal? = when {
         choiceOf(media) == Choice.KEEP -> Refusal.KEPT
-        groupOf.value[media.key]?.none { it.key != media.key && choiceOf(it) != Choice.BIN } == true -> Refusal.LAST_COPY
+        groupOf.value[media.key]?.none { it.key != media.key && this[it.key]?.choice != Choice.BIN } == true -> Refusal.LAST_COPY
         else -> null
     }
 

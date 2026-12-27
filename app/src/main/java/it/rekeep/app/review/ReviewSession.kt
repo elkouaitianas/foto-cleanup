@@ -108,6 +108,7 @@ internal class ReviewSession(
     private var loading: Job? = null
 
     /** Tells the last load from earlier ones, which can still answer after they are cancelled. */
+    @Volatile
     private var turn = 0
 
     /** As found by the search. What a check leaves out can come back later, for example with its card. */
@@ -316,13 +317,13 @@ internal class ReviewSession(
 
     private fun publish(category: ReviewCategory, result: ReviewResult.Ready) {
         val before = state.value
-        if (category == ReviewCategory.DUPLICATES) {
-            val choices = before.choices.withGroups(result.groups)
-            // Undoing could mark again what may now be the only copy.
-            if (before.choices.losesSomeOf(result.groups)) history.clear()
-            if (choices != before.choices) update(choices)
-            if (choices.marks.size < before.choices.marks.size) say(ReviewMessage.RELEASED)
-        }
+        val choices = if (category == ReviewCategory.DUPLICATES) before.choices.withGroups(result.groups)
+        else before.choices.withCurrent(result.items.map { it.media })
+        val released = choices.marks.size < before.choices.marks.size
+        // Undoing could mark again what may now be the only copy, or what changed.
+        if (released || (category == ReviewCategory.DUPLICATES && before.choices.losesSomeOf(result.groups))) history.clear()
+        if (choices != before.choices || state.value.canUndo != history.isNotEmpty()) update(choices)
+        if (released) say(ReviewMessage.RELEASED)
         val position = when {
             before.position == null -> null
             shown == null -> result.items.size

@@ -9,8 +9,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChoicesTest {
-    private fun photo(id: Long, size: Long? = 10, token: String = "t") =
-        IndexedMedia("card", id, MediaKind.IMAGE, size, 5, null, token)
+    private fun photo(id: Long, size: Long? = 10, token: String = "t", generation: Long? = null) =
+        IndexedMedia("card", id, MediaKind.IMAGE, size, 5, generation, token)
 
     private val items = (1L..6L).map { photo(it) }
     private val grouped = Choices().withGroups(listOf(items.take(3), items.subList(3, 5)))
@@ -31,14 +31,21 @@ class ChoicesTest {
         assertNull(kept.with(listOf(items[5]), null).refusal(items[5]))
     }
 
-    /** Whatever the user does, every known group keeps a file and every kept file stays kept. */
+    /** Whatever the user does, every known group keeps a file, also when files change and in a new process. */
     @Test
     fun noSequenceBreaksTheProtections() {
         repeat(300) { seed ->
             val random = Random(seed)
             var choices = grouped
             val history = mutableListOf<Map<MediaKey, Mark?>>()
-            repeat(60) {
+            val items = items.toMutableList()
+            repeat(60) { step ->
+                if (random.nextInt(5) == 0) {
+                    val changed = random.nextInt(items.size)
+                    items[changed] = photo(items[changed].id, generation = step.toLong())
+                }
+                if (random.nextInt(10) == 0) choices = decodeChoices(choices.encode("e"), "e")!!
+                if (random.nextInt(5) == 0) choices = choices.withCurrent(items.shuffled(random).take(3))
                 val item = items.random(random)
                 val before = choices
                 when (random.nextInt(5)) {
@@ -52,9 +59,26 @@ class ChoicesTest {
                     val shuffled = items.shuffled(random)
                     choices = choices.withGroups(listOf(shuffled.take(2), shuffled.subList(2, 5)))
                 }
-                for (group in choices.groups) assertTrue("$seed", group.any { choices.of(it) != Choice.BIN })
+                for (group in choices.groups) {
+                    val current = items.filter { item -> group.any { it.key == item.key } }
+                    assertTrue("$seed", current.any { choices.of(it) != Choice.BIN })
+                }
             }
         }
+    }
+
+    @Test
+    fun aChangedCopyStillCountsAsMarked() {
+        val changed = photo(4, generation = 2)
+        // The group still knows the copy as it was.
+        assertEquals(Refusal.LAST_COPY, grouped.with(listOf(changed), Choice.BIN).refusal(items[4]))
+
+        // The group is new and the mark is not: the mark must go, and must not be saved in place of the copy.
+        val renewed = grouped.with(listOf(items[3]), Choice.BIN).withGroups(listOf(listOf(changed, items[4])))
+        assertEquals(emptyMap<MediaKey, Mark>(), renewed.marks)
+        val read = decodeChoices(renewed.encode("e"), "e")!!
+        assertEquals(renewed.groups.flatten().map { it.generation }, read.groups.flatten().map { it.generation })
+        assertEquals(Refusal.LAST_COPY, read.with(listOf(changed), Choice.BIN).refusal(items[4]))
     }
 
     @Test

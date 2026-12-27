@@ -501,13 +501,26 @@ jobs:
             return 1
           }
           # After a restart the API 37 emulator can stay without a focused window, also in the launcher.
-          # Then no tap reaches any app. This looks at the emulator only: no check of ReKeep is repeated.
+          # Then no tap reaches any app. Any sign of a fault of ReKeep ends the test at once.
           touches_reach_app() {
             for attempt in {1..30}; do
-              if "$adb" shell dumpsys input | grep -E -A2 'FocusedWindows?:' | grep -F "$app/" >/dev/null; then return 0; fi
+              focus=$("$adb" shell dumpsys input | tr -d '\r' | grep -E -A2 'FocusedWindows?:' || true)
+              if grep -F "$app/" <<< "$focus" >/dev/null; then return 0; fi
               sleep 1
             done
             return 1
+          }
+          only_the_emulator_failed() {
+            local faults
+            printf 'Focus: %s\n' "$focus" >&2
+            "$adb" logcat -b events -d | grep input_focus | tail -n 10 | cut -c1-300 >&2 || true
+            faults=$("$adb" logcat -b all -d | grep -E "am_(crash|anr|proc_died|kill).*$app|ANR in $app|Process: $app|>>> $app <<<" || true)
+            if [[ -n "$faults" ]]; then
+              cut -c1-300 <<< "$faults" >&2
+              return 1
+            fi
+            [[ $("$adb" shell pidof "$app" | tr -d '\r') == "$app_process" ]] &&
+              grep -Eq 'FocusedWindows?: .*<(none|null)>' <<< "$focus"
           }
           # A slow emulator can report that System UI does not answer, on top of the app.
           "$adb" shell settings put global hide_error_dialogs 1
@@ -516,12 +529,13 @@ jobs:
             restart_device
             unlock_screen
             launch_and_verify 2
+            app_process=$("$adb" shell pidof "$app" | tr -d '\r')
             if touches_reach_app; then
               ready=yes
               break
             fi
+            only_the_emulator_failed
             echo "::warning::Restart $restart: the emulator gives no window the focus"
-            "$adb" logcat -b events -d | grep input_focus | tail -n 10 | cut -c1-300 >&2 || true
           done
           [[ "$ready" == yes ]]
           wait_for_node 'Scansione completata' scan-after-restart
