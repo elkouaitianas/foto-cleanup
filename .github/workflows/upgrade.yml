@@ -405,6 +405,8 @@ jobs:
             # Whether a tap arrived and what the scan did after it.
             echo "Last tap: ${last_tap:-none}" >&2
             "$adb" logcat -d | grep -E 'WM-WorkerWrapper|WM-SystemJob|ANR in|Displayed |NotificationShade' | tail -n 40 >&2 || true
+            # Which window received the last touches.
+            "$adb" shell dumpsys input | grep -E 'MotionEvent|TouchedWindow|FocusedWindow' | tail -n 20 | cut -c1-300 >&2 || true
             return 1
           }
           tap_node() {
