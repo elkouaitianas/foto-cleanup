@@ -1527,10 +1527,10 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-27T18:11:44.105Z",
+    "updatedAt": "2026-12-27T20:09:11.066Z",
     "issue": 35,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": null,
+    "commit": "6645b01fbbe95dc702c5b45eabd0269c541259e0",
     "pr": null,
     "checkpoint": null,
     "reason": null,
@@ -1558,9 +1558,17 @@
         "command": "start",
         "from": "CLAIMED",
         "to": "IN_PROGRESS"
+      },
+      {
+        "at": "2026-12-27T20:09:11.066Z",
+        "agent": "claude-701-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "6645b01fbbe95dc702c5b45eabd0269c541259e0"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-701",
     "title": "Editor video locale",
