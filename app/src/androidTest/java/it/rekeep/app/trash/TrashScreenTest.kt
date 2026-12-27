@@ -71,7 +71,7 @@ class TrashScreenTest {
             override fun now() = 0L
             override suspend fun withCopyInBin(items: List<IndexedMedia>) = emptySet<MediaKey>()
             override suspend fun copyOf(binned: IndexedMedia): IndexedMedia? = null
-            override suspend fun intact(items: List<IndexedMedia>) = items.mapTo(mutableSetOf()) { it.key }
+            override suspend fun intact(items: List<IndexedMedia>) = items.toSet()
             override suspend fun copiesOf(items: List<IndexedMedia>, onProgress: suspend (Int, Int) -> Unit) =
                 Copies(listOf(items.take(2)), emptySet(), setOf(items[2]), missing)
             override suspend fun places(items: List<IndexedMedia>) = items.associate { it.key to (places[it.key] ?: Place.SHOWN) }

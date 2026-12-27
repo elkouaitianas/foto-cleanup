@@ -374,6 +374,69 @@ class TrashSessionTest {
     }
 
     @Test
+    fun aFileThatCannotBeSeenAndHadNoCopyKeepsThoseOfItsSize() {
+        source.found = emptyList()
+        mark(6)
+        session.move()
+        answer(6)
+        source.places[items[5].key] = Place.AWAY
+        mark(3, known = false)
+        session.move()
+        assertEquals(emptyList<Int>() to mapOf(3 to StayReason.COPY_IN_BIN), checked())
+    }
+
+    @Test
+    fun aCopyThatCannotBeReadTakesNoPlace() {
+        mark(1)
+        session.move()
+        answer(1)
+        source.places[items[0].key] = Place.AWAY
+        source.unreadable = setOf(items[1])
+        source.found = emptyList()
+        mark(3, known = false)
+        repeat(2) { session.move() }
+        assertEquals(emptyList<Int>() to mapOf(3 to StayReason.COPY_IN_BIN), checked())
+    }
+
+    /** 2 was the copy of 1, and then became the copy of another file. */
+    @Test
+    fun eachVersionOfACopyCountsOnItsOwn() {
+        val now = items[1].copy(size = 11)
+        val other = items[5].copy(size = 11)
+        // Whatever the order in the list.
+        for (first in listOf(true, false)) {
+            val entries = listOf(TrashEntry(items[0], items[1], null), TrashEntry(other, now, null))
+            log.saved = if (first) entries else entries.reversed()
+            source.versions = mapOf(now.key to now)
+            source.places.putAll(entries.associate { it.media.key to Place.BIN })
+            session = session()
+            session.resume()
+            assertEquals(listOf(1), atRisk())
+            source.places.putAll(entries.associate { it.media.key to Place.AWAY })
+            source.found = emptyList()
+            mark(3, known = false)
+            session.move()
+            assertEquals(emptyList<Int>() to mapOf(3 to StayReason.COPY_IN_BIN), checked())
+        }
+    }
+
+    @Test
+    fun aSearchStoppedByAReturnIsDoneAgain() {
+        mark(1)
+        session.move()
+        answer(1)
+        source.edited = setOf(items[1].key)
+        source.copies = mapOf(items[0].key to items[2])
+        source.searchGate = CompletableDeferred()
+        session.resume()
+        assertEquals(listOf(1), atRisk())
+        source.searchGate = null
+        session.resume()
+        assertEquals(emptyList<Int>(), atRisk())
+        assertEquals(2, source.searches)
+    }
+
+    @Test
     fun aChangedFileIsNoLongerTheCopyOfTheOneInTheBin() {
         mark(4)
         session.move()
@@ -734,6 +797,10 @@ class TrashSessionTest {
         val read = mutableListOf<Int>()
         val openings = mutableListOf<IndexedMedia>()
         var searches = 0
+        var searchGate: CompletableDeferred<Unit>? = null
+
+        /** What a file is now, if another app wrote it again. */
+        var versions = emptyMap<MediaKey, IndexedMedia>()
         var looks = 0
         var placesGate: CompletableDeferred<Unit>? = null
 
@@ -745,10 +812,12 @@ class TrashSessionTest {
 
         override suspend fun copyOf(binned: IndexedMedia): IndexedMedia? {
             searches++
+            searchGate?.await()
             return copies[binned.key]
         }
 
-        override suspend fun intact(items: List<IndexedMedia>) = items.map { it.key }.toSet() - edited
+        override suspend fun intact(items: List<IndexedMedia>) =
+            items.filter { it.key !in edited && (versions[it.key] ?: it) == it }.toSet()
 
         override suspend fun copiesOf(
             items: List<IndexedMedia>,

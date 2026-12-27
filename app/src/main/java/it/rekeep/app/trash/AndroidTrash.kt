@@ -166,7 +166,7 @@ internal class AndroidTrashSource(private val context: Context) : TrashSource {
         }
     }
 
-    override suspend fun intact(items: List<IndexedMedia>): Set<MediaKey> = withContext(Dispatchers.IO) {
+    override suspend fun intact(items: List<IndexedMedia>): Set<IndexedMedia> = withContext(Dispatchers.IO) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return@withContext emptySet()
         val mounted = media.volumes()
         items.groupBy { it.scope() }.filterKeys { it.volume in mounted }.flatMap { (scope, own) ->
@@ -176,7 +176,7 @@ internal class AndroidTrashSource(private val context: Context) : TrashSource {
                     found[item.id]?.let { it.place == Place.SHOWN && it.size == item.size && it.modified == item.dateModified } == true
                 }
             }
-        }.mapTo(mutableSetOf()) { it.key }
+        }.toSet()
     }
 
     /** Not the generation, which changes also when the user makes the file a favourite. */

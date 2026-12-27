@@ -55,7 +55,7 @@ internal interface TrashSource {
     suspend fun copyOf(binned: IndexedMedia): IndexedMedia?
 
     /** Which of these are in the gallery as they were. Reads no content. */
-    suspend fun intact(items: List<IndexedMedia>): Set<MediaKey>
+    suspend fun intact(items: List<IndexedMedia>): Set<IndexedMedia>
 
     /** Whether the file is as it was and can still be read. */
     suspend fun opens(media: IndexedMedia): Boolean
@@ -209,7 +209,7 @@ internal class TrashSession(
         // The first files can have been read minutes ago.
         val lost = source.changedSince(read.flatMap { (some, copies) -> some + copies.groups.flatten() })
         // Last, because the bin can have changed too. Taking the permission away ends the process.
-        val relied = reliedOn(order) + binned
+        val relied = reliedOn(order, read.flatMapTo(mutableSetOf()) { (_, copies) -> copies.unreadable.map { it.key } }) + binned
         val reads = location && source.readsLocation()
         return read.map { (some, copies) -> choices.checked(copies.without(lost), reads, relied, some) }
             .fold(CheckedMarks(emptyList(), emptyList())) { all, some -> all + some }
@@ -243,8 +243,11 @@ internal class TrashSession(
         }
     }
 
-    /** Which of the [items] stayed in place of others that are still in the bin, or can be identical to those. */
-    private suspend fun reliedOn(items: List<IndexedMedia>): Set<MediaKey> {
+    /**
+     * Which of the [items] stayed in place of others that are still in the bin, or can be identical to those.
+     * The [unreadable] files take no place.
+     */
+    private suspend fun reliedOn(items: List<IndexedMedia>, unreadable: Set<MediaKey> = emptySet()): Set<MediaKey> {
         val entries = log.load().orEmpty()
         val places = source.places(entries.map { it.media })
         // After a change it is no longer the copy, and only its content tells.
@@ -252,8 +255,8 @@ internal class TrashSession(
         val stayed = entries.filter { places[it.media.key] in IN_BIN }.mapNotNullTo(mutableSetOf()) { it.copy?.version() }
         // What cannot be seen cannot be compared. While its copy is intact, no other one is needed.
         val away = entries.filter { places[it.media.key] == Place.AWAY }
-        val intact = source.intact(away.mapNotNull { it.copy }.distinctBy { it.key })
-        val sizes = away.filter { it.copy == null || it.copy.key !in intact }.mapTo(mutableSetOf()) { it.media.size }
+        val intact = source.intact(away.mapNotNull { it.copy }.distinct()).filterNot { it.key in unreadable }.toSet()
+        val sizes = away.filter { it.copy == null || it.copy !in intact }.mapTo(mutableSetOf()) { it.media.size }
         return items.filter { it.version() in stayed || it.size in sizes }.mapTo(mutableSetOf()) { it.key }
     }
 
@@ -359,12 +362,12 @@ internal class TrashSession(
         if (left != entries) log.save(left)
         moved.forEach { entry -> entry.copy?.let { opened -= it.key } }
         val inBin = left.filter { it.place() == Place.BIN || it.place() == Place.BIN_CHANGED }
-        val copies = inBin.mapNotNull { it.copy }.distinctBy { it.key }
+        val copies = inBin.mapNotNull { it.copy }.distinct()
         val intact = source.intact(copies)
         val replaced = inBin.filter { it.place() == Place.BIN_CHANGED }.mapTo(mutableSetOf()) { it.media.key }
         fun atRisk() = inBin.filter { entry ->
             entry.copy != null &&
-                (entry.media.key in replaced || entry.copy.key !in intact || entry.copy.key in broken)
+                (entry.media.key in replaced || entry.copy !in intact || entry.copy.key in broken)
         }
         mutable.update {
             it.copy(
@@ -388,7 +391,7 @@ internal class TrashSession(
         opening?.cancel()
         opening = scope.launch {
             try {
-                open(copies.filter { it.key in intact && (it.key !in opened || it.key in broken) })
+                open(copies.filter { it in intact && (it.key !in opened || it.key in broken) })
                 mutable.update { it.copy(atRisk = atRisk()) }
                 if (source.readsLocation()) {
                     atRisk().filter { it.media.key !in replaced && isToSearch(it) }.chunked(SEARCHES).forEach { replace(it) }
@@ -412,13 +415,12 @@ internal class TrashSession(
 
     /** Another identical file can take the place of the one that was lost. */
     private suspend fun replace(atRisk: List<TrashEntry>) {
-        val found = atRisk.mapNotNull { entry -> 
-            source.copyOf(entry.media).also { searched[entry.media.key] = source.now() }?.let { entry.media.key to it }
-        }.toMap()
-        if (found.isEmpty()) return
-        turn.withLock {
+        val found = atRisk.mapNotNull { entry -> source.copyOf(entry.media)?.let { entry.media.key to it } }.toMap()
+        if (found.isNotEmpty()) turn.withLock {
             log.load()?.let { known -> log.save(known.map { it.copy(copy = found[it.media.key] ?: it.copy) }) }
         }
+        // Not before, because a return can stop the search and lose what it found.
+        atRisk.forEach { searched[it.media.key] = source.now() }
         mutable.update { now ->
             now.copy(
                 inBin = now.inBin.map { it.copy(copy = found[it.media.key] ?: it.copy) },
@@ -470,7 +472,7 @@ internal class TrashSession(
         const val MAX_WAIT = 5 * 60_000L
 
         /** Lost copies to look for before writing what was found. */
-        private const val SEARCHES = 50
+        private const val SEARCHES = 20
         val IN_BIN = setOf(Place.BIN, Place.BIN_CHANGED, Place.AWAY)
     }
 }
