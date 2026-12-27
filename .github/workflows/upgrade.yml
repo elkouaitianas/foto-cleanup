@@ -461,7 +461,12 @@ jobs:
           # Two of the three copies are marked, and nothing happens to the files. The choices survive the process.
           instrument reviewsRealCopies -e expectedCopies 3
           instrument remembersTheReview -e expectedCopies 3
+          # The completed scan must survive a new process.
           launch_and_verify 2
+          wait_for_node 'Scansione completata' scan-restored
+          screenshot scan-complete
+
+          # The review opens from the home screen, and the back key returns there.
           for attempt in {1..5}; do
             if find_node 'Duplicati identici'; then break; fi
             "$adb" shell input swipe 540 1400 540 500 300
@@ -470,10 +475,8 @@ jobs:
           tap_node 'Duplicati identici' review-duplicates
           wait_for_node 'Cerca di nuovo' review-result
           screenshot review-duplicates
-          # The completed scan must survive a new process.
-          launch_and_verify 2
-          wait_for_node 'Scansione completata' scan-restored
-          screenshot scan-complete
+          "$adb" shell input keyevent KEYCODE_BACK
+          wait_for_node 'Scansione completata' review-closed
 
           # It must also survive a restart of the device.
           boot_id() { timeout 10 "$adb" shell cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -d '\r'; }
