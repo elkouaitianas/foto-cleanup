@@ -31,6 +31,9 @@ internal class ClipPlayer(context: Context, private val file: ParcelFileDescript
     private var seeking = false
     private var next: Long? = null
 
+    /** After a change of surface the same moment is shown again. */
+    private var shownBefore = false
+
     private val attributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build()
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -39,36 +42,54 @@ internal class ClipPlayer(context: Context, private val file: ParcelFileDescript
         .setOnAudioFocusChangeListener { change -> if (change < 0) pause() }
         .build()
 
-    private val player = MediaPlayer().apply {
-        setAudioAttributes(attributes)
-        setOnErrorListener { _, _, _ -> fail(); true }
-        setOnPreparedListener {
-            mutable.value = ClipState(ready = true)
-            show(trim?.startMs ?: 0)
-        }
-        setOnSeekCompleteListener {
-            seeking = false
-            next?.let { position -> next = null; show(position) }
-        }
-        setOnCompletionListener { stopAtTheEnd() }
-    }
+    /** Null without a surface to draw on. */
+    private var player: MediaPlayer? = null
+    private var ended = false
 
-    init {
+    /**
+     * Each surface has its own player, prepared only when the surface is there. With a surface that comes
+     * later Android 8 forgets that the video has to be turned.
+     */
+    fun setSurface(surface: Surface?) {
+        if (ended) return
+        pause()
+        player?.release()
+        player = null
+        seeking = false
+        next = null
+        if (state.value.failed) return
+        mutable.value = state.value.copy(ready = false)
+        if (surface == null) return
+        val created = MediaPlayer()
+        player = created
+        // What an older player still had to say no longer matters.
+        fun ifCurrent(action: () -> Unit) = if (player === created) action() else Unit
+        created.setAudioAttributes(attributes)
+        created.setOnErrorListener { _, _, _ -> ifCurrent(::fail); true }
+        created.setOnPreparedListener {
+            ifCurrent {
+                val position = state.value.positionMs.takeIf { shownBefore } ?: trim?.startMs ?: 0
+                shownBefore = true
+                mutable.value = ClipState(ready = true)
+                show(position)
+            }
+        }
+        created.setOnSeekCompleteListener {
+            ifCurrent {
+                seeking = false
+                next?.let { position -> next = null; show(position) }
+            }
+        }
+        created.setOnCompletionListener { ifCurrent(::stopAtTheEnd) }
         try {
-            player.setDataSource(file.fileDescriptor)
-            player.prepareAsync()
+            created.setDataSource(file.fileDescriptor)
+            created.setSurface(surface)
+            created.prepareAsync()
         } catch (_: IOException) {
             fail()
         } catch (_: RuntimeException) {
             fail()
         }
-    }
-
-    fun setSurface(surface: Surface?) {
-        if (state.value.failed) return
-        player.setSurface(surface)
-        // A new surface is empty until something is drawn.
-        if (surface != null && state.value.ready && !state.value.playing) show(state.value.positionMs)
     }
 
     /** Shows the edge that moved. */
@@ -77,7 +98,8 @@ internal class ClipPlayer(context: Context, private val file: ParcelFileDescript
         trim = value
         if (before == value) return
         pause()
-        show(if (before?.startMs == value.startMs) value.endMs else value.startMs)
+        val position = if (before?.startMs == value.startMs) value.endMs else value.startMs
+        if (state.value.ready) show(position) else if (shownBefore) mutable.value = state.value.copy(positionMs = position)
     }
 
     fun play() {
@@ -86,13 +108,13 @@ internal class ClipPlayer(context: Context, private val file: ParcelFileDescript
         if (state.value.positionMs !in part.startMs until part.endMs - NEARLY_MS) show(part.startMs)
         // Without the focus something more important is being heard, for example a call.
         if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return
-        player.start()
+        player?.start()
         mutable.value = state.value.copy(playing = true)
     }
 
     fun pause() {
         if (!state.value.playing) return
-        player.pause()
+        player?.pause()
         audio.abandonAudioFocusRequest(focus)
         mutable.value = state.value.copy(playing = false)
     }
@@ -100,14 +122,16 @@ internal class ClipPlayer(context: Context, private val file: ParcelFileDescript
     fun tick() {
         // During a change of position the player still tells the old one.
         if (!state.value.playing || seeking) return
-        val position = player.currentPosition.toLong()
+        val position = (player ?: return).currentPosition.toLong()
         if (position >= (trim ?: return).endMs) stopAtTheEnd() else mutable.value = state.value.copy(positionMs = position)
     }
 
     fun release() {
+        ended = true
         pause()
         mutable.value = ClipState(failed = true)
-        player.release()
+        player?.release()
+        player = null
         file.close()
     }
 
@@ -122,7 +146,7 @@ internal class ClipPlayer(context: Context, private val file: ParcelFileDescript
         if (seeking) next = position else {
             seeking = true
             // The nearest frame, and not the nearest one that is easy to decode.
-            player.seekTo(position, MediaPlayer.SEEK_CLOSEST)
+            player?.seekTo(position, MediaPlayer.SEEK_CLOSEST)
         }
     }
 

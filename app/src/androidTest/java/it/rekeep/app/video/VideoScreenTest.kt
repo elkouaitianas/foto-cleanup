@@ -7,6 +7,8 @@ import androidx.annotation.StringRes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
@@ -55,6 +57,7 @@ class VideoScreenTest {
     private lateinit var info: VideoInfo
     private lateinit var session: VideoSession
     private var reading: VideoReading? = null
+    private var visible by mutableStateOf(true)
     private val editing get() = session.state.value!!.step as EditorStep.Editing
 
     @Before
@@ -117,6 +120,17 @@ class VideoScreenTest {
         compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         compose.waitUntil(TIMEOUT) { shows(R.string.video_play) }
+        compose.runOnUiThread { session.move(Edge.START, 2_500) }
+        awaitColour(Color.BLUE)
+        // Out of the screen Android can take the surface away.
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        awaitColour(Color.BLUE)
+        // A page that opens again begins with the chosen part.
+        compose.runOnUiThread { visible = false }
+        compose.waitForIdle()
+        compose.runOnUiThread { visible = true }
+        awaitColour(Color.BLUE)
         // The file is free after the page closes, and it is still the same.
         compose.runOnUiThread { session.close() }
         compose.waitForIdle()
@@ -177,7 +191,7 @@ class VideoScreenTest {
             session.open(video)
             activity.setContent {
                 val state by session.state.collectAsState(context = Dispatchers.Main.immediate)
-                MaterialTheme { state?.let { VideoScreen(it, session, open) } }
+                MaterialTheme { if (visible) state?.let { VideoScreen(it, session, open) } }
             }
         }
         compose.waitForIdle()
