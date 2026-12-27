@@ -357,7 +357,7 @@ jobs:
             # An assumption failure also prints OK. Every method called here must really run.
             if ! tr -d '\r' <<< "$result" | grep -Fx 'OK (1 test)' ||
               grep -Eq 'AssumptionViolated|INSTRUMENTATION_STATUS_CODE: -[34]' <<< "$result"; then
-              "$adb" logcat -d | grep -E 'WM-|ReKeepScanFlow|AndroidRuntime' | tail -n 80 >&2 || true
+              "$adb" logcat -d | grep -E 'WM-|ReKeepScanFlow|AndroidRuntime|WATCHDOG|Fatal signal|system_server' | tail -n 80 >&2 || true
               capture_failure "$method"
               return 1
             fi

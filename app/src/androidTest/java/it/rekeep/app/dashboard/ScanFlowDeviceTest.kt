@@ -488,7 +488,8 @@ class ScanFlowDeviceTest {
     private fun assertMarked(count: Int) =
         assertEquals(count, review().state.value.choices.marks.values.count { it.choice == Choice.BIN })
 
-    private fun videoCount() = files().keys.count { it.startsWith("content://media/external/video") }
+    private fun videoCount() =
+        requireNotNull(resolver.query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, null, null, null, null)).use { it.count }
 
     /** Path, size, date and content of everything in the gallery. */
     private fun files(): Map<String, String> = listOf(
