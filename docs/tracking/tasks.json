@@ -1180,19 +1180,19 @@
   {
     "owner": "claude-301-a",
     "developer": "claude-301-a",
-    "reviewer": "claude-301-r",
+    "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 2,
     "rejections": 2,
-    "updatedAt": "2026-12-27T03:42:39.285Z",
+    "updatedAt": "2026-12-27T04:04:48.825Z",
     "issue": 28,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": "843f3cf6650fd59fb2dcdca4052c0da947d9cd2e",
+    "commit": "8f4c0b6483bd74dae6fb27659eba586dbdb5ba84",
     "pr": null,
     "checkpoint": null,
-    "reason": "R1: le copie cambiate in MediaStore aggirano la protezione dell'ultima copia",
-    "review": "docs/reviews/T-301-r2.md",
+    "reason": null,
+    "review": null,
     "history": [
       {
         "at": "2026-12-26T23:56:34.818Z",
@@ -1260,9 +1260,17 @@
         "to": "IN_PROGRESS",
         "commit": "843f3cf6650fd59fb2dcdca4052c0da947d9cd2e",
         "review": "docs/reviews/T-301-r2.md"
+      },
+      {
+        "at": "2026-12-27T04:04:48.825Z",
+        "agent": "claude-301-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "8f4c0b6483bd74dae6fb27659eba586dbdb5ba84"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-301",
     "title": "Griglia, revisione e protezioni",
