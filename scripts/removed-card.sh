@@ -28,8 +28,9 @@ adb shell mkdir -p /sdcard/Pictures/ReKeepFixture "/mnt/media_rw/$card/Pictures"
 adb push "$work/synthetic-00000.png" /sdcard/Pictures/ReKeepFixture/a1.png
 adb push "$work/synthetic-00000.png" /sdcard/Pictures/ReKeepFixture/a2.png
 adb push "$work/synthetic-00001.png" /sdcard/Pictures/ReKeepFixture/b1.png
-adb push "$work/synthetic-00000.png" "/mnt/media_rw/$card/Pictures/a3.png"
-adb push "$work/synthetic-00001.png" "/mnt/media_rw/$card/Pictures/b2.png"
+# A card has no file owners, and adb push would try to set one.
+adb shell "cat /sdcard/Pictures/ReKeepFixture/a1.png > /mnt/media_rw/$card/Pictures/a3.png"
+adb shell "cat /sdcard/Pictures/ReKeepFixture/b1.png > /mnt/media_rw/$card/Pictures/b2.png"
 
 adb install -r "$1"
 adb install -r -t "$2"
