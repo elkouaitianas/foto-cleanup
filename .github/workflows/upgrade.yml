@@ -484,25 +484,46 @@ jobs:
 
           # It must also survive a restart of the device.
           boot_id() { timeout 10 "$adb" shell cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -d '\r'; }
-          first_boot=$(boot_id)
-          [[ -n "$first_boot" ]]
+          restart_device() {
+            local first_boot this_boot
+            first_boot=$(boot_id)
+            [[ -n "$first_boot" ]] || return 1
+            "$adb" reboot
+            for attempt in {1..150}; do
+              sleep 2
+              this_boot=$(boot_id) || true
+              if [[ -n "$this_boot" && "$this_boot" != "$first_boot" ]] &&
+                [[ $("$adb" shell getprop sys.boot_completed | tr -d '\r') == 1 ]] &&
+                [[ $(media_count images 2>/dev/null) == "$photos" ]]; then
+                return 0
+              fi
+            done
+            return 1
+          }
+          # After a restart the API 37 emulator can stay without a focused window, also in the launcher.
+          # Then no tap reaches any app. This looks at the emulator only: no check of ReKeep is repeated.
+          touches_reach_app() {
+            for attempt in {1..30}; do
+              if "$adb" shell dumpsys input | grep -E -A2 'FocusedWindows?:' | grep -F "$app/" >/dev/null; then return 0; fi
+              sleep 1
+            done
+            return 1
+          }
           # A slow emulator can report that System UI does not answer, on top of the app.
           "$adb" shell settings put global hide_error_dialogs 1
-          "$adb" reboot
-          restarted=no
-          for attempt in {1..150}; do
-            sleep 2
-            this_boot=$(boot_id) || true
-            if [[ -n "$this_boot" && "$this_boot" != "$first_boot" ]] &&
-              [[ $("$adb" shell getprop sys.boot_completed | tr -d '\r') == 1 ]] &&
-              [[ $(media_count images 2>/dev/null) == "$photos" ]]; then
-              restarted=yes
+          ready=no
+          for restart in {1..3}; do
+            restart_device
+            unlock_screen
+            launch_and_verify 2
+            if touches_reach_app; then
+              ready=yes
               break
             fi
+            echo "::warning::Restart $restart: the emulator gives no window the focus"
+            "$adb" logcat -b events -d | grep input_focus | tail -n 10 | cut -c1-300 >&2 || true
           done
-          [[ "$restarted" == yes ]]
-          unlock_screen
-          launch_and_verify 2
+          [[ "$ready" == yes ]]
           wait_for_node 'Scansione completata' scan-after-restart
           wait_for_node "${photos:0:1},${photos:1} foto" totals-after-restart
           screenshot scan-after-restart
