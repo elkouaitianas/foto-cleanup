@@ -41,9 +41,6 @@ internal class ClipPlayer(
     private var seeking = false
     private var next: Long? = null
 
-    /** After a change of surface the same moment is shown again. */
-    private var shownBefore = false
-
     private val attributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build()
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -82,8 +79,8 @@ internal class ClipPlayer(
         created.setOnErrorListener { _, _, _ -> ifCurrent(::fail); true }
         created.setOnPreparedListener {
             ifCurrent {
-                val position = state.value.positionMs.takeIf { shownBefore } ?: trim?.startMs ?: 0
-                shownBefore = true
+                // Also what was asked before, and after a change of surface the same moment again.
+                val position = state.value.positionMs
                 mutable.value = ClipState(ready = true)
                 show(position)
             }
@@ -113,7 +110,7 @@ internal class ClipPlayer(
         if (before == value) return
         pause()
         val position = if (before?.startMs == value.startMs) value.endMs else value.startMs
-        if (state.value.ready) show(position) else if (shownBefore) mutable.value = state.value.copy(positionMs = position)
+        if (state.value.ready) show(position) else mutable.value = state.value.copy(positionMs = position)
     }
 
     fun play() {

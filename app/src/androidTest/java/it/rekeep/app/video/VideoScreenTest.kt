@@ -118,6 +118,7 @@ class VideoScreenTest {
         for (name in listOf("synthetic-turned.mp4", "synthetic-silent.mp4")) {
             use(name)
             show()
+            // Even if the video is not ready yet.
             compose.runOnUiThread { session.move(Edge.END, 2_500) }
             awaitColour(Color.BLUE)
             tap(R.string.video_whole)
@@ -165,8 +166,8 @@ class VideoScreenTest {
         awaitColour(Color.RED)
         playForAWhile()
         compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
-        assertPausedMidway()
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        assertPausedMidway()
         compose.runOnUiThread { session.move(Edge.START, 2_500) }
         awaitColour(Color.BLUE)
         // Out of the screen Android can take the surface away.
