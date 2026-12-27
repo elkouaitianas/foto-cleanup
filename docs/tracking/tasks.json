@@ -1185,11 +1185,11 @@
     "integratedBy": null,
     "rounds": 4,
     "rejections": 3,
-    "updatedAt": "2026-12-27T08:59:18.194Z",
+    "updatedAt": "2026-12-27T08:59:29.049Z",
     "issue": 28,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "0eed6c6aa72f0c318e8f5e6981c97b31ee0d208d",
-    "pr": null,
+    "pr": 29,
     "checkpoint": null,
     "reason": null,
     "review": "docs/reviews/T-301-r4.md",
@@ -1295,9 +1295,18 @@
         "to": "APPROVED",
         "commit": "0eed6c6aa72f0c318e8f5e6981c97b31ee0d208d",
         "review": "docs/reviews/T-301-r4.md"
+      },
+      {
+        "at": "2026-12-27T08:59:29.049Z",
+        "agent": "claude-301-a",
+        "command": "pr",
+        "from": "APPROVED",
+        "to": "PR_OPEN",
+        "commit": "0eed6c6aa72f0c318e8f5e6981c97b31ee0d208d",
+        "pr": 29
       }
     ],
-    "status": "APPROVED",
+    "status": "PR_OPEN",
     "gated": false,
     "id": "T-301",
     "title": "Griglia, revisione e protezioni",
