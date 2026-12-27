@@ -286,6 +286,10 @@ class TrashSessionTest {
         assertEquals(emptyList<TrashEntry>(), session.state.value.inBin)
         // Its card can come back.
         assertEquals(listOf(6), ids(log.saved.map { it.media }))
+        // Also after another request.
+        mark(2)
+        session.move()
+        assertEquals(listOf(6, 2), ids(log.saved.map { it.media }))
     }
 
     @Test

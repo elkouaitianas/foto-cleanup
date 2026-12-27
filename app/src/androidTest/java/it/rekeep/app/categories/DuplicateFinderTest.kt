@@ -112,8 +112,10 @@ class DuplicateFinderTest {
         gallery.failOpen = { _, _ -> null }
         gallery.generations = emptyMap()
         gallery.opened.clear()
-        gallery.beforeOpen = { if (gallery.opened.size == 7) gallery.generations = mapOf(1L to 9L) }
+        // Five openings for the first block of each file, then two for each of three comparisons.
+        gallery.beforeOpen = { if (gallery.opened.size == 10) gallery.generations = mapOf(1L to 9L) }
         assertEquals(listOf(listOf(2L, 4L, 12L)), copies(given(1)).first)
+        assertTrue("${gallery.opened}", gallery.opened.size > 11)
         assertEquals(0, gallery.open)
     }
 
