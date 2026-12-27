@@ -2471,17 +2471,17 @@
     "deps": [
       "T-303"
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "owner": "claude-304-a",
     "developer": "claude-304-a",
     "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 0,
-    "updatedAt": "2026-12-27T12:54:28.518Z",
+    "updatedAt": "2026-12-27T13:10:07.557Z",
     "issue": 33,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": null,
+    "commit": "e54b4051d5c882b86f044d021c4d392efd21569a",
     "pr": null,
     "checkpoint": null,
     "reason": null,
@@ -2508,6 +2508,14 @@
         "command": "heartbeat",
         "from": "IN_PROGRESS",
         "to": "IN_PROGRESS"
+      },
+      {
+        "at": "2026-12-27T13:10:07.557Z",
+        "agent": "claude-304-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "e54b4051d5c882b86f044d021c4d392efd21569a"
       }
     ]
   }
