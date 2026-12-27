@@ -88,6 +88,14 @@ class ChoicesTest {
     }
 
     @Test
+    fun theCopyInThePhoneStaysWhenAllWereMarked() {
+        val phone = photo(7).copy(volume = "external_primary")
+        val both = listOf(items[0], phone)
+        val marked = Choices(both.associate { it.key to Mark(it, Choice.BIN) }).withGroups(listOf(both))
+        assertEquals(setOf(items[0].key), marked.marks.keys)
+    }
+
+    @Test
     fun aChangedCopyStillCountsAsMarked() {
         val changed = photo(4, generation = 2)
         // The group still knows the copy as it was.

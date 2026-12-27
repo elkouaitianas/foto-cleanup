@@ -349,6 +349,71 @@ class TrashSessionTest {
     }
 
     @Test
+    fun aFileThatCannotBeSeenKeepsItsPossibleCopies() {
+        mark(1)
+        session.move()
+        answer(1)
+        // The card with 1 is removed, and another app changes 2. Only 3 is still identical to 1.
+        source.places[items[0].key] = Place.AWAY
+        source.edited = setOf(items[1].key)
+        source.found = emptyList()
+        mark(3, known = false)
+        session.move()
+        assertEquals(emptyList<Int>() to mapOf(3 to StayReason.COPY_IN_BIN), checked())
+        // One of another size is no copy.
+        val other = items[5].copy(size = 11)
+        review.choices = Choices(mapOf(other.key to Mark(other, Choice.BIN)))
+        session.move()
+        assertEquals(listOf(6), ids((step as TrashStep.Asking).items))
+        answer()
+        // With the copy that stayed, the others are free.
+        source.edited = emptySet()
+        mark(3, known = false)
+        session.move()
+        assertEquals(listOf(3), ids((step as TrashStep.Asking).items))
+    }
+
+    @Test
+    fun aChangedFileIsNoLongerTheCopyOfTheOneInTheBin() {
+        mark(4)
+        session.move()
+        answer(4)
+        val changed = items[4].copy(size = 11)
+        source.found = emptyList()
+        source.edited = setOf(changed.key)
+        review.choices = Choices(mapOf(changed.key to Mark(changed, Choice.BIN)))
+        session.move()
+        assertEquals(listOf(5), ids((step as TrashStep.Asking).items))
+    }
+
+    @Test
+    fun aSearchWithoutResultIsNotRepeatedAtOnce() {
+        mark(1)
+        session.move()
+        answer(1)
+        source.edited = setOf(items[1].key)
+        repeat(3) { session.resume() }
+        assertEquals(1, source.searches)
+        source.time += TrashSession.MAX_WAIT + 1
+        source.copies = mapOf(items[0].key to items[2])
+        session.resume()
+        assertEquals(2, source.searches)
+        assertEquals(emptyList<Int>(), atRisk())
+    }
+
+    @Test
+    fun oneCopyStaysAlsoWhenTheOthersAreReadLater() {
+        val half = TrashSession.MAX_ITEMS
+        val many = (1L..2L * half).map { items[0].copy(id = it) }
+        review.choices = Choices(many.associate { it.key to Mark(it, Choice.BIN) })
+        source.found = (0 until half).map { listOf(many[it], many[it + half]) }
+        session.move()
+        val marks = (step as TrashStep.Checked).marks
+        assertEquals(many.drop(half), marks.leaving.map { it.media })
+        assertEquals(many.take(half), marks.staying.map { it.first })
+    }
+
+    @Test
     fun aFileThatReachesTheBinDuringTheCheckCounts() {
         mark(4)
         session.move()
@@ -668,6 +733,7 @@ class TrashSessionTest {
         var edited = emptySet<MediaKey>()
         val read = mutableListOf<Int>()
         val openings = mutableListOf<IndexedMedia>()
+        var searches = 0
         var looks = 0
         var placesGate: CompletableDeferred<Unit>? = null
 
@@ -677,7 +743,10 @@ class TrashSessionTest {
 
         override suspend fun withCopyInBin(items: List<IndexedMedia>) = items.map { it.key }.toSet() intersect binned
 
-        override suspend fun copyOf(binned: IndexedMedia) = copies[binned.key]
+        override suspend fun copyOf(binned: IndexedMedia): IndexedMedia? {
+            searches++
+            return copies[binned.key]
+        }
 
         override suspend fun intact(items: List<IndexedMedia>) = items.map { it.key }.toSet() - edited
 

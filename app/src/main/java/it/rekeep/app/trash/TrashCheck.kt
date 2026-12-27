@@ -7,6 +7,7 @@ import it.rekeep.app.review.Choice
 import it.rekeep.app.review.Choices
 import it.rekeep.app.review.MediaKey
 import it.rekeep.app.review.key
+import it.rekeep.app.review.lasting
 
 /** Why a marked file stays where it is. */
 enum class StayReason {
@@ -25,7 +26,7 @@ enum class StayReason {
     /** It looks like a copy, or can be one, but the system hides whether only one of them has the location. */
     LOCATION,
 
-    /** An identical file is in the bin, and no other copy is left. */
+    /** An identical file is in the bin, or can be, and no other copy is left. */
     COPY_IN_BIN,
 }
 
@@ -111,9 +112,3 @@ internal fun Choices.checked(
 
 /** Whether a copy of this file can be among others of these sizes. */
 private fun IndexedMedia.mayBeAmong(sizes: Set<Long?>) = null in sizes || size in sizes
-
-/** The memory of the phone is always there, unlike a card. */
-private fun List<IndexedMedia>.lasting() = firstOrNull { it.volume == PHONE } ?: firstOrNull()
-
-/** MediaStore.VOLUME_EXTERNAL_PRIMARY, which has this name since Android 10. */
-private const val PHONE = "external_primary"

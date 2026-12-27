@@ -149,6 +149,9 @@ internal class TrashSession(
     private val opened = mutableSetOf<MediaKey>()
     private val broken = mutableSetOf<MediaKey>()
 
+    /** When another copy of these files in the bin was last searched. */
+    private val searched = mutableMapOf<MediaKey, Long>()
+
     fun open() = mutable.update { it.copy(open = true) }
 
     /** Returns false when the page is not open. */
@@ -188,7 +191,7 @@ internal class TrashSession(
         val order = choices.marked().sortedWith(compareBy({ it.key in stayed }, { -(it.size ?: 0) }))
         val read = mutableListOf<Pair<List<IndexedMedia>, Copies>>()
         val alone = mutableSetOf<MediaKey>()
-        val binned = reliedOn().toMutableSet()
+        val binned = reliedOn(order).toMutableSet()
         for (some in order.chunked(MAX_ITEMS)) {
             val copies = source.copiesOf(some) { done, total ->
                 mutable.update { now ->
@@ -206,7 +209,7 @@ internal class TrashSession(
         // The first files can have been read minutes ago.
         val lost = source.changedSince(read.flatMap { (some, copies) -> some + copies.groups.flatten() })
         // Last, because the bin can have changed too. Taking the permission away ends the process.
-        val relied = reliedOn() + binned
+        val relied = reliedOn(order) + binned
         val reads = location && source.readsLocation()
         return read.map { (some, copies) -> choices.checked(copies.without(lost), reads, relied, some) }
             .fold(CheckedMarks(emptyList(), emptyList())) { all, some -> all + some }
@@ -240,11 +243,18 @@ internal class TrashSession(
         }
     }
 
-    /** The files that stayed in place of others that are still in the bin. */
-    private suspend fun reliedOn(): Set<MediaKey> {
+    /** Which of the [items] stayed in place of others that are still in the bin, or can be identical to those. */
+    private suspend fun reliedOn(items: List<IndexedMedia>): Set<MediaKey> {
         val entries = log.load().orEmpty()
         val places = source.places(entries.map { it.media })
-        return entries.filter { places[it.media.key] in IN_BIN }.mapNotNullTo(mutableSetOf()) { it.copy?.key }
+        // After a change it is no longer the copy, and only its content tells.
+        fun IndexedMedia.version() = Triple(key, size, dateModified)
+        val stayed = entries.filter { places[it.media.key] in IN_BIN }.mapNotNullTo(mutableSetOf()) { it.copy?.version() }
+        // What cannot be seen cannot be compared. While its copy is intact, no other one is needed.
+        val away = entries.filter { places[it.media.key] == Place.AWAY }
+        val intact = source.intact(away.mapNotNull { it.copy }.distinctBy { it.key })
+        val sizes = away.filter { it.copy == null || it.copy.key !in intact }.mapTo(mutableSetOf()) { it.media.size }
+        return items.filter { it.version() in stayed || it.size in sizes }.mapTo(mutableSetOf()) { it.key }
     }
 
     /** Writes first what is about to be asked: the process can end while the system dialog is open. */
@@ -381,7 +391,7 @@ internal class TrashSession(
                 open(copies.filter { it.key in intact && (it.key !in opened || it.key in broken) })
                 mutable.update { it.copy(atRisk = atRisk()) }
                 if (source.readsLocation()) {
-                    atRisk().filter { it.media.key !in replaced }.chunked(SEARCHES).forEach { replace(it) }
+                    atRisk().filter { it.media.key !in replaced && isToSearch(it) }.chunked(SEARCHES).forEach { replace(it) }
                 }
             } catch (stop: CancellationException) {
                 throw stop
@@ -397,9 +407,14 @@ internal class TrashSession(
         opened += copy.key
     }
 
+    /** Without a result, the next returns do not repeat a long search at once. */
+    private fun isToSearch(entry: TrashEntry) = searched[entry.media.key].let { it == null || source.now() - it > MAX_WAIT }
+
     /** Another identical file can take the place of the one that was lost. */
     private suspend fun replace(atRisk: List<TrashEntry>) {
-        val found = atRisk.mapNotNull { entry -> source.copyOf(entry.media)?.let { entry.media.key to it } }.toMap()
+        val found = atRisk.mapNotNull { entry -> 
+            source.copyOf(entry.media).also { searched[entry.media.key] = source.now() }?.let { entry.media.key to it }
+        }.toMap()
         if (found.isEmpty()) return
         turn.withLock {
             log.load()?.let { known -> log.save(known.map { it.copy(copy = found[it.media.key] ?: it.copy) }) }
@@ -451,7 +466,7 @@ internal class TrashSession(
         /** The system receives all the addresses in one message, of limited size. */
         const val MAX_ITEMS = 500
 
-        /** How long a check is still good for a dialog that did not open yet. */
+        /** How long a check is still good for a dialog that did not open yet, and a search without a result. */
         const val MAX_WAIT = 5 * 60_000L
 
         /** Lost copies to look for before writing what was found. */

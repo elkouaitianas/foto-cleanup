@@ -187,11 +187,11 @@
     <string name="bin_unmark_staying">Togli il segno a quelli che restano</string>
     <string name="bin_away_title">File non visibili</string>
     <plurals name="bin_away">
-        <item quantity="one">%1$,d file spostato con ReKeep non si vede ora, per esempio perché la scheda non è inserita.</item>
-        <item quantity="many">%1$,d file spostati con ReKeep non si vedono ora, per esempio perché la scheda non è inserita.</item>
-        <item quantity="other">%1$,d file spostati con ReKeep non si vedono ora, per esempio perché la scheda non è inserita.</item>
+        <item quantity="one">%1$,d file spostato con ReKeep non si vede ora, per esempio perché la scheda non è inserita o ReKeep non ha più accesso a tutte le foto e i video.</item>
+        <item quantity="many">%1$,d file spostati con ReKeep non si vedono ora, per esempio perché la scheda non è inserita o ReKeep non ha più accesso a tutte le foto e i video.</item>
+        <item quantity="other">%1$,d file spostati con ReKeep non si vedono ora, per esempio perché la scheda non è inserita o ReKeep non ha più accesso a tutte le foto e i video.</item>
     </plurals>
-    <string name="bin_forget_hint">Se non torneranno, puoi dimenticarli. ReKeep non cancella nulla, ma non protegge più le copie rimaste al loro posto.</string>
+    <string name="bin_forget_hint">Prima prova a reinserire la scheda o a ridare l’accesso. Se non torneranno, puoi dimenticarli. ReKeep non cancella nulla, ma non protegge più le copie rimaste al loro posto.</string>
     <string name="bin_forget">Dimentica questi file</string>
     <string name="bin_unmark">Togli tutti i segni</string>
     <string name="bin_list_lost">L’elenco dei file spostati con ReKeep non si legge più. I file possono essere ancora nel cestino di Android: puoi ripristinarli da lì.</string>
@@ -222,9 +222,9 @@
         <item quantity="other">%1$,d file possono avere una copia diversa solo nella posizione, che Android nasconde a ReKeep.</item>
     </plurals>
     <plurals name="stay_copy_in_bin">
-        <item quantity="one">%1$,d file ha una copia identica nel cestino di Android ed è l’unico rimasto. Per spostarlo, ripristina prima l’altra.</item>
-        <item quantity="many">%1$,d file hanno una copia identica nel cestino di Android e sono gli unici rimasti. Per spostarli, ripristina prima le altre.</item>
-        <item quantity="other">%1$,d file hanno una copia identica nel cestino di Android e sono gli unici rimasti. Per spostarli, ripristina prima le altre.</item>
+        <item quantity="one">%1$,d file ha o può avere una copia identica nel cestino di Android, e ReKeep non ne vede altre. Per spostarlo, ripristina prima quella nel cestino.</item>
+        <item quantity="many">%1$,d file hanno o possono avere una copia identica nel cestino di Android, e ReKeep non ne vede altre. Per spostarli, ripristina prima quelle nel cestino.</item>
+        <item quantity="other">%1$,d file hanno o possono avere una copia identica nel cestino di Android, e ReKeep non ne vede altre. Per spostarli, ripristina prima quelle nel cestino.</item>
     </plurals>
     <plurals name="bin_moved">
         <item quantity="one">%1$,d file spostato nel cestino.</item>
