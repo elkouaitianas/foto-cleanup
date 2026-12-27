@@ -78,6 +78,8 @@ internal fun videoInfo(file: FileDescriptor, bytes: Long?): VideoInfo? {
     }
 }
 
+private const val MOST_IMAGES = 2_000
+
 private class Images(val frameRate: Float?, val lastMs: Long?)
 
 /** Null when Android cannot tell. The estimate and the preview of the end are then less precise. */
@@ -109,13 +111,15 @@ private fun MediaFormat.frameRate(): Float? {
     }.takeIf { it > 0 }
 }
 
-/** Reads only the times of the last images, which are not always in order. */
+/** Reads only the times of the last images, which are not always in order. Gives up when they are too many. */
 private fun MediaExtractor.lastImageMs(track: Int, format: MediaFormat): Long? {
     if (!format.containsKey(MediaFormat.KEY_DURATION)) return null
     selectTrack(track)
     seekTo(format.getLong(MediaFormat.KEY_DURATION), MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
     var last = -1L
+    var images = 0
     while (sampleTime >= 0) {
+        if (++images > MOST_IMAGES) return null
         last = maxOf(last, sampleTime)
         if (!advance()) break
     }

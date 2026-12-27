@@ -117,7 +117,13 @@ private fun Editor(media: IndexedMedia, step: EditorStep.Editing, session: Video
         Action(if (clip.playing) R.string.video_pause else R.string.video_play) {
             if (clip.playing) player?.pause() else player?.play()
         }
-        if (clip.silenced) Announced(stringResource(R.string.video_silenced))
+        if (clip.silenced) {
+            Announced(stringResource(R.string.video_silenced))
+            LaunchedEffect(player) {
+                delay(SILENCED_MS)
+                player?.forgetSilence()
+            }
+        }
         DetailText(stringResource(R.string.video_position, timeText(clip.positionMs)))
     }
     Trimming(step, clip, session)
@@ -179,6 +185,8 @@ private fun Images(info: VideoInfo, player: ClipPlayer?) {
         ) }
     }
 }
+
+private const val SILENCED_MS = 10_000L
 
 private class SurfaceTo(
     private val player: ClipPlayer,

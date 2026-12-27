@@ -116,7 +116,6 @@ internal class ClipPlayer(
     fun play() {
         val part = trim ?: return
         if (!state.value.ready || state.value.playing) return
-        if (state.value.positionMs !in part.startMs until part.endMs - NEARLY_MS) show(part.startMs)
         // Without the focus something more important is being heard, for example a call.
         if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
             mutable.value = state.value.copy(silenced = true)
@@ -126,8 +125,17 @@ internal class ClipPlayer(
         ContextCompat.registerReceiver(
             context, unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED,
         )
-        player?.start()
         mutable.value = state.value.copy(playing = true, silenced = false)
+        val position = state.value.positionMs
+        if (position !in part.startMs until part.endMs - NEARLY_MS) show(part.startMs)
+        // The image on the screen can be older than the moment to hear.
+        else if (position > last) show(position)
+        player?.start()
+    }
+
+    /** Nobody tells when the sound is free again. */
+    fun forgetSilence() {
+        mutable.value = state.value.copy(silenced = false)
     }
 
     fun pause() {
@@ -165,8 +173,10 @@ internal class ClipPlayer(
         mutable.value = state.value.copy(positionMs = position)
         if (seeking) next = position else {
             seeking = true
+            // The sound can go on after the last image, but then there is nothing to show.
+            val moment = if (state.value.playing) position else minOf(position, last)
             // The nearest frame, and not the nearest one that is easy to decode.
-            player?.seekTo(minOf(position, last), MediaPlayer.SEEK_CLOSEST)
+            player?.seekTo(moment, MediaPlayer.SEEK_CLOSEST)
         }
     }
 
