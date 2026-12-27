@@ -1180,19 +1180,19 @@
   {
     "owner": "claude-301-a",
     "developer": "claude-301-a",
-    "reviewer": "claude-301-r",
+    "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 3,
     "rejections": 3,
-    "updatedAt": "2026-12-27T04:20:30.456Z",
+    "updatedAt": "2026-12-27T04:45:52.696Z",
     "issue": 28,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": "8f4c0b6483bd74dae6fb27659eba586dbdb5ba84",
+    "commit": "0eed6c6aa72f0c318e8f5e6981c97b31ee0d208d",
     "pr": null,
     "checkpoint": null,
-    "reason": "R5: un gruppo sciolto dal ricontrollo perde la protezione",
-    "review": "docs/reviews/T-301-r3.md",
+    "reason": null,
+    "review": null,
     "history": [
       {
         "at": "2026-12-26T23:56:34.818Z",
@@ -1278,9 +1278,17 @@
         "to": "IN_PROGRESS",
         "commit": "8f4c0b6483bd74dae6fb27659eba586dbdb5ba84",
         "review": "docs/reviews/T-301-r3.md"
+      },
+      {
+        "at": "2026-12-27T04:45:52.696Z",
+        "agent": "claude-301-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "0eed6c6aa72f0c318e8f5e6981c97b31ee0d208d"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-301",
     "title": "Griglia, revisione e protezioni",
