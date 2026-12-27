@@ -1185,10 +1185,10 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-26T23:56:39.029Z",
+    "updatedAt": "2026-12-27T01:10:05.658Z",
     "issue": 28,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": null,
+    "commit": "1ff19d7cecd620a16d728f13b0fcd9fc1bb7c50a",
     "pr": null,
     "checkpoint": null,
     "reason": null,
@@ -1216,9 +1216,17 @@
         "command": "start",
         "from": "CLAIMED",
         "to": "IN_PROGRESS"
+      },
+      {
+        "at": "2026-12-27T01:10:05.658Z",
+        "agent": "claude-301-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "1ff19d7cecd620a16d728f13b0fcd9fc1bb7c50a"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-301",
     "title": "Griglia, revisione e protezioni",
