@@ -167,7 +167,7 @@ class MainActivity : ComponentActivity() {
                     val location = LocationAccess(
                         readsLocation, locationRefused, { askLocation() }, scanActions.openSettings,
                     )
-                    TrashScreen(trash, marked, review.trash, location, review.session::unmarkAll, review.previews::load)
+                    TrashScreen(trash, marked, review.trash, location, review.session::unmark, review.previews::load)
                     return@MaterialTheme
                 }
                 if (state.category != null) {

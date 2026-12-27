@@ -178,8 +178,23 @@
     </plurals>
     <string name="bin_incomplete_title">Confronto incompleto</string>
     <string name="bin_incomplete">Un file che sembra unico può avere una copia che ReKeep non ha visto.</string>
+    <string name="bin_not_asked">Android non ha ancora chiesto conferma. Leggi qui sotto, poi scegli.</string>
+    <plurals name="bin_unsure">
+        <item quantity="one">%1$,d file può avere una copia che ReKeep non riesce a leggere.</item>
+        <item quantity="many">%1$,d file possono avere una copia che ReKeep non riesce a leggere.</item>
+        <item quantity="other">%1$,d file possono avere una copia che ReKeep non riesce a leggere.</item>
+    </plurals>
+    <string name="bin_unmark_staying">Togli il segno a quelli che restano</string>
+    <string name="bin_away_title">File non visibili</string>
+    <plurals name="bin_away">
+        <item quantity="one">%1$,d file spostato con ReKeep non si vede ora, per esempio perché la scheda non è inserita.</item>
+        <item quantity="many">%1$,d file spostati con ReKeep non si vedono ora, per esempio perché la scheda non è inserita.</item>
+        <item quantity="other">%1$,d file spostati con ReKeep non si vedono ora, per esempio perché la scheda non è inserita.</item>
+    </plurals>
+    <string name="bin_forget_hint">Se non torneranno, puoi dimenticarli. ReKeep non cancella nulla, ma non protegge più le copie rimaste al loro posto.</string>
+    <string name="bin_forget">Dimentica questi file</string>
     <string name="bin_unmark">Togli tutti i segni</string>
-    <string name="bin_list_lost">L’elenco dei file spostati con ReKeep non si legge più. I file sono ancora nel cestino di Android e puoi ripristinarli da lì.</string>
+    <string name="bin_list_lost">L’elenco dei file spostati con ReKeep non si legge più. I file possono essere ancora nel cestino di Android: puoi ripristinarli da lì.</string>
     <string name="bin_staying">Restano dove sono</string>
     <plurals name="stay_changed">
         <item quantity="one">%1$,d file è cambiato o non è più disponibile.</item>
@@ -207,9 +222,9 @@
         <item quantity="other">%1$,d file possono avere una copia diversa solo nella posizione, che Android nasconde a ReKeep.</item>
     </plurals>
     <plurals name="stay_copy_in_bin">
-        <item quantity="one">%1$,d file è la copia rimasta di un altro che è nel cestino. Per spostarlo, ripristina prima l’altro.</item>
-        <item quantity="many">%1$,d file sono le copie rimaste di altri che sono nel cestino. Per spostarli, ripristina prima gli altri.</item>
-        <item quantity="other">%1$,d file sono le copie rimaste di altri che sono nel cestino. Per spostarli, ripristina prima gli altri.</item>
+        <item quantity="one">%1$,d file ha una copia identica nel cestino di Android ed è l’unico rimasto. Per spostarlo, ripristina prima l’altra.</item>
+        <item quantity="many">%1$,d file hanno una copia identica nel cestino di Android e sono gli unici rimasti. Per spostarli, ripristina prima le altre.</item>
+        <item quantity="other">%1$,d file hanno una copia identica nel cestino di Android e sono gli unici rimasti. Per spostarli, ripristina prima le altre.</item>
     </plurals>
     <plurals name="bin_moved">
         <item quantity="one">%1$,d file spostato nel cestino.</item>
@@ -263,7 +278,7 @@
     <string name="bin_restore_refused">Nessun file è stato ripristinato.</string>
     <string name="location_title">Posizione nelle foto</string>
     <string name="location_reason">Android nasconde a ReKeep la posizione salvata nei file. Con il tuo permesso ReKeep la usa solo per confrontare i duplicati per intero. Non la salva e non la invia, perché non usa la rete.</string>
-    <string name="location_without">Senza permesso il resto dell’app funziona, ma i duplicati non vengono spostati nel cestino.</string>
+    <string name="location_without">Senza permesso il resto dell’app funziona, ma i file che hanno o possono avere una copia non vengono spostati nel cestino.</string>
     <string name="location_ask">Consenti di leggere la posizione</string>
     <string name="build_title">Versione installata</string>
     <string name="build_details">Versione %1$s · Build %2$d</string>

@@ -71,3 +71,4 @@ run refusingMovesNothing
 run movesVerifiedFilesAndRestoresThem
 run endsWhileAndroidMovesTheFile killed
 run findsWhatMovedInANewProcess
+run anotherCopyTakesTheLostPlace

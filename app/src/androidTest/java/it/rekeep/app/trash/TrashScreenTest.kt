@@ -56,7 +56,7 @@ class TrashScreenTest {
     private var location = true
     private var bin = true
     private var asked = 0
-    private var unmarked = 0
+    private var unmarked = emptyList<IndexedMedia>()
     private var damaged = false
     private var missing = MissingMedia()
     private val places = mutableMapOf<MediaKey, Place>()
@@ -68,6 +68,10 @@ class TrashScreenTest {
         session = TrashSession(CoroutineScope(Dispatchers.Main.immediate), object : TrashSource {
             override val supported get() = bin
             override fun readsLocation() = location
+            override fun now() = 0L
+            override suspend fun withCopyInBin(items: List<IndexedMedia>) = emptySet<MediaKey>()
+            override suspend fun copyOf(binned: IndexedMedia): IndexedMedia? = null
+            override suspend fun intact(items: List<IndexedMedia>) = items.mapTo(mutableSetOf()) { it.key }
             override suspend fun copiesOf(items: List<IndexedMedia>, onProgress: suspend (Int, Int) -> Unit) =
                 Copies(listOf(items.take(2)), emptySet(), setOf(items[2]), missing)
             override suspend fun places(items: List<IndexedMedia>) = items.associate { it.key to (places[it.key] ?: Place.SHOWN) }
@@ -89,7 +93,7 @@ class TrashScreenTest {
                     MaterialTheme {
                         Box(Modifier.width(320.dp)) {
                             val access = LocationAccess(location, !location, { asked++ }, {})
-                            TrashScreen(state, choices.marked(), session, access, { unmarked++ }) { _, _ -> null }
+                            TrashScreen(state, choices.marked(), session, access, { unmarked = it }) { _, _ -> null }
                         }
                     }
                 }
@@ -120,6 +124,11 @@ class TrashScreenTest {
         compose.onNode(live).assertExists()
         find(plural(R.plurals.stay_last_copy, 1))
         find(plural(R.plurals.stay_unreadable, 1))
+        // File 3 has the size of the others, so it can be a copy of file 4.
+        find(plural(R.plurals.bin_unsure, 1))
+        tap(R.string.bin_unmark_staying)
+        assertEquals(listOf(items[0], items[2]), unmarked)
+        tap(R.string.bin_move)
         tap(R.string.bin_move_rest)
         assertEquals(listOf(2L, 4L), (session.state.value.step as TrashStep.Asking).items.map { it.id })
         // While the system asks, nothing else can be started here.
@@ -148,6 +157,10 @@ class TrashScreenTest {
         compose.runOnUiThread { session.answered() }
         find(plural(R.plurals.bin_unknown, 1))
         compose.onNode(hasText(compose.activity.getString(R.string.bin_refused))).assertDoesNotExist()
+        find(plural(R.plurals.bin_away, 1))
+        tap(R.string.bin_forget)
+        assertEquals(emptyList<TrashEntry>(), entries)
+        compose.onNode(hasText(compose.activity.getString(R.string.bin_forget))).assertDoesNotExist()
         damaged = true
         compose.runOnUiThread { session.resume() }
         find(R.string.bin_list_lost)
@@ -156,7 +169,7 @@ class TrashScreenTest {
         find(R.string.bin_incomplete)
         // The way out for marks of another day.
         tap(R.string.bin_unmark)
-        assertEquals(1, unmarked)
+        assertEquals(items, unmarked)
         assertEquals(TrashStep.Idle, session.state.value.step)
     }
 

@@ -5,6 +5,7 @@ import android.content.ContentUris
 import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Environment
+import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.os.SystemClock
 import android.provider.MediaStore
@@ -178,6 +179,16 @@ class TrashDeviceTest {
         val checked = (step as TrashStep.Checked).marks
         assertEquals(emptyList<Leaving>(), checked.leaving)
         assertEquals(listOf(StayReason.COPY_IN_BIN), checked.staying.map { it.second })
+        // Neither without the list, nor with one that cannot be read.
+        val list = File(compose.activity.noBackupFilesDir, FileTrashLog.NAME)
+        val written = list.readBytes()
+        for (content in listOf(null, "damaged")) {
+            if (content == null) assertTrue(list.delete()) else list.writeText(content)
+            compose.runOnUiThread { trash.move() }
+            await { step is TrashStep.Checked }
+            assertEquals(checked, (step as TrashStep.Checked).marks)
+        }
+        list.writeBytes(written)
         tap(R.string.bin_unmark)
         assertEquals(0, marked())
         tap(R.string.bin_restore_all)
@@ -216,6 +227,38 @@ class TrashDeviceTest {
         answer(agree = true)
         await { step == TrashStep.Restored(1, 0) }
         assertEquals(NAMES, files().keys)
+    }
+
+    /** Another app changes the photo that stayed. A third identical one takes its place. */
+    @Test
+    fun anotherCopyTakesTheLostPlace() {
+        mark("photo-1.png")
+        openBin()
+        tap(R.string.bin_move)
+        answer(agree = true)
+        await { step == TrashStep.Moved(1, 0) }
+        val names = named()
+        fun copy() = names[trash.state.value.inBin.single().copy?.id]
+        val lost = requireNotNull(copy())
+        @Suppress("DEPRECATION")
+        val folder = File(Environment.getExternalStorageDirectory(), "Pictures/ReKeepFixture").path
+        instrumentation.uiAutomation.executeShellCommand("cp $folder/alone.png $folder/$lost").use { result ->
+            ParcelFileDescriptor.AutoCloseInputStream(result).use { it.readBytes() }
+        }
+        val scanned = CountDownLatch(1)
+        MediaScannerConnection.scanFile(compose.activity, arrayOf("$folder/$lost"), null) { _, _ -> scanned.countDown() }
+        assertTrue(scanned.await(60, TimeUnit.SECONDS))
+        assertEquals(files()["alone.png"], files()[lost])
+        compose.activityRule.scenario.recreate()
+        await { copy() != lost && trash.state.value.atRisk.isEmpty() }
+        assertEquals((PHOTOS - "photo-1.png" - lost).single(), copy())
+        // Now this one is the last.
+        mark((PHOTOS - "photo-1.png" - lost).single())
+        openBin()
+        tap(R.string.bin_move)
+        await { step is TrashStep.Checked }
+        assertEquals(listOf(StayReason.COPY_IN_BIN), (step as TrashStep.Checked).marks.staying.map { it.second })
+        unmark()
     }
 
     private fun scan() {

@@ -252,15 +252,39 @@ class TrashSessionTest {
     fun aRequestThatWaitedIsCheckedAgain() {
         mark(1)
         session.move()
-        // The app left the screen before the dialog opened.
+        // The app left the screen before the dialog opened. Nothing changed in a short time.
+        source.time = TrashSession.MAX_WAIT
+        session.resume()
+        assertEquals(1, source.checks)
+        assertEquals(listOf(1), ids((step as TrashStep.Asking).items))
+        // After a long one the files are read again.
+        source.time++
         session.resume()
         assertEquals(2, source.checks)
         assertTrue(step is TrashStep.Asking)
+        // Also when the copy that stays changed.
+        source.lost = setOf(items[1])
+        source.whileReading = { source.lost = emptySet(); source.found = emptyList() }
+        session.resume()
+        assertEquals(3, source.checks)
+        assertEquals(emptyList<Int>() to mapOf(1 to StayReason.NO_COPY), checked())
+        source.found = null
+        source.whileReading = {}
+        session.move()
+        assertEquals(4, source.checks)
+        assertTrue(step is TrashStep.Asking)
+        // And when the location is no longer read.
+        source.location = false
+        session.resume()
+        assertEquals(emptyList<Int>() to mapOf(1 to StayReason.LOCATION), checked())
+        source.location = true
+        session.move()
+        assertEquals(6, source.checks)
         // The dialog opens once, also with a new activity.
         assertTrue(session.launching())
         assertFalse(session.launching())
         session.resume()
-        assertEquals(2, source.checks)
+        assertEquals(6, source.checks)
     }
 
     @Test
@@ -284,6 +308,151 @@ class TrashSessionTest {
         source.found = emptyList()
         session.move()
         assertEquals(TrashSession.MAX_ITEMS, (step as TrashStep.Asking).items.size)
+        // The others are not read for this request.
+        assertEquals(listOf(TrashSession.MAX_ITEMS), source.read)
+    }
+
+    @Test
+    fun filesThatStayDoNotHoldBackTheOthers() {
+        val many = (1L..TrashSession.MAX_ITEMS + 5L).map { items[0].copy(id = it) }
+        review.choices = Choices(many.associate { it.key to Mark(it, Choice.BIN) })
+        source.found = emptyList()
+        source.binned = many.take(TrashSession.MAX_ITEMS).mapTo(mutableSetOf()) { it.key }
+        session.move()
+        val marks = (step as TrashStep.Checked).marks
+        assertEquals(5 to TrashSession.MAX_ITEMS, marks.leaving.size to marks.staying.size)
+        session.move()
+        answer(*IntArray(0))
+        // They are read last from now on.
+        source.read.clear()
+        session.move()
+        assertEquals(5, (step as TrashStep.Checked).marks.leaving.size)
+        assertEquals(1, source.read.size)
+    }
+
+    @Test
+    fun aCopyInTheBinOfAndroidCountsWithoutTheList() {
+        source.found = emptyList()
+        source.binned = setOf(items[0].key)
+        mark(1, 6, known = false)
+        for (damaged in listOf(false, true)) {
+            log.damaged = damaged
+            session.move()
+            assertEquals(listOf(6) to mapOf(1 to StayReason.COPY_IN_BIN), checked())
+            session.forgetCheck()
+        }
+        // With another copy that stays, it can go.
+        log.damaged = false
+        source.found = null
+        session.move()
+        assertEquals(listOf(1, 6), ids((step as TrashStep.Asking).items))
+    }
+
+    @Test
+    fun aCopyLostWhileReadingIsNotAFileWithoutCopies() {
+        // Its group was never known, so nothing else tells that it had a copy.
+        mark(4, known = false)
+        source.lost = setOf(items[4])
+        session.move()
+        assertEquals(emptyList<Int>() to mapOf(4 to StayReason.NO_COPY), checked())
+    }
+
+    @Test
+    fun anotherIdenticalFileTakesThePlaceOfALostCopy() {
+        mark(1)
+        session.move()
+        answer(1)
+        source.changed = setOf(items[1])
+        source.closed = setOf(items[1])
+        source.copies = mapOf(items[0].key to items[2])
+        session.resume()
+        // Opened once and never changed since: not opened again.
+        assertEquals(emptyList<Int>(), atRisk())
+        source.edited = setOf(items[1].key)
+        session.resume()
+        assertEquals(emptyList<Int>(), atRisk())
+        assertEquals(listOf(3L), log.saved.map { it.copy?.id })
+        assertEquals(listOf(3L), session.state.value.inBin.map { it.copy?.id })
+        // Without another one, the warning stays.
+        source.edited += items[2].key
+        source.copies = emptyMap()
+        session.resume()
+        assertEquals(listOf(1), atRisk())
+    }
+
+    @Test
+    fun aReturnDoesNotReadTheSameCopiesAgain() {
+        mark(1, 4)
+        session.move()
+        answer(1, 4)
+        assertEquals(listOf(2, 5), ids(source.openings))
+        repeat(3) { session.resume() }
+        assertEquals(2, source.openings.size)
+        // While one is being looked at, the others become a single one.
+        source.placesGate = CompletableDeferred()
+        source.looks = 0
+        repeat(5) { session.resume() }
+        source.placesGate!!.complete(Unit)
+        assertEquals(2, source.looks)
+    }
+
+    @Test
+    fun aFileThatNeverComesBackCanBeForgotten() {
+        mark(4)
+        session.move()
+        answer(4)
+        source.places[items[3].key] = Place.AWAY
+        session.resume()
+        assertEquals(listOf(4), ids(session.state.value.away.map { it.media }))
+        session.forget(session.state.value.away)
+        assertEquals(emptyList<TrashEntry>(), session.state.value.away)
+        assertEquals(emptyList<TrashEntry>(), log.saved)
+        source.found = emptyList()
+        mark(5, known = false)
+        session.move()
+        assertEquals(listOf(5), ids((step as TrashStep.Asking).items))
+    }
+
+    @Test
+    fun theCopyInThePhoneIsPreferred() {
+        val phone = items[2].copy(volume = "external_primary")
+        source.found = listOf(listOf(items[0], items[1], phone))
+        mark(1)
+        session.move()
+        assertEquals(phone, log.saved.single().copy)
+        // Also when all are marked.
+        session = session()
+        review.choices = Choices(listOf(items[0], items[1], phone).associate { it.key to Mark(it, Choice.BIN) })
+        session.move()
+        assertEquals(phone, (step as TrashStep.Checked).marks.staying.single().first)
+    }
+
+    @Test
+    fun aPossibleCopyThatCannotBeReadIsTold() {
+        source.found = emptyList()
+        source.unreadable = setOf(items[0].copy(size = 11))
+        mark(6)
+        session.move()
+        assertTrue(step is TrashStep.Asking)
+        session = session()
+        source.unreadable = setOf(items[0])
+        session.move()
+        assertEquals(1, (step as TrashStep.Checked).marks.unsure)
+        session.move()
+        assertTrue(step is TrashStep.Asking)
+    }
+
+    @Test
+    fun bytesAreComparedToTheEnd() = kotlinx.coroutines.runBlocking {
+        val bytes = ByteArray(200_000) { (it % 251).toByte() }
+        // A stream that returns less than asked.
+        fun slow(of: ByteArray) = object : java.io.ByteArrayInputStream(of) {
+            override fun read(b: ByteArray, off: Int, len: Int) = super.read(b, off, minOf(len, 1_000))
+        }
+        assertTrue(sameBytes(slow(bytes), bytes.inputStream()))
+        assertTrue(sameBytes(slow(ByteArray(0)), ByteArray(0).inputStream()))
+        assertFalse(sameBytes(slow(bytes), bytes.copyOf(bytes.size - 1).inputStream()))
+        assertFalse(sameBytes(slow(bytes), bytes.copyOf().also { it[it.size - 1]++ }.inputStream()))
     }
 
     @Test
@@ -349,7 +518,7 @@ class TrashSessionTest {
         session.move()
         answer(1)
         log.saved = log.saved.map { it.copy(copy = items[1].copy(dateModified = 1)) }
-        source.closed = setOf(items[1].copy(dateModified = 1))
+        source.edited = setOf(items[1].key)
         source.found = listOf(items.subList(1, 3))
         mark(2)
         session.move()
@@ -478,13 +647,31 @@ class TrashSessionTest {
         var failure: Exception? = null
         var gate: CompletableDeferred<Unit>? = null
 
+        var time = 0L
+        var binned = emptySet<MediaKey>()
+        var copies = emptyMap<MediaKey, IndexedMedia>()
+        var edited = emptySet<MediaKey>()
+        val read = mutableListOf<Int>()
+        val openings = mutableListOf<IndexedMedia>()
+        var looks = 0
+        var placesGate: CompletableDeferred<Unit>? = null
+
+        override fun now() = time
+
         override fun readsLocation() = location
+
+        override suspend fun withCopyInBin(items: List<IndexedMedia>) = items.map { it.key }.toSet() intersect binned
+
+        override suspend fun copyOf(binned: IndexedMedia) = copies[binned.key]
+
+        override suspend fun intact(items: List<IndexedMedia>) = items.map { it.key }.toSet() - edited
 
         override suspend fun copiesOf(
             items: List<IndexedMedia>,
             onProgress: suspend (done: Int, total: Int) -> Unit,
         ): Copies {
             checks++
+            read += items.size
             onProgress(1, 3)
             gate?.await()
             failure?.let { throw it }
@@ -495,11 +682,16 @@ class TrashSessionTest {
         override suspend fun changedSince(items: List<IndexedMedia>) = lost intersect items.toSet()
 
         override suspend fun places(items: List<IndexedMedia>): Map<MediaKey, Place> {
+            looks++
+            placesGate?.await()
             failure?.let { throw it }
             return items.associate { it.key to (places[it.key] ?: Place.SHOWN) }
         }
 
-        override suspend fun opens(media: IndexedMedia) = media !in closed
+        override suspend fun opens(media: IndexedMedia): Boolean {
+            openings += media
+            return media !in closed
+        }
     }
 
     /** Goes through the text of the real file. */

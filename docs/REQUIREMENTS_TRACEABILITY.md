@@ -27,7 +27,8 @@ La compressione video M7 segue M3. Ogni fase richiede conferma esplicita, anche 
 | M3 | [T-301 · Griglia, revisione e protezioni](tasks/T-301.md) | `android_worker` | T-203, T-204 |
 | M3 | [T-302 · Cestino Android e ripristino](tasks/T-302.md) | `android_worker` | T-301 |
 | M3 | [T-303 · Verifica revisione M3](tasks/T-303.md) | `reviewer` | T-302 |
-| M7 | [T-701 · Editor video locale](tasks/T-701.md) | `video_worker` | T-303 |
+| M3 | [T-304 · Cestino sicuro nei casi rari e con molti file](tasks/T-304.md) | `android_worker` | T-303 |
+| M7 | [T-701 · Editor video locale](tasks/T-701.md) | `video_worker` | T-303, T-304 |
 | M7 | [T-702 · Compressione ed esportazione video](tasks/T-702.md) | `video_worker` | T-701 |
 | M7 | [T-703 · Verifica editor M7](tasks/T-703.md) | `reviewer` | T-702 |
 | M4 | [T-401 · Raggruppamento foto simili](tasks/T-401.md) | `media_worker` | T-703 |
