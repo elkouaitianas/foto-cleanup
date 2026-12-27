@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ReKeep</string>
-    <string name="phase">Indice locale · M1</string>
+    <string name="phase">Revisione · M3</string>
     <string name="gallery_title">Galleria</string>
     <string name="scope_all">Accesso a tutte le foto e a tutti i video.</string>
     <string name="scope_photos">Accesso alle sole foto.</string>
@@ -45,7 +45,118 @@
         <item quantity="other">%1$,d video</item>
     </plurals>
     <string name="privacy_title">Privacy sul dispositivo</string>
-    <string name="privacy_status">ReKeep conta foto e video leggendone solo identificativo, dimensione e data. L’indice resta su questo dispositivo. L’app non usa la rete e non modifica né elimina file.</string>
+    <string name="privacy_status">L’indice conserva solo identificativo, dimensione e data di foto e video. Durante la revisione ReKeep legge anche contenuto, cartella e nome dei file, senza salvarli. Le tue scelte restano su questo dispositivo. L’app non usa la rete e non modifica né elimina file.</string>
+    <string name="review_title">Rivedi</string>
+    <string name="review_hint">Tu scegli che cosa conservare e che cosa segnare per il cestino. In questa versione nessun file viene spostato o eliminato.</string>
+    <string name="category_duplicates">Duplicati identici</string>
+    <string name="category_screenshots">Screenshot</string>
+    <string name="category_whatsapp">WhatsApp</string>
+    <string name="category_videos">Video</string>
+    <string name="review_back">Indietro</string>
+    <string name="review_working">Controllo della galleria in corso</string>
+    <string name="review_comparing">Confronto dei file: %1$,d di %2$,d</string>
+    <string name="review_retry">Riprova</string>
+    <string name="review_again">Cerca di nuovo</string>
+    <string name="review_issue_access">L’accesso a foto e video è cambiato durante il controllo. Riprova. Se non basta, ripeti la scansione dalla schermata iniziale.</string>
+    <string name="review_issue_volume">La memoria del dispositivo è cambiata durante il controllo. Riprova.</string>
+    <string name="review_issue_source">Non è stato possibile leggere la galleria. Riprova.</string>
+    <string name="review_empty">Nessun elemento trovato</string>
+    <string name="review_incomplete">Risultato incompleto</string>
+    <string name="review_about">Come leggere il risultato</string>
+    <string name="missing_unfinished">Il risultato è da aggiornare. Cerca di nuovo. Se l’avviso resta, ripeti la scansione dalla schermata iniziale.</string>
+    <string name="missing_outdated">Ci sono elementi più recenti dell’ultima scansione. Ripeti la scansione dalla schermata iniziale, poi cerca di nuovo.</string>
+    <string name="missing_photos">Le foto non sono comprese, perché ReKeep non può leggerle.</string>
+    <string name="missing_videos">I video non sono compresi, perché ReKeep non può leggerli.</string>
+    <string name="missing_selected">Sono compresi solo gli elementi che hai selezionato per ReKeep.</string>
+    <string name="missing_detached">Una scheda non collegata può contenere altri elementi.</string>
+    <plurals name="left_out_changed">
+        <item quantity="one">%1$,d elemento escluso: modificato, nascosto, eliminato o su una scheda tolta dopo la scansione.</item>
+        <item quantity="many">%1$,d elementi esclusi: modificati, nascosti, eliminati o su una scheda tolta dopo la scansione.</item>
+        <item quantity="other">%1$,d elementi esclusi: modificati, nascosti, eliminati o su una scheda tolta dopo la scansione.</item>
+    </plurals>
+    <plurals name="left_out_unreadable">
+        <item quantity="one">%1$,d file non confrontato, perché non si è potuto leggere per intero.</item>
+        <item quantity="many">%1$,d file non confrontati, perché non si sono potuti leggere per intero.</item>
+        <item quantity="other">%1$,d file non confrontati, perché non si sono potuti leggere per intero.</item>
+    </plurals>
+    <plurals name="left_out_alone">
+        <item quantity="one">%1$,d file senza confronto, perché gli altri della stessa dimensione sono esclusi.</item>
+        <item quantity="many">%1$,d file senza confronto, perché gli altri della stessa dimensione sono esclusi.</item>
+        <item quantity="other">%1$,d file senza confronto, perché gli altri della stessa dimensione sono esclusi.</item>
+    </plurals>
+    <plurals name="left_out_unknown_size">
+        <item quantity="one">%1$,d file non confrontato, perché Android non ne indica la dimensione.</item>
+        <item quantity="many">%1$,d file non confrontati, perché Android non ne indica la dimensione.</item>
+        <item quantity="other">%1$,d file non confrontati, perché Android non ne indica la dimensione.</item>
+    </plurals>
+    <plurals name="left_out_unknown_origin">
+        <item quantity="one">%1$,d elemento di origine sconosciuta, perché mancano la cartella o il nome.</item>
+        <item quantity="many">%1$,d elementi di origine sconosciuta, perché mancano la cartella o il nome.</item>
+        <item quantity="other">%1$,d elementi di origine sconosciuta, perché mancano la cartella o il nome.</item>
+    </plurals>
+    <string name="about_duplicates">«Identici» riguarda il contenuto dei file, non nome, data o cartella. I file vuoti sono esclusi.</string>
+    <string name="about_location">Attenzione: Android nasconde a ReKeep la posizione salvata nei file. Due copie possono sembrare identiche anche se solo una contiene la posizione.</string>
+    <string name="about_last_copy">In ogni gruppo almeno una copia resta sempre protetta.</string>
+    <string name="about_origin">«Probabile» si basa sulla cartella o sull’app che ha salvato il file. «Incerto» si basa solo sul nome. Alcuni elementi possono mancare, per esempio se il nome è tradotto.</string>
+    <string name="evidence_probable">Probabile</string>
+    <string name="evidence_uncertain">Incerto</string>
+    <plurals name="group_title">
+        <item quantity="one">Gruppo %2$,d · %1$,d copia da %3$s</item>
+        <item quantity="many">Gruppo %2$,d · %1$,d copie da %3$s</item>
+        <item quantity="other">Gruppo %2$,d · %1$,d copie da %3$s</item>
+    </plurals>
+    <string name="group_protect">Conserva tutto il gruppo %1$,d</string>
+    <string name="group_release">Togli la protezione al gruppo %1$,d</string>
+    <string name="order_title">Ordine</string>
+    <string name="order_largest">Più grandi</string>
+    <string name="order_smallest">Più piccoli</string>
+    <string name="order_newest">Più recenti</string>
+    <string name="order_oldest">Meno recenti</string>
+    <string name="review_start">Rivedi uno alla volta</string>
+    <plurals name="review_marked">
+        <item quantity="one">%1$,d elemento segnato per il cestino · %2$s</item>
+        <item quantity="many">%1$,d elementi segnati per il cestino · %2$s</item>
+        <item quantity="other">%1$,d elementi segnati per il cestino · %2$s</item>
+    </plurals>
+    <plurals name="review_kept">
+        <item quantity="one">%1$,d elemento conservato</item>
+        <item quantity="many">%1$,d elementi conservati</item>
+        <item quantity="other">%1$,d elementi conservati</item>
+    </plurals>
+    <plurals name="review_open">
+        <item quantity="one">%1$,d elemento da rivedere</item>
+        <item quantity="many">%1$,d elementi da rivedere</item>
+        <item quantity="other">%1$,d elementi da rivedere</item>
+    </plurals>
+    <string name="review_finished">Hai visto tutti gli elementi</string>
+    <string name="review_position">%1$,d di %2$,d</string>
+    <string name="review_copy">Copia %1$,d di %2$,d del gruppo %3$,d</string>
+    <string name="review_swipe">Scorri a destra per conservare, a sinistra per segnare per il cestino. I pulsanti fanno lo stesso.</string>
+    <string name="kind_photo">Foto</string>
+    <string name="kind_video">Video</string>
+    <string name="unknown_size">dimensione sconosciuta</string>
+    <string name="unknown_date">data sconosciuta</string>
+    <string name="no_preview">Anteprima non disponibile</string>
+    <string name="choice_keep">Conserva</string>
+    <string name="choice_bin">Segna per il cestino</string>
+    <string name="choice_clear">Togli la scelta</string>
+    <string name="choice_undo">Annulla l’ultima scelta</string>
+    <string name="review_previous">Precedente</string>
+    <string name="review_next">Successivo</string>
+    <string name="review_grid">Torna alla griglia</string>
+    <string name="state_kept">Conservato</string>
+    <string name="state_marked">Segnato per il cestino</string>
+    <string name="state_open">Da rivedere</string>
+    <string name="badge_kept">Conservato</string>
+    <string name="badge_marked">Cestino</string>
+    <string name="message_kept">Conservato.</string>
+    <string name="message_marked">Segnato per il cestino. Nessun file è stato spostato.</string>
+    <string name="message_cleared">Scelta tolta.</string>
+    <string name="message_undone">Ultima scelta annullata.</string>
+    <string name="message_refused_kept">Questo elemento è protetto, perché hai scelto di conservarlo. Per segnarlo, togli prima la scelta.</string>
+    <string name="message_refused_last_copy">Questa è l’ultima copia del gruppo e resta protetta.</string>
+    <string name="message_item_gone">L’elemento non è più disponibile o è cambiato.</string>
+    <string name="message_released">I gruppi sono cambiati. Alcuni elementi non sono più segnati per il cestino, per proteggere l’ultima copia.</string>
     <string name="build_title">Versione installata</string>
     <string name="build_details">Versione %1$s · Build %2$d</string>
     <string name="build_hint">Dopo un aggiornamento, confronta il numero di build con quello indicato per il rilascio.</string>

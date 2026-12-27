@@ -458,6 +458,18 @@ jobs:
           instrument keepsAnOldScan -e expectedPhotos "$photos" -e expectedVideos "$videos"
           instrument findsRealCopies -e expectedCopies 3
           instrument separatesRealCategories -e moved "$moved"
+          # Two of the three copies are marked, and nothing happens to the files. The choices survive the process.
+          instrument reviewsRealCopies -e expectedCopies 3
+          instrument remembersTheReview -e expectedCopies 3
+          launch_and_verify 2
+          for attempt in {1..5}; do
+            if find_node 'Duplicati identici'; then break; fi
+            "$adb" shell input swipe 540 1400 540 500 300
+            sleep 1
+          done
+          tap_node 'Duplicati identici' review-duplicates
+          wait_for_node 'Cerca di nuovo' review-result
+          screenshot review-duplicates
           # The completed scan must survive a new process.
           launch_and_verify 2
           wait_for_node 'Scansione completata' scan-restored

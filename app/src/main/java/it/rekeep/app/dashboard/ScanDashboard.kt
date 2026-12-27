@@ -112,7 +112,7 @@ private fun Total(count: Int, value: Long, bytes: Long) {
 }
 
 @Composable
-private fun countText(plural: Int, value: Long): String =
+internal fun countText(plural: Int, value: Long): String =
     pluralStringResource(plural, value.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), value)
 
 @Composable
@@ -123,12 +123,12 @@ private fun dateText(time: Long): String = DateUtils.formatDateTime(
 )
 
 @Composable
-private fun Action(@StringRes label: Int, onClick: () -> Unit) {
+internal fun Action(@StringRes label: Int, onClick: () -> Unit) {
     Button(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(label)) }
 }
 
 @Composable
-private fun SecondaryAction(@StringRes label: Int, onClick: () -> Unit) {
+internal fun SecondaryAction(@StringRes label: Int, onClick: () -> Unit) {
     OutlinedButton(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(label)) }
 }
 

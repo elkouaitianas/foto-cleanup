@@ -37,6 +37,9 @@ data class MissingMedia(
     fun isEmpty() = this == MissingMedia()
 }
 
+/** [scans] identifies the scans that [value] comes from. */
+internal class Reading<T>(val value: T, val missing: MissingMedia, val scans: Map<MediaScope, String>)
+
 /** Reads the index together with what MediaStore shows now. An item that differs belongs to no result. */
 internal class CurrentIndex(
     private val source: MediaSource,
@@ -52,8 +55,13 @@ internal class CurrentIndex(
      * Fails with [MediaReadException.AccessChanged] or [MediaReadException.VolumeUnavailable] if the grants
      * or the mounted volumes change before the end. A different selection is a change of the grants. Until the
      * last look at MediaStore, that is: whoever keeps a result has to check it again before using it.
+     *
+     * With [earlier], the scans of a result made before, what was scanned again since then is also unfinished.
      */
-    suspend fun <T> read(result: suspend (View) -> T): Pair<T, MissingMedia> = withContext(Dispatchers.IO) {
+    suspend fun <T> read(
+        earlier: Map<MediaScope, String>? = null,
+        result: suspend (View) -> T,
+    ): Reading<T> = withContext(Dispatchers.IO) {
         val view = View(access(), source.volumes())
         if (view.kinds.isEmpty()) throw MediaReadException.AccessChanged()
         if (view.volumes.isEmpty()) throw MediaReadException.VolumeUnavailable()
@@ -63,7 +71,8 @@ internal class CurrentIndex(
         val after = checkpoints(view)
         // Every scan has its own token, so this also finds one that started and ended meanwhile.
         val unfinished = view.scopes.filterTo(mutableSetOf()) { scope ->
-            before[scope] != after[scope] || !isFinished(scope, after[scope])
+            before[scope] != after[scope] || !isFinished(scope, after[scope]) ||
+                (earlier != null && earlier[scope] != after[scope]?.reconciliationToken)
         }
         val missing = MissingMedia(
             unfinished = unfinished,
@@ -78,7 +87,9 @@ internal class CurrentIndex(
         if (source.selectionDigest(view.volumes, view.grants) != selection) throw MediaReadException.AccessChanged()
         if (access() != view.grants) throw MediaReadException.AccessChanged()
         if (source.volumes() != view.volumes) throw MediaReadException.VolumeUnavailable()
-        value to missing
+        Reading(value, missing, after.mapNotNull { (scope, scan) ->
+            scan?.let { scope to it.reconciliationToken }
+        }.toMap())
     }
 
     private suspend fun checkpoints(view: View): Map<MediaScope, ScanCheckpoint?> =
@@ -126,17 +137,11 @@ internal class CurrentIndex(
         return row != null && row.sameContentAs(item) && isShown(item)
     }
 
-    /**
-     * For items of an earlier result, which can also lose their access or volume. If MediaStore itself does not
-     * answer it fails, because then nothing is known about the item.
-     */
-    suspend fun isStillCurrent(item: IndexedMedia): Boolean = try {
-        isCurrent(item)
-    } catch (_: MediaReadException.AccessChanged) {
-        false
-    } catch (_: MediaReadException.VolumeUnavailable) {
-        false
-    }
+    /** The [items] of an earlier result that are still as they were, also in the index. */
+    suspend fun stillCurrent(view: View, items: List<IndexedMedia>): Set<IndexedMedia> =
+        items.groupBy { it.scope() }.filterKeys { it in view.scopes }
+            .flatMap { (scope, own) -> unchanged(scope, own) }
+            .filterTo(mutableSetOf()) { dao.item(it.volume, it.id)?.sameContentAs(it) == true }
 
     private fun IndexedMedia.isShownAs(row: MediaRow?) =
         row != null && row.size?.takeIf { it >= 0 } == size && row.dateModified == dateModified &&

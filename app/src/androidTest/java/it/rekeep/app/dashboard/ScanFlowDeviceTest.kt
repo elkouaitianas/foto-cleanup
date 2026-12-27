@@ -1,6 +1,7 @@
 package it.rekeep.app.dashboard
 
 import android.Manifest.permission
+import android.content.ContentUris
 import android.content.ContentValues
 import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
@@ -18,10 +19,13 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -39,6 +43,12 @@ import it.rekeep.app.categories.VideoOrder
 import it.rekeep.app.index.ReKeepIndexDatabase
 import it.rekeep.app.media.MediaStoreSource
 import it.rekeep.app.permissions.MediaPermissions
+import it.rekeep.app.review.Choice
+import it.rekeep.app.review.FileReviewStore
+import it.rekeep.app.review.GRID_TAG
+import it.rekeep.app.review.Previews
+import it.rekeep.app.review.ReviewResult
+import it.rekeep.app.review.ReviewViewModel
 import it.rekeep.app.work.COMPLETED_AT
 import it.rekeep.app.work.IndexScanWorker
 import it.rekeep.app.work.IndexScanner
@@ -55,6 +65,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -192,6 +203,8 @@ class ScanFlowDeviceTest {
                 buildList { while (it.moveToNext()) add("$kind:${it.getLong(0)}") }
             }
         }.sorted()
+        // Choices about items that left the index must not stay either.
+        assertFalse(File(compose.activity.noBackupFilesDir, FileReviewStore.NAME).exists())
         val grants = MediaPermissions.read(compose.activity)
         assertEquals("Visible with $grants", photos + videos, visible.size)
         runCatching { compose.waitUntil(TIMEOUT) { rows() == visible } }
@@ -396,6 +409,106 @@ class ScanFlowDeviceTest {
             database.close()
         }
     }
+
+    /** On the real copies: the whole review by its buttons, a new activity, a return to the app, and no changed file. */
+    @Test
+    fun reviewsRealCopies() {
+        val copies = expectedCopies()
+        val before = files()
+        openCategory(R.string.category_duplicates)
+        compose.onNodeWithTag(GRID_TAG).performScrollToNode(text(R.string.review_start))
+        compose.onNode(text(R.string.review_start)).performClick()
+        repeat(copies - 1) { tapReview(R.string.choice_bin) }
+        compose.onNode(containsText(R.string.message_marked)).assertExists()
+        tapReview(R.string.choice_bin)
+        compose.onNode(containsText(R.string.message_refused_last_copy)).assertExists()
+        assertMarked(copies - 1)
+
+        compose.activityRule.scenario.recreate()
+        awaitReview()
+        returnToTheApp()
+        awaitReview()
+        assertEquals("The item shown", copies - 1, review().state.value.position)
+        assertMarked(copies - 1)
+        tapReview(R.string.choice_bin)
+        compose.onNode(containsText(R.string.message_refused_last_copy)).assertExists()
+
+        val items = (review().state.value.result as ReviewResult.Ready).items
+        val previews = Previews(compose.activity)
+        for (item in items) assertNotNull("No preview of $item", runBlocking { previews.load(item.media, 320) })
+        assertEquals("Files", before, files())
+    }
+
+    /** Runs after [reviewsRealCopies] in a new process, and starts from another category. */
+    @Test
+    fun remembersTheReview() {
+        val copies = expectedCopies()
+        openCategory(R.string.category_videos)
+        assertEquals(videoCount(), (review().state.value.result as ReviewResult.Ready).items.size)
+        assertMarked(copies - 1)
+        for (item in (review().state.value.result as ReviewResult.Ready).items) {
+            // The synthetic videos may have no frame, but looking for one must not fail.
+            runBlocking { Previews(compose.activity).load(item.media, 320) }
+        }
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        openCategory(R.string.category_duplicates)
+        assertMarked(copies - 1)
+        compose.runOnUiThread { review().showNextToReview() }
+        tapReview(R.string.choice_bin)
+        compose.onNode(containsText(R.string.message_refused_last_copy)).assertExists()
+    }
+
+    private fun expectedCopies(): Int {
+        val copies = InstrumentationRegistry.getArguments().getString("expectedCopies")
+        assumeTrue(copies != null)
+        return copies!!.toInt()
+    }
+
+    private fun review() = ViewModelProvider(compose.activity)[ReviewViewModel::class.java].session
+
+    private fun openCategory(@StringRes id: Int) {
+        await(text(id))
+        compose.onNode(text(id)).performScrollTo().performClick()
+        awaitReview()
+    }
+
+    private fun awaitReview() {
+        compose.waitUntil(TIMEOUT) { review().state.value.result !is ReviewResult.Working }
+        assertTrue("${review().state.value.result}", review().state.value.result is ReviewResult.Ready)
+        compose.waitForIdle()
+    }
+
+    private fun tapReview(@StringRes id: Int) {
+        compose.onNode(text(id)).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    private fun containsText(@StringRes id: Int) = hasText(compose.activity.getString(id), substring = true)
+
+    private fun assertMarked(count: Int) =
+        assertEquals(count, review().state.value.choices.marks.values.count { it.choice == Choice.BIN })
+
+    private fun videoCount() = files().keys.count { it.startsWith("content://media/external/video") }
+
+    /** Path, size, date and content of everything in the gallery. */
+    private fun files(): Map<String, String> = listOf(
+        MediaStore.Images.Media.EXTERNAL_CONTENT_URI, MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+    ).flatMap { uri ->
+        @Suppress("DEPRECATION")
+        val columns = arrayOf(
+            MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DATA,
+            MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_MODIFIED,
+        )
+        requireNotNull(resolver.query(uri, columns, null, null, null)).use { row ->
+            buildList {
+                while (row.moveToNext()) {
+                    val item = ContentUris.withAppendedId(uri, row.getLong(0))
+                    val content = requireNotNull(resolver.openInputStream(item)).use { it.readBytes().contentHashCode() }
+                    add(item.toString() to "${row.getString(1)} ${row.getLong(2)} ${row.getLong(3)} $content")
+                }
+            }
+        }
+    }.toMap()
 
     private fun withScanner(block: suspend (IndexScanner) -> Unit) {
         val activity = compose.activity

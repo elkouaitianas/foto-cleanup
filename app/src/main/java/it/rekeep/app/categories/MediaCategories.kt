@@ -10,10 +10,8 @@ import it.rekeep.app.media.MediaSignals
 import it.rekeep.app.media.MediaSource
 import it.rekeep.app.permissions.MediaAccess
 import it.rekeep.app.work.indexed
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
 
 /** [evidence] is never [Evidence.NONE] or [Evidence.UNKNOWN]. */
 data class CategoryItem(val media: IndexedMedia, val evidence: Evidence)
@@ -37,7 +35,7 @@ enum class VideoOrder { LARGEST, SMALLEST, NEWEST, OLDEST }
 /**
  * Sorts the indexed items that MediaStore still shows unchanged. Folders and names are read when needed and
  * never stored. Both functions fail with a [MediaReadException] if the access, a volume or MediaStore is
- * lost before the end.
+ * lost before the end. Nothing checks an earlier report again: before using one, ask for a new one.
  */
 internal class MediaCategories(
     source: MediaSource,
@@ -51,7 +49,7 @@ internal class MediaCategories(
         val screenshots = mutableListOf<CategoryItem>()
         val whatsApp = mutableListOf<CategoryItem>()
         var unknown = 0
-        val (changed, missing) = current.read { view ->
+        val reading = current.read { view ->
             val found = view.scopes.associateWith { signals(it) }
             unchanged(view.scopes) { scope, media ->
                 val signal = found.getValue(scope)[media.id] ?: return@unchanged false
@@ -63,24 +61,16 @@ internal class MediaCategories(
                 true
             }
         }
-        return ProvenanceReport(screenshots, whatsApp, unknown, changed, missing)
+        return ProvenanceReport(screenshots, whatsApp, unknown, reading.value, reading.missing)
     }
 
     /** Equal values, and then unknown ones, always keep the same order. */
     suspend fun videos(order: VideoOrder): VideoReport {
         val videos = mutableListOf<IndexedMedia>()
-        val (changed, missing) = current.read { view ->
+        val reading = current.read { view ->
             unchanged(view.scopes.filter { it.kind == MediaKind.VIDEO }) { _, media -> videos.add(media) }
         }
-        return VideoReport(videos.sortedWith(order.comparator()), changed, missing)
-    }
-
-    /**
-     * Drops what changed since these items were listed. Call it before using an earlier result. It asks for
-     * one item at a time. Fails with a [MediaReadException] if MediaStore does not answer.
-     */
-    suspend fun retainCurrent(items: List<IndexedMedia>): List<IndexedMedia> = withContext(Dispatchers.IO) {
-        items.filter { current.isStillCurrent(it) }
+        return VideoReport(videos.sortedWith(order.comparator()), reading.value, reading.missing)
     }
 
     /** Passes on the unchanged items, and returns how many were not, or were not accepted. */

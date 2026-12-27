@@ -20,7 +20,7 @@ enum class Evidence {
 
 internal fun MediaSignals.screenshot(): Evidence = when {
     folders().any { it in SCREENSHOT_FOLDERS } -> Evidence.PROBABLE
-    name != null && SCREENSHOT_NAMES.any(name.simplified()::startsWith) -> Evidence.UNCERTAIN
+    name != null && SCREENSHOT_NAMES.any(name.replaceFirst(COPY_OF, "").simplified()::startsWith) -> Evidence.UNCERTAIN
     else -> withoutMatch()
 }
 
@@ -57,6 +57,9 @@ private val WHATSAPP_NAMES = listOf(
     // WhatsApp Image 2026-01-02 at 10.11.12.jpeg, Immagine WhatsApp 2026-01-02 ore 10.11.12.jpeg
     Regex("(^|[^A-Za-z0-9])WhatsApp[^A-Za-z0-9].*\\d{4}-\\d{2}-\\d{2}", RegexOption.IGNORE_CASE),
 )
+
+/** "Copy of", as file managers write it before the name. */
+private val COPY_OF = Regex("^(copy of|copia di|copia de|copie de|cópia de|kopie von) ", RegexOption.IGNORE_CASE)
 
 /** Compared after [simplified]. Phones translate these names, so an unlisted language gives no match. */
 private val SCREENSHOT_NAMES = listOf(

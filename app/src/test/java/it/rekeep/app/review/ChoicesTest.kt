@@ -1,0 +1,101 @@
+package it.rekeep.app.review
+
+import it.rekeep.app.index.IndexedMedia
+import it.rekeep.app.index.MediaKind
+import kotlin.random.Random
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ChoicesTest {
+    private fun photo(id: Long, size: Long? = 10, token: String = "t") =
+        IndexedMedia("card", id, MediaKind.IMAGE, size, 5, null, token)
+
+    private val items = (1L..6L).map { photo(it) }
+    private val grouped = Choices().withGroups(listOf(items.take(3), items.subList(3, 5)))
+
+    @Test
+    fun theLastCopyIsNeverMarked() {
+        val two = grouped.with(listOf(items[0]), Choice.BIN).with(listOf(items[1]), Choice.BIN)
+        assertEquals(Refusal.LAST_COPY, two.refusal(items[2]))
+        // Outside a group there is nothing to protect.
+        assertNull(two.refusal(items[5]))
+        assertNull(two.with(listOf(items[0]), null).refusal(items[2]))
+    }
+
+    @Test
+    fun aKeptItemIsProtectedUntilTheChoiceIsRemoved() {
+        val kept = grouped.with(listOf(items[5]), Choice.KEEP)
+        assertEquals(Refusal.KEPT, kept.refusal(items[5]))
+        assertNull(kept.with(listOf(items[5]), null).refusal(items[5]))
+    }
+
+    /** Whatever the user does, every known group keeps a file and every kept file stays kept. */
+    @Test
+    fun noSequenceBreaksTheProtections() {
+        repeat(300) { seed ->
+            val random = Random(seed)
+            var choices = grouped
+            val history = mutableListOf<Map<MediaKey, Mark?>>()
+            repeat(60) {
+                val item = items.random(random)
+                val before = choices
+                when (random.nextInt(5)) {
+                    0, 1 -> if (choices.refusal(item) == null) choices = choices.with(listOf(item), Choice.BIN)
+                    2 -> choices = choices.with(listOf(item), Choice.KEEP)
+                    3 -> choices = choices.with(choices.groups.random(random), listOf(Choice.KEEP, null).random(random))
+                    4 -> history.removeLastOrNull()?.let { choices = choices.restored(it) }
+                }
+                if (choices !== before) history += items.associate { it.key to before.marks[it.key] }
+                if (random.nextInt(10) == 0) {
+                    val shuffled = items.shuffled(random)
+                    choices = choices.withGroups(listOf(shuffled.take(2), shuffled.subList(2, 5)))
+                }
+                for (group in choices.groups) assertTrue("$seed", group.any { choices.of(it) != Choice.BIN })
+            }
+        }
+    }
+
+    @Test
+    fun aChoiceIsAboutTheItemAsItWas() {
+        val marked = Choices().with(listOf(items[0]), Choice.BIN)
+        assertEquals(Choice.BIN, marked.of(photo(1, token = "later")))
+        assertNull(marked.of(photo(1, size = 11)))
+    }
+
+    @Test
+    fun newGroupsReleaseWhatMayNowBeTheOnlyCopy() {
+        val marked = grouped.with(listOf(items[0]), Choice.BIN).with(listOf(items[3]), Choice.BIN)
+            .with(listOf(items[4]), Choice.KEEP)
+        // The other files of the second group are gone, and the first one lost a file.
+        val later = marked.withGroups(listOf(items.take(2)))
+        assertEquals(setOf(items[0].key, items[4].key), later.marks.keys)
+
+        // Marked as screenshots before anything was compared.
+        val before = Choices().with(listOf(items[0]), Choice.BIN).with(listOf(items[1]), Choice.BIN)
+        val found = before.withGroups(listOf(items.take(2)))
+        assertEquals(listOf(null, Choice.BIN), items.take(2).map(found::of))
+    }
+
+    @Test
+    fun savedChoicesKeepTheirGroups() {
+        val choices = grouped.with(listOf(items[0]), Choice.BIN).with(listOf(items[1]), Choice.BIN)
+            .with(listOf(photo(9, size = null)), Choice.KEEP)
+        val read = requireNotNull(decodeChoices(choices.encode("epoch"), "epoch"))
+        assertEquals(choices.marks.mapValues { it.value.choice }, read.marks.mapValues { it.value.choice })
+        assertEquals(Choice.KEEP, read.of(photo(9, size = null)))
+        assertEquals(Refusal.LAST_COPY, read.refusal(items[2]))
+        assertNull(read.refusal(items[3]))
+    }
+
+    @Test
+    fun damagedOrOlderFilesAreNotRead() {
+        val text = Choices().with(listOf(items[0]), Choice.BIN).encode("epoch")
+        assertNull(decodeChoices(text, "another"))
+        for (bad in listOf("", "x", text.trimEnd().dropLast(3), text.replace("BIN", "DELETE"), text.replace("|1|", "|one|"))) {
+            assertNull(bad, decodeChoices(bad, "epoch"))
+        }
+        assertEquals(Choices(), decodeChoices(Choices().encode("epoch"), "epoch"))
+    }
+}

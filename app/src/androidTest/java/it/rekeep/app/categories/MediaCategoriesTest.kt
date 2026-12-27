@@ -97,14 +97,10 @@ class MediaCategoriesTest {
         gallery.photos = mapOf(1L to SCREENSHOT, 2L to SCREENSHOT)
         gallery.videos = (3L..5L).associateWith { MediaSignals("Movies/", "$it.mp4") }
         scan()
-        val videos = categories.videos(VideoOrder.LARGEST).videos
         gallery.sizes = mapOf(2L to 9_000, 5L to 1)
         assertEquals(listOf(4L, 3L) to 1, largest())
         val report = categories.provenance()
         assertEquals(listOf(1L) to 2, report.screenshots.map { it.media.id } to report.changed)
-        assertEquals(listOf(4L, 3L), categories.retainCurrent(videos).map { it.id })
-        access = NONE
-        assertEquals(emptyList<Any>(), categories.retainCurrent(videos))
     }
 
     /** After its items were read, and before the end. */

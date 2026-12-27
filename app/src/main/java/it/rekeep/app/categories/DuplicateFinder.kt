@@ -3,6 +3,7 @@ package it.rekeep.app.categories
 import it.rekeep.app.index.IndexDao
 import it.rekeep.app.index.IndexedMedia
 import it.rekeep.app.media.MediaReadException
+import it.rekeep.app.media.MediaScope
 import it.rekeep.app.media.MediaSource
 import it.rekeep.app.permissions.MediaAccess
 import it.rekeep.app.work.indexed
@@ -11,10 +12,8 @@ import java.io.IOException
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.security.MessageDigest
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
 
 /** Two or more items whose bytes were all compared and are the same. */
 data class DuplicateGroup(val size: Long, val items: List<IndexedMedia>)
@@ -33,6 +32,8 @@ data class DuplicateReport(
     /** Not compared at all, because MediaStore does not know their size. */
     val unknownSize: Int,
     val missing: MissingMedia,
+    /** The scans it comes from, to recognize a later one. */
+    internal val scans: Map<MediaScope, String> = emptyMap(),
 )
 
 /**
@@ -49,7 +50,7 @@ internal class DuplicateFinder(
 
     /** Fails with a [MediaReadException] if the access, a volume or MediaStore is lost before the end. */
     suspend fun find(onProgress: suspend (done: Int, total: Int) -> Unit = { _, _ -> }): DuplicateReport {
-        val (report, missing) = current.read { view ->
+        val reading = current.read { view ->
             val kinds = view.kinds.mapTo(mutableSetOf()) { it.indexed() }
             val candidates = dao.sharingSize(view.volumes, kinds)
             val sizes = candidates.groupBy { requireNotNull(it.size) }
@@ -75,19 +76,29 @@ internal class DuplicateFinder(
                 missing = MissingMedia(),
             )
         }
-        return report.copy(missing = missing)
+        return reading.value.copy(missing = reading.missing, scans = reading.scans)
     }
 
     /**
-     * Drops the items that left the index, changed, or are no longer shown to the app. Call it before
-     * using groups found earlier. It does not read the files again. Fails with a [MediaReadException] if
-     * MediaStore does not answer.
+     * The earlier report without the items that left the index, changed, or are no longer shown to the app,
+     * and with what it leaves out now. Call it before using that report. It does not read the files again, so
+     * it finds no new group. Fails like [find], and then the earlier report is no longer valid.
      */
-    suspend fun retainCurrent(groups: List<DuplicateGroup>): List<DuplicateGroup> = withContext(Dispatchers.IO) {
-        groups.mapNotNull { group ->
-            val items = group.items.filter { current.isStillCurrent(it) }
-            if (items.size > 1) group.copy(items = items) else null
+    suspend fun recheck(report: DuplicateReport): DuplicateReport {
+        val reading = current.read(report.scans) { view ->
+            val items = report.groups.flatMap { it.items }
+            val kept = current.stillCurrent(view, items)
+            val groups = report.groups.map { group -> group.copy(items = group.items.filter { it in kept }) }
+            val dropped = items.size - kept.size
+            val alone = groups.count { it.items.size == 1 }
+            report.copy(
+                groups = groups.filter { it.items.size > 1 },
+                compared = report.compared - dropped - alone,
+                changed = report.changed + dropped,
+                alone = report.alone + alone,
+            )
         }
+        return reading.value.copy(missing = reading.missing)
     }
 
     private enum class Loss { UNREADABLE, CHANGED }
