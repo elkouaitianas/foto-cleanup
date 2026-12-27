@@ -113,8 +113,11 @@ private fun Editor(media: IndexedMedia, step: EditorStep.Editing, session: Video
     LaunchedEffect(player, step.trim) { player?.setTrim(step.trim) }
     Images(step.info, player)
     if (clip.failed) Announced(stringResource(R.string.video_no_preview)) else if (clip.ready) {
-        if (clip.playing) Action(R.string.video_pause) { player?.pause() }
-        else Action(R.string.video_play) { player?.play() }
+        // One button, so that TalkBack stays on it.
+        Action(if (clip.playing) R.string.video_pause else R.string.video_play) {
+            if (clip.playing) player?.pause() else player?.play()
+        }
+        if (clip.silenced) Announced(stringResource(R.string.video_silenced))
         DetailText(stringResource(R.string.video_position, timeText(clip.positionMs)))
     }
     Trimming(step, clip, session)
@@ -132,7 +135,7 @@ private fun rememberPlayer(media: IndexedMedia, info: VideoInfo, open: OpenVideo
         var file: ParcelFileDescriptor? = null
         try {
             withContext(Dispatchers.IO) { file = open(media) }
-            player = ClipPlayer(context, requireNotNull(file))
+            player = ClipPlayer(context.applicationContext, requireNotNull(file), info)
             file = null
             awaitCancellation()
         } catch (_: IOException) {

@@ -1,12 +1,16 @@
 package it.rekeep.app.video
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.ParcelFileDescriptor
 import android.view.Surface
+import androidx.core.content.ContextCompat
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,10 +22,16 @@ internal data class ClipState(
     val positionMs: Long = 0,
     /** This device cannot show the video. */
     val failed: Boolean = false,
+    /** Another app needs the sound now, for example for a call. */
+    val silenced: Boolean = false,
 )
 
 /** Shows only the chosen part. Use it from the main thread, and call [tick] often while it plays. */
-internal class ClipPlayer(context: Context, private val file: ParcelFileDescriptor) {
+internal class ClipPlayer(
+    private val context: Context,
+    private val file: ParcelFileDescriptor,
+    private val info: VideoInfo,
+) {
     private val mutable = MutableStateFlow(ClipState())
     val state: StateFlow<ClipState> = mutable.asStateFlow()
 
@@ -41,6 +51,10 @@ internal class ClipPlayer(context: Context, private val file: ParcelFileDescript
         .setAudioAttributes(attributes)
         .setOnAudioFocusChangeListener { change -> if (change < 0) pause() }
         .build()
+
+    private val unplugged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = pause()
+    }
 
     /** Null without a surface to draw on. */
     private var player: MediaPlayer? = null
@@ -107,15 +121,22 @@ internal class ClipPlayer(context: Context, private val file: ParcelFileDescript
         if (!state.value.ready || state.value.playing) return
         if (state.value.positionMs !in part.startMs until part.endMs - NEARLY_MS) show(part.startMs)
         // Without the focus something more important is being heard, for example a call.
-        if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return
+        if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            mutable.value = state.value.copy(silenced = true)
+            return
+        }
+        // Without the headphones the sound would go on from the loudspeaker.
+        ContextCompat.registerReceiver(
+            context, unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         player?.start()
-        mutable.value = state.value.copy(playing = true)
+        mutable.value = state.value.copy(playing = true, silenced = false)
     }
 
     fun pause() {
         if (!state.value.playing) return
         player?.pause()
-        audio.abandonAudioFocusRequest(focus)
+        leaveAudio()
         mutable.value = state.value.copy(playing = false)
     }
 
@@ -136,6 +157,8 @@ internal class ClipPlayer(context: Context, private val file: ParcelFileDescript
     }
 
     private fun stopAtTheEnd() {
+        // Android also tells the end when a video that is not playing is shown at its last moment.
+        if (!state.value.playing) return
         pause()
         trim?.let { show(it.startMs) }
     }
@@ -146,14 +169,22 @@ internal class ClipPlayer(context: Context, private val file: ParcelFileDescript
         if (seeking) next = position else {
             seeking = true
             // The nearest frame, and not the nearest one that is easy to decode.
-            player?.seekTo(position, MediaPlayer.SEEK_CLOSEST)
+            player?.seekTo(minOf(position, last), MediaPlayer.SEEK_CLOSEST)
         }
     }
 
-    private fun fail() {
+    private fun leaveAudio() {
         audio.abandonAudioFocusRequest(focus)
+        context.unregisterReceiver(unplugged)
+    }
+
+    private fun fail() {
+        if (state.value.playing) leaveAudio()
         mutable.value = ClipState(failed = true)
     }
+
+    /** After the last image Android has nothing to show, and leaves the one before. */
+    private val last = info.lastImageMs ?: (info.durationMs - NEARLY_MS).coerceAtLeast(0)
 
     private companion object {
         const val NEARLY_MS = 100

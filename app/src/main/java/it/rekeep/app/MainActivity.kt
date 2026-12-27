@@ -43,10 +43,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -167,6 +169,8 @@ class MainActivity : ComponentActivity() {
                 val trash by review.trash.state.collectAsState(context = Dispatchers.Main.immediate)
                 val video by review.video.state.collectAsState(context = Dispatchers.Main.immediate)
                 val marked = remember(state.choices) { state.choices.marked() }
+                val screens = rememberSaveableStateHolder()
+                if (state.category == null) SideEffect { screens.removeState(REVIEW) }
                 if (trash.open) {
                     val location = LocationAccess(
                         readsLocation, locationRefused, { askLocation() }, scanActions.openSettings,
@@ -181,7 +185,10 @@ class MainActivity : ComponentActivity() {
                 }
                 if (state.category != null) {
                     BackHandler { review.session.back() }
-                    ReviewScreen(state, review.session, review.previews::load, review.trash::open, review.video::open)
+                    // The grid stays where it was while the editor or the bin is open.
+                    screens.SaveableStateProvider(REVIEW) {
+                        ReviewScreen(state, review.session, review.previews::load, review.trash::open, review.video::open)
+                    }
                     return@MaterialTheme
                 }
                 HomeScreen(
@@ -217,6 +224,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
 }
+
+private const val REVIEW = "review"
 
 private val DarkColors = darkColorScheme(
     primary = Color(0xFFA5F4CC),

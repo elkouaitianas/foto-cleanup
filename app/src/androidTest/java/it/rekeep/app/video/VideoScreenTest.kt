@@ -2,6 +2,8 @@ package it.rekeep.app.video
 
 import android.graphics.Color
 import android.graphics.Matrix
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.TextureView
@@ -17,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
@@ -62,12 +65,15 @@ class VideoScreenTest {
     private lateinit var info: VideoInfo
     private lateinit var session: VideoSession
     private var reading: VideoReading? = null
+    private val opened = mutableListOf<ParcelFileDescriptor>()
     private var visible by mutableStateOf(true)
     private val editing get() = session.state.value!!.step as EditorStep.Editing
 
     @Before
-    fun prepareTheSyntheticVideo() {
-        before = InstrumentationRegistry.getInstrumentation().context.assets.open("synthetic-turned.mp4").readBytes()
+    fun prepareTheSyntheticVideo() = use("synthetic-turned.mp4")
+
+    private fun use(name: String) {
+        before = InstrumentationRegistry.getInstrumentation().context.assets.open(name).readBytes()
         file = File(compose.activity.cacheDir, "synthetic.mp4").apply { writeBytes(before) }
         info = requireNotNull(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use {
             videoInfo(it.fileDescriptor, video.size)
@@ -80,6 +86,7 @@ class VideoScreenTest {
         assertTrue("$info", abs(info.durationMs - 4_000) < 150)
         assertTrue(info.hasAudio)
         assertEquals(90, info.rotation)
+        assertEquals(3_900L, info.lastImageMs)
         assertEquals(video.size, info.bytes)
     }
 
@@ -94,11 +101,46 @@ class VideoScreenTest {
         compose.runOnUiThread { session.move(Edge.END, 2_500) }
         awaitColour(Color.BLUE)
         tap(R.string.video_play)
-        compose.waitUntil(TIMEOUT) { shows(R.string.video_pause) }
-        compose.waitUntil(TIMEOUT) { shows(R.string.video_play) }
+        var furthest = 0L
+        compose.waitUntil(TIMEOUT) {
+            furthest = maxOf(furthest, position())
+            furthest > 1_500 && shows(R.string.video_play)
+        }
+        assertTrue("Played until $furthest", furthest in 1_501..2_700)
         awaitColour(Color.GREEN)
         assertEquals(Trim(1_000, 2_500), editing.trim)
         assertArrayEquals(before, file.readBytes())
+    }
+
+    /** There is no image at the very end. Without sound Android also tells that the video is over. */
+    @Test
+    fun theEndOfTheVideoShowsItsLastImage() {
+        for (name in listOf("synthetic-turned.mp4", "synthetic-silent.mp4")) {
+            use(name)
+            show()
+            compose.runOnUiThread { session.move(Edge.END, 2_500) }
+            awaitColour(Color.BLUE)
+            tap(R.string.video_whole)
+            awaitColour(Color.WHITE)
+            assertTrue("$name ${position()}", position() > 3_800)
+            // It stays there.
+            SystemClock.sleep(500)
+            awaitColour(Color.WHITE)
+        }
+    }
+
+    @Test
+    fun anotherSoundPausesTheVideo() {
+        show()
+        playForAWhile()
+        val audio = compose.activity.getSystemService(AudioManager::class.java)
+        val other = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setOnAudioFocusChangeListener {}.build()
+        assertEquals(AudioManager.AUDIOFOCUS_REQUEST_GRANTED, audio.requestAudioFocus(other))
+        try {
+            assertPausedMidway()
+        } finally {
+            audio.abandonAudioFocusRequest(other)
+        }
     }
 
     @Test
@@ -121,11 +163,10 @@ class VideoScreenTest {
     fun leavingTheAppStopsTheSound() {
         show()
         awaitColour(Color.RED)
-        tap(R.string.video_play)
-        compose.waitUntil(TIMEOUT) { shows(R.string.video_pause) }
+        playForAWhile()
         compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        assertPausedMidway()
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        compose.waitUntil(TIMEOUT) { shows(R.string.video_play) }
         compose.runOnUiThread { session.move(Edge.START, 2_500) }
         awaitColour(Color.BLUE)
         // Out of the screen Android can take the surface away.
@@ -137,9 +178,11 @@ class VideoScreenTest {
         compose.waitForIdle()
         compose.runOnUiThread { visible = true }
         awaitColour(Color.BLUE)
+        assertEquals("One file for each page", 2, opened.size)
+        assertFalse(opened[0].fileDescriptor.valid())
         // The file is free after the page closes, and it is still the same.
         compose.runOnUiThread { session.close() }
-        compose.waitForIdle()
+        compose.waitUntil(TIMEOUT) { !opened[1].fileDescriptor.valid() }
         assertArrayEquals(before, file.readBytes())
     }
 
@@ -191,7 +234,7 @@ class VideoScreenTest {
         session = VideoSession(CoroutineScope(Dispatchers.Main.immediate)) { reading ?: VideoReading.Found(info) }
         val open: OpenVideo = {
             if (!file.exists()) throw FileNotFoundException()
-            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).also { opened += it }
         }
         compose.activityRule.scenario.onActivity { activity ->
             session.open(video)
@@ -201,6 +244,27 @@ class VideoScreenTest {
             }
         }
         compose.waitForIdle()
+    }
+
+    /** Far from the end, where the video would stop by itself. */
+    private fun playForAWhile() {
+        tap(R.string.video_play)
+        compose.waitUntil(TIMEOUT) { position() > 300 }
+    }
+
+    /** A video that ends by itself goes back to the first moment. */
+    private fun assertPausedMidway() {
+        compose.waitUntil(1_500) { shows(R.string.video_play) }
+        assertTrue("Paused at ${position()}", position() in 300..3_500)
+    }
+
+    /** In milliseconds, as the page tells it. */
+    private fun position(): Long {
+        val label = compose.activity.getString(R.string.video_position).substringBefore("%")
+        val text = compose.onAllNodes(hasText(label, substring = true)).fetchSemanticsNodes().firstOrNull()
+            ?.config?.get(SemanticsProperties.Text)?.first()?.text ?: return -1
+        val (minutes, seconds, tenths) = text.removePrefix(label).split(':', ',', '.').map { it.toLong() }
+        return ((minutes * 60 + seconds) * 10 + tenths) * 100
     }
 
     /** What is really on the screen: the two upper quarters have the colour of that second, the lower ones are black. */

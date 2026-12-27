@@ -14,6 +14,8 @@ data class VideoInfo(
     val frameRate: Float? = null,
     /** Clockwise degrees from the images in the file to those on screen. */
     val rotation: Int = 0,
+    /** When the last image appears, which is before the end. Null when it is not known. */
+    val lastImageMs: Long? = null,
 ) {
     val whole get() = Trim(0, durationMs)
 

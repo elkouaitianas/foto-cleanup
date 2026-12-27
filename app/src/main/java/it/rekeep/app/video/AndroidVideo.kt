@@ -62,41 +62,62 @@ internal fun videoInfo(file: FileDescriptor, bytes: Long?): VideoInfo? {
         val height = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toInt() ?: return null
         val rotation = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toInt() ?: 0
         val turned = rotation % 180 != 0
+        val images = images(file)
         return VideoInfo(
             durationMs = duration,
             width = if (turned) height else width,
             height = if (turned) width else height,
             bytes = bytes?.takeIf { it > 0 },
             hasAudio = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) != null,
-            frameRate = frameRate(file),
+            frameRate = images?.frameRate,
             rotation = rotation,
+            lastImageMs = images?.lastMs,
         )
     } finally {
         retriever.release()
     }
 }
 
-private fun frameRate(file: FileDescriptor): Float? {
+private class Images(val frameRate: Float?, val lastMs: Long?)
+
+/** Null when Android cannot tell. The estimate and the preview of the end are then less precise. */
+private fun images(file: FileDescriptor): Images? {
     val extractor = MediaExtractor()
     return try {
         extractor.setDataSource(file)
-        (0 until extractor.trackCount).map(extractor::getTrackFormat)
-            .firstOrNull { it.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true }
-            ?.takeIf { it.containsKey(MediaFormat.KEY_FRAME_RATE) }
-            ?.let {
-                // An integer or a decimal number, depending on the format.
-                try {
-                    it.getInteger(MediaFormat.KEY_FRAME_RATE).toFloat()
-                } catch (_: ClassCastException) {
-                    it.getFloat(MediaFormat.KEY_FRAME_RATE)
-                }
-            }?.takeIf { it > 0 }
+        val track = (0 until extractor.trackCount).firstOrNull {
+            extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
+        } ?: return null
+        val format = extractor.getTrackFormat(track)
+        Images(format.frameRate(), extractor.lastImageMs(track, format))
     } catch (_: IOException) {
-        // It only makes the estimate less precise.
         null
     } catch (_: RuntimeException) {
         null
     } finally {
         extractor.release()
     }
+}
+
+/** An integer or a decimal number, depending on the format. */
+private fun MediaFormat.frameRate(): Float? {
+    if (!containsKey(MediaFormat.KEY_FRAME_RATE)) return null
+    return try {
+        getInteger(MediaFormat.KEY_FRAME_RATE).toFloat()
+    } catch (_: ClassCastException) {
+        getFloat(MediaFormat.KEY_FRAME_RATE)
+    }.takeIf { it > 0 }
+}
+
+/** Reads only the times of the last images, which are not always in order. */
+private fun MediaExtractor.lastImageMs(track: Int, format: MediaFormat): Long? {
+    if (!format.containsKey(MediaFormat.KEY_DURATION)) return null
+    selectTrack(track)
+    seekTo(format.getLong(MediaFormat.KEY_DURATION), MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+    var last = -1L
+    while (sampleTime >= 0) {
+        last = maxOf(last, sampleTime)
+        if (!advance()) break
+    }
+    return (last / 1_000).takeIf { last >= 0 }
 }

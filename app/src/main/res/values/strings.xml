@@ -306,7 +306,8 @@
     <string name="quality_sd">Bassa</string>
     <string name="video_estimate">%1$d × %2$d · circa %3$s</string>
     <string name="video_estimate_hint">Le dimensioni sono stime: quella vera dipende dal contenuto del video.</string>
-    <string name="video_already_small">Questo video occupa già poco: ridurlo ancora peggiorerebbe la qualità senza un vero guadagno.</string>
+    <string name="video_already_small">Per questo video non c’è una qualità più bassa utile: occupa già poco o ha già una risoluzione bassa.</string>
+    <string name="video_silenced">Ora un’altra app usa l’audio, per esempio per una chiamata. Riprova tra poco.</string>
     <string name="video_original_stays">Il video originale non viene modificato.</string>
     <string name="video_not_saved_yet">In questa versione puoi provare taglio e qualità. Il salvataggio non è ancora disponibile.</string>
     <string name="build_title">Versione installata</string>
