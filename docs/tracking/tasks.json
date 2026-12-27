@@ -1522,19 +1522,19 @@
   {
     "owner": "claude-701-a",
     "developer": "claude-701-a",
-    "reviewer": null,
+    "reviewer": "claude-701-r",
     "completedBy": null,
     "integratedBy": null,
-    "rounds": 1,
-    "rejections": 1,
-    "updatedAt": "2026-12-27T21:26:24.288Z",
+    "rounds": 2,
+    "rejections": 2,
+    "updatedAt": "2026-12-27T22:54:55.919Z",
     "issue": 35,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "ceaa216526dee914ac883acef0cf0eabbf3b8256",
     "pr": null,
     "checkpoint": null,
-    "reason": null,
-    "review": null,
+    "reason": "B2: se il suono dura più delle immagini la riproduzione può partire prima dell'inizio scelto",
+    "review": "docs/reviews/T-701-r2.md",
     "history": [
       {
         "at": "2026-12-27T18:11:39.466Z",
@@ -1584,9 +1584,19 @@
         "from": "IN_PROGRESS",
         "to": "IN_REVIEW",
         "commit": "ceaa216526dee914ac883acef0cf0eabbf3b8256"
+      },
+      {
+        "at": "2026-12-27T22:54:55.919Z",
+        "agent": "claude-701-r",
+        "command": "reject",
+        "from": "IN_REVIEW",
+        "reason": "B2: se il suono dura più delle immagini la riproduzione può partire prima dell'inizio scelto",
+        "to": "IN_PROGRESS",
+        "commit": "ceaa216526dee914ac883acef0cf0eabbf3b8256",
+        "review": "docs/reviews/T-701-r2.md"
       }
     ],
-    "status": "IN_REVIEW",
+    "status": "IN_PROGRESS",
     "gated": false,
     "id": "T-701",
     "title": "Editor video locale",
