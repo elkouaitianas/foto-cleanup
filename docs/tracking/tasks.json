@@ -1794,16 +1794,16 @@
     ]
   },
   {
-    "owner": "claude-703-r",
-    "developer": "claude-703-r",
+    "owner": "claude-703-b",
+    "developer": "claude-703-b",
     "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-28T08:38:36.751Z",
+    "updatedAt": "2026-12-28T21:40:17.236Z",
     "issue": 39,
-    "branch": "claude/t-703-verifica-m7",
+    "branch": "claude/t-703-verifica-m7-r2",
     "commit": "6dcbadad10fc2779554c86828e63b34c4354617e",
     "pr": null,
     "checkpoint": "Verbale scritto, ultimo controllo prima della pubblicazione",
@@ -1896,9 +1896,21 @@
         "from": "IN_PROGRESS",
         "to": "IN_REVIEW",
         "commit": "6dcbadad10fc2779554c86828e63b34c4354617e"
+      },
+      {
+        "at": "2026-12-28T21:40:17.236Z",
+        "agent": "codex-pm",
+        "command": "reassign",
+        "from": "IN_REVIEW",
+        "approval": "OK-M7-2026-12-27",
+        "reason": "r1: D1 e D2 bloccavano la chiusura. Correzioni integrate con T-704, serve una seconda verifica",
+        "assignee": "claude-703-b",
+        "to": "CLAIMED",
+        "branch": "claude/t-703-verifica-m7-r2",
+        "commit": "6dcbadad10fc2779554c86828e63b34c4354617e"
       }
     ],
-    "status": "IN_REVIEW",
+    "status": "CLAIMED",
     "gated": false,
     "id": "T-703",
     "title": "Verifica editor M7",
