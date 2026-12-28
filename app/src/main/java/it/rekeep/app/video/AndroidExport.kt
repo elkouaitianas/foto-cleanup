@@ -60,6 +60,7 @@ internal fun Context.originalVideo(media: IndexedMedia): Uri {
 internal class AndroidExportTools(
     private val context: Context,
     private val uriOf: (IndexedMedia) -> Uri = context::originalVideo,
+    private val newName: () -> String = { "ReKeep_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(Date()) },
 ) : ExportTools {
     /** Nobody else can see it, so no scan, search or bin finds it. */
     private val file = File(context.cacheDir, "video-export.mp4")
@@ -144,7 +145,7 @@ internal class AndroidExportTools(
     }
 
     override suspend fun publish(isWanted: () -> Boolean) = withContext(Dispatchers.IO) {
-        val name = "ReKeep_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(Date())
+        val name = newName()
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) publishPending(name, isWanted) else publishFile(name, isWanted)
         } catch (failure: RuntimeException) {

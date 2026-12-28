@@ -45,8 +45,8 @@ class ReviewViewModel(app: Application) : AndroidViewModel(app) {
     }, ScanCoordinator(app)::startOrResume)
 
     init {
-        // Not from the state of the scan, which can be the same before and after something leaves the index.
         Exports.of(app).forgetUnfinished()
+        // Not from the state of the scan, which can be the same before and after something leaves the index.
         viewModelScope.launch { ScanAccess.invalidations.collect { session.checkEpoch() } }
     }
 }

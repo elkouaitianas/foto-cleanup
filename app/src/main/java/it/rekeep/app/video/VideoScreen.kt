@@ -139,7 +139,9 @@ private fun Editor(media: IndexedMedia, step: EditorStep.Editing, session: Video
     Trimming(step, clip, session)
     Qualities(step, session)
     if (step.changesSomething()) {
-        Action(R.string.export_start) { player?.pause(); actions.start(ExportRequest(media, step.info, step.trim, step.quality)) }
+        val request = ExportRequest(media, step.info, step.trim, step.quality)
+        Action(R.string.export_start) { player?.pause(); actions.start(request) }
+        DetailText(stringResource(request.whatStaysOfTheQuality()))
     } else {
         DetailText(stringResource(R.string.export_nothing))
     }
@@ -149,6 +151,13 @@ private fun Editor(media: IndexedMedia, step: EditorStep.Editing, session: Video
 }
 
 private fun EditorStep.Editing.changesSomething() = trim != info.whole || quality != Quality.ORIGINAL
+
+@StringRes
+private fun ExportRequest.whatStaysOfTheQuality() = when {
+    videoBitrate() == null -> R.string.export_same_images
+    quality == Quality.ORIGINAL -> R.string.export_encoded_again
+    else -> R.string.export_less_quality
+}
 
 private fun keepsLocation(context: Context) =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || MediaPermissions.readsLocation(context)

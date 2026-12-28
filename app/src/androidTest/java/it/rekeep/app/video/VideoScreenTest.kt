@@ -206,9 +206,15 @@ class VideoScreenTest {
     fun onlyAChangedVideoCanBeSaved() {
         show()
         assertFalse(shows(R.string.export_start))
+        val told = listOf(R.string.export_same_images, R.string.export_encoded_again, R.string.export_less_quality)
+        assertEquals(emptyList<Int>(), told.filter(::shows))
         tap(R.string.video_end_earlier)
+        assertEquals(listOf(R.string.export_same_images), told.filter(::shows))
         tap(R.string.export_start)
         assertEquals(listOf(ExportRequest(video, info, editing.trim, Quality.ORIGINAL)), asked)
+        // What stays of the quality follows the choice.
+        tap(R.string.video_start_later)
+        assertEquals(listOf(R.string.export_encoded_again), told.filter(::shows))
 
         // While it works the choices stay as they are.
         export = ExportState.Running(asked.single() as ExportRequest, 40)

@@ -7,6 +7,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -134,9 +136,25 @@ class VideoExportsTest {
         tools.whilePublishing = { throw IOException() }
         exports.start(request)
         assertFailed(ExportProblem.NOT_SAVED)
-        tools.result = null
-        exports.start(request)
-        assertFailed(ExportProblem.WRONG_RESULT)
+        tools.whilePublishing = {}
+        val good = tools.result!!
+        // Not a video, or not the one that was asked.
+        for (wrong in listOf(null, good.copy(durationMs = 12_000), good.copy(hasAudio = false))) {
+            tools.result = wrong
+            exports.start(request)
+            assertFailed(ExportProblem.WRONG_RESULT)
+        }
+    }
+
+    @Test
+    fun waitsForTheCleaningOfTheOneBefore() {
+        val cleaning = CompletableDeferred<Unit>()
+        tools.cleaning = cleaning
+        exports.forgetUnfinished()
+        assertTrue(exports.start(request))
+        assertEquals(0, tools.encoded)
+        cleaning.complete(Unit)
+        assertEquals(1 to 1, tools.encoded to tools.published)
     }
 
     @Test
@@ -186,9 +204,13 @@ class VideoExportsTest {
         var whilePublishing: () -> Unit = {}
         var afterPublishing: () -> Unit = {}
         var progress: (Int) -> Unit = {}
+        var cleaning: CompletableDeferred<Unit>? = null
         var result: VideoInfo? = VideoInfo(30_000, 720, 1280, 11_000_000)
 
         override suspend fun cleanUp() {
+            // As the real one, which does nothing in a cancelled job.
+            currentCoroutineContext().ensureActive()
+            cleaning.also { cleaning = null }?.await()
             unfinished = false
         }
 
@@ -209,6 +231,7 @@ class VideoExportsTest {
             if (!isWanted()) throw CancellationException()
             published++
             afterPublishing()
+            currentCoroutineContext().ensureActive()
         }
     }
 }

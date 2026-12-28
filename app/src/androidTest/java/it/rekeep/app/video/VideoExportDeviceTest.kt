@@ -27,6 +27,7 @@ import java.io.File
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,7 +53,7 @@ class VideoExportDeviceTest {
     private val video = IndexedMedia("card", 7, MediaKind.VIDEO, 16_773, 5, 1, "")
     private val file = File(context.cacheDir, "synthetic-original.mp4")
     private val unfinished = File(context.cacheDir, "video-export.mp4")
-    private val tools = AndroidExportTools(context) { Uri.fromFile(file) }
+    private val tools = AndroidExportTools(context, { Uri.fromFile(file) })
     private lateinit var before: ByteArray
     private lateinit var info: VideoInfo
     private lateinit var exports: VideoExports
@@ -126,6 +127,72 @@ class VideoExportDeviceTest {
         assertEquals(ExportState.Idle, outcome())
         assertNothingNew()
         assertArrayEquals(before, file.readBytes())
+    }
+
+    @Test
+    fun cancellingRemovesWhatIsAlreadyWritten() {
+        runOnMain { exports.start(ExportRequest(video, info, Trim(1_000, 4_000), Quality.ORIGINAL)) }
+        val end = SystemClock.uptimeMillis() + TIMEOUT
+        while (!unfinished.exists() && SystemClock.uptimeMillis() < end) SystemClock.sleep(2)
+        assertTrue("Nothing written", unfinished.exists())
+        runOnMain { exports.cancel() }
+        assertEquals(ExportState.Idle, outcome())
+        assertNothingNew()
+    }
+
+    /** Looks at the gallery while the real copy goes on, then gives up when all the data are written. */
+    @Test
+    fun theLastCopyIsHiddenAndCanBeCancelled() {
+        unfinished.writeBytes(before)
+        var asked = 0
+        val failure = runCatching {
+            runBlocking {
+                tools.publish {
+                    assertEquals("Visible before the end", gallery, visible())
+                    asked++ == 0
+                }
+            }
+        }.exceptionOrNull()
+        assertTrue("$failure", failure is CancellationException)
+        assertEquals(2, asked)
+        runBlocking { tools.cleanUp() }
+        assertNothingNew()
+
+        // The same copy, when nobody cancels it.
+        unfinished.writeBytes(before)
+        runBlocking { tools.publish { true } }
+        val new = (videos() - gallery).single()
+        assertArrayEquals(before, context.contentResolver.openInputStream(new)!!.use { it.readBytes() })
+    }
+
+    @Test
+    fun aNameThatIsTakenIsNotReplaced() {
+        val sameName = AndroidExportTools(context, { Uri.fromFile(file) }, { "ReKeep_synthetic" })
+        val taken = ByteArray(1_000) { it.toByte() }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            unfinished.writeBytes(before)
+            runBlocking { sameName.publish { true } }
+            val first = (videos() - gallery).single()
+            unfinished.writeBytes(before + taken)
+            runBlocking { sameName.publish { true } }
+            val second = (videos() - gallery - first).single()
+            assertArrayEquals(before, context.contentResolver.openInputStream(first)!!.use { it.readBytes() })
+            assertArrayEquals(before + taken, context.contentResolver.openInputStream(second)!!.use { it.readBytes() })
+            return
+        }
+        @Suppress("DEPRECATION")
+        val folder = File(Environment.getExternalStorageDirectory(), AndroidExportTools.FOLDER).apply { mkdirs() }
+        val others = listOf("ReKeep_synthetic.mp4", "ReKeep_synthetic (1).mp4").map { File(folder, it) }
+        try {
+            others.forEach { it.writeBytes(taken) }
+            unfinished.writeBytes(before)
+            runBlocking { sameName.publish { true } }
+            others.forEach { assertArrayEquals("$it", taken, it.readBytes()) }
+            assertArrayEquals(before, File(folder, "ReKeep_synthetic (2).mp4").readBytes())
+            assertEquals(1, (videos() - gallery).size)
+        } finally {
+            others.forEach { it.delete() }
+        }
     }
 
     @Test
@@ -281,6 +348,10 @@ class VideoExportDeviceTest {
             val folder = File(Environment.getExternalStorageDirectory(), AndroidExportTools.FOLDER)
             assertNull(folder.list()?.firstOrNull { it.startsWith(".") })
         }
+        return visible()
+    }
+
+    private fun visible(): Set<Uri> {
         val collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
         return requireNotNull(
             context.contentResolver.query(collection, arrayOf(MediaStore.Video.Media._ID), null, null, null),
