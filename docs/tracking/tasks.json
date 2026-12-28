@@ -1801,7 +1801,7 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-28T06:54:31.745Z",
+    "updatedAt": "2026-12-28T06:54:33.373Z",
     "issue": null,
     "branch": "claude/t-703-verifica-m7",
     "commit": null,
@@ -1825,9 +1825,16 @@
         "from": "TODO",
         "to": "CLAIMED",
         "branch": "claude/t-703-verifica-m7"
+      },
+      {
+        "at": "2026-12-28T06:54:33.373Z",
+        "agent": "claude-703-r",
+        "command": "start",
+        "from": "CLAIMED",
+        "to": "IN_PROGRESS"
       }
     ],
-    "status": "CLAIMED",
+    "status": "IN_PROGRESS",
     "gated": false,
     "id": "T-703",
     "title": "Verifica editor M7",
