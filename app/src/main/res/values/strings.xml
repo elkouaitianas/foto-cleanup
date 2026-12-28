@@ -313,8 +313,9 @@
     <string name="export_nothing">Scegli una parte o una qualità più bassa per salvare un nuovo video.</string>
     <string name="export_location">Se l’originale contiene la posizione, il nuovo video può conservarla.</string>
     <string name="export_no_location">Il nuovo video non contiene la posizione, perché ReKeep non può leggerla.</string>
+    <string name="export_only_sounds">In questa parte ci sono solo suoni. Per salvare un nuovo video scegline una con delle immagini.</string>
     <string name="export_same_images">Le immagini restano come nell’originale, senza perdita di qualità.</string>
-    <string name="export_encoded_again">Se sposti l’inizio, le immagini vengono ricodificate: la risoluzione resta la stessa, ma si perde un po’ di qualità.</string>
+    <string name="export_encoded_again">Le immagini vengono ricodificate: la risoluzione resta la stessa, ma si perde un po’ di qualità.</string>
     <string name="export_less_quality">Le immagini vengono ricodificate e il nuovo video ha meno qualità dell’originale.</string>
     <string name="export_date">La data del nuovo video è quella in cui lo salvi.</string>
     <string name="export_title">Nuovo video</string>

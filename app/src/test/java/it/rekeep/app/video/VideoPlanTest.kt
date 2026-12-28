@@ -2,6 +2,7 @@ package it.rekeep.app.video
 
 import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -70,5 +71,17 @@ class VideoPlanTest {
         assertEquals("0:59,9", timeText(59_999, Locale.ITALY))
         assertEquals("12:05,4", timeText(725_430, Locale.ITALY))
         assertEquals("1:00:01,0", timeText(3_601_000, Locale.ITALY))
+    }
+
+    @Test
+    fun aPartCanHaveOnlyImagesOrOnlySounds() {
+        val uneven = phone.copy(lastImageMs = 40_000, sound = 5_000L..20_000L)
+        assertTrue(uneven.hasImages(Trim(40_000, 60_000)))
+        assertFalse(uneven.hasImages(Trim(40_001, 60_000)))
+        assertTrue(uneven.hasSound(Trim(0, 60_000)) && uneven.hasSound(Trim(19_000, 30_000)))
+        assertFalse(uneven.hasSound(Trim(19_950, 30_000)) || uneven.hasSound(Trim(0, 5_050)))
+        assertFalse(phone.copy(hasAudio = false).hasSound(phone.whole))
+        // Not known: as if they were everywhere.
+        assertTrue(phone.hasImages(Trim(59_000, 60_000)) && phone.hasSound(Trim(59_000, 60_000)))
     }
 }

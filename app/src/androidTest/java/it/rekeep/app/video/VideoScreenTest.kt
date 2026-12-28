@@ -191,11 +191,30 @@ class VideoScreenTest {
     }
 
     @Test
+    fun imagesThatCannotBeCopiedAreNotSaidToBeTheSame() {
+        info = info.copy(copiesImages = false)
+        show()
+        tap(R.string.video_end_earlier)
+        assertTrue(shows(R.string.export_encoded_again) && !shows(R.string.export_same_images))
+    }
+
+    @Test
+    fun aPartWithOnlySoundsCannotBeSaved() {
+        info = info.copy(lastImageMs = 500)
+        show()
+        tap(R.string.video_end_earlier)
+        assertTrue(shows(R.string.export_start) && !shows(R.string.export_only_sounds))
+        tap(R.string.video_start_later)
+        assertTrue(shows(R.string.export_only_sounds) && !shows(R.string.export_start))
+    }
+
+    @Test
     fun onlyUsefulQualitiesAreOffered() {
         info = info.copy(width = 1080, height = 1920)
         show()
         tap(R.string.quality_hd)
         assertEquals(Quality.HD, editing.quality)
+        assertTrue(shows(R.string.export_less_quality) && !shows(R.string.export_same_images))
         compose.runOnUiThread { reading = VideoReading.Found(info.copy(width = 320, height = 240)); session.resume() }
         compose.waitUntil(TIMEOUT) { shows(R.string.video_already_small) }
         assertEquals(Quality.ORIGINAL, editing.quality)

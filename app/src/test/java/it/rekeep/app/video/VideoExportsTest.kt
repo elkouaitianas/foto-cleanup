@@ -162,20 +162,28 @@ class VideoExportsTest {
         val good = tools.result!!
         assertTrue(request.isMetBy(good))
         assertTrue(request.isMetBy(good.copy(durationMs = 30_400, width = 718)))
-        // An encoder that only does less.
-        assertTrue(request.isMetBy(good.copy(width = 360, height = 640)))
         for (bad in listOf(
             good.copy(durationMs = 60_000), good.copy(durationMs = 12_000), good.copy(hasAudio = false),
             good.copy(width = 1280, height = 720), good.copy(width = 1080, height = 1920),
+            // An encoder that does less than what the page says.
+            good.copy(width = 360, height = 640), good.copy(width = 675, height = 1200),
         )) assertFalse("$bad", request.isMetBy(bad))
         val silent = request.copy(info = info.copy(hasAudio = false))
         assertTrue(silent.isMetBy(good.copy(hasAudio = false)))
+        // The sound of the original ends before the part, or in the middle of it.
+        val later = request.copy(info = info.copy(sound = 0L..10_000L), trim = Trim(20_000, 50_000))
+        assertTrue(later.isMetBy(good.copy(hasAudio = false)))
+        assertFalse(later.copy(trim = Trim(5_000, 35_000)).isMetBy(good.copy(hasAudio = false)))
     }
 
     @Test
     fun theOriginalQualityStaysAsItIs() {
         // Only the end leaves: nothing is encoded again.
         assertNull(request.copy(quality = Quality.ORIGINAL).videoBitrate())
+        // Unless a new file cannot have these images.
+        assertEquals(
+            17_205_333, request.copy(info = info.copy(copiesImages = false), quality = Quality.ORIGINAL).videoBitrate(),
+        )
         // As much data as before: 130 MB in a minute, without the sound.
         assertEquals(17_205_333, request.copy(quality = Quality.ORIGINAL, trim = Trim(5_000, 30_000)).videoBitrate())
         assertEquals(3_000_000, request.videoBitrate())

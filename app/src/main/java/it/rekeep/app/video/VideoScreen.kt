@@ -138,7 +138,9 @@ private fun Editor(media: IndexedMedia, step: EditorStep.Editing, session: Video
     }
     Trimming(step, clip, session)
     Qualities(step, session)
-    if (step.changesSomething()) {
+    if (!step.info.hasImages(step.trim)) {
+        DetailText(stringResource(R.string.export_only_sounds))
+    } else if (step.changesSomething()) {
         val request = ExportRequest(media, step.info, step.trim, step.quality)
         Action(R.string.export_start) { player?.pause(); actions.start(request) }
         DetailText(stringResource(request.whatStaysOfTheQuality()))

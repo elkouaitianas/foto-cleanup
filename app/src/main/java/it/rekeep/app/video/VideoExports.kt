@@ -169,19 +169,22 @@ internal class VideoExports(
     }
 }
 
-/** Length and proportions as they were asked. The encoder may choose a smaller size than the one asked. */
+/** Length and size as they were asked. Encoders may only round the sides, never choose a smaller video. */
 internal fun ExportRequest.isMetBy(result: VideoInfo): Boolean {
     val (width, height) = info.sides(quality)
     val sameShape = abs(result.width.toDouble() / result.height - width.toDouble() / height) < 0.03
     return abs(result.durationMs - trim.lengthMs) <= max(500, trim.lengthMs / 100) && sameShape &&
-        result.width <= width + 16 && result.height <= height + 16 && (result.hasAudio || !info.hasAudio)
+        abs(result.width - width) <= ROUNDING && abs(result.height - height) <= ROUNDING &&
+        (result.hasAudio || !info.hasSound(trim))
 }
+
+private const val ROUNDING = 16
 
 /** Null when the images can stay as they are in the file: nothing is lost, and it takes little time. */
 internal fun ExportRequest.videoBitrate(): Int? = when {
     quality != Quality.ORIGINAL -> info.bitrate(quality)
     // The first image of a part depends on those before it, so the part has to be encoded again.
-    trim.startMs > 0 -> info.bytes?.let { it * 8_000 / info.durationMs - if (info.hasAudio) AUDIO_BITS else 0 }
+    trim.startMs > 0 || !info.copiesImages -> info.bytes?.let { it * 8_000 / info.durationMs - if (info.hasAudio) AUDIO_BITS else 0 }
         ?: Quality.FULL_HD.bitsPerSecond
     else -> null
 }?.let { min(max(it, 200_000), 100_000_000).toInt() }

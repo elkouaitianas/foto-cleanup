@@ -16,6 +16,12 @@ data class VideoInfo(
     val rotation: Int = 0,
     /** When the last image appears, which is before the end. Null when it is not known. */
     val lastImageMs: Long? = null,
+    /** The format of the images, as Android names it. Null when it is not known. */
+    val format: String? = null,
+    /** Whether a new file can take the images as they are. */
+    val copiesImages: Boolean = true,
+    /** From the first sound to the last one. Null when it is not known. */
+    val sound: LongRange? = null,
 ) {
     val whole get() = Trim(0, durationMs)
 
@@ -27,6 +33,13 @@ data class VideoInfo(
 data class Trim(val startMs: Long, val endMs: Long) {
     val lengthMs get() = endMs - startMs
 }
+
+/** False when only sounds are left, after the last image. There is no video to save then. */
+fun VideoInfo.hasImages(trim: Trim) = lastImageMs == null || trim.startMs <= lastImageMs
+
+/** False also when the sound ends before the part, or begins after it. Media3 would wait for it in vain. */
+fun VideoInfo.hasSound(trim: Trim) = hasAudio &&
+    (sound == null || (trim.startMs < sound.last - LEAST_SOUND_MS && trim.endMs > sound.first + LEAST_SOUND_MS))
 
 enum class Edge { START, END }
 
@@ -71,6 +84,7 @@ internal fun VideoInfo.bitrate(quality: Quality): Long =
     if ((frameRate ?: 0f) > FAST_FRAMES) quality.bitsPerSecond * 3 / 2 else quality.bitsPerSecond
 
 private const val SHORTEST_MS = 1_000L
+private const val LEAST_SOUND_MS = 100L
 internal const val AUDIO_BITS = 128_000L
 private const val FAST_FRAMES = 45f
 

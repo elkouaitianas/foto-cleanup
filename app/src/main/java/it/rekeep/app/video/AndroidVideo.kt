@@ -5,6 +5,7 @@ import android.content.Context
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import it.rekeep.app.categories.scope
@@ -72,26 +73,37 @@ internal fun videoInfo(file: FileDescriptor, bytes: Long?): VideoInfo? {
             frameRate = images?.frameRate,
             rotation = rotation,
             lastImageMs = images?.lastMs,
+            format = images?.format,
+            copiesImages = images?.areCopied == true,
+            sound = images?.sound,
         )
     } finally {
         retriever.release()
     }
 }
 
-private const val MOST_IMAGES = 2_000
+private const val MOST_SAMPLES = 2_000
 
-private class Images(val frameRate: Float?, val lastMs: Long?)
+private class Images(
+    val frameRate: Float?, val lastMs: Long?, val format: String?, val areCopied: Boolean, val sound: LongRange?,
+)
 
 /** Null when Android cannot tell. The estimate and the preview of the end are then less precise. */
 private fun images(file: FileDescriptor): Images? {
     val extractor = MediaExtractor()
     return try {
         extractor.setDataSource(file)
-        val track = (0 until extractor.trackCount).firstOrNull {
-            extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
-        } ?: return null
+        fun track(kind: String) = (0 until extractor.trackCount).firstOrNull {
+            extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith(kind) == true
+        }
+        val track = track("video/") ?: return null
         val format = extractor.getTrackFormat(track)
-        Images(format.frameRate(), extractor.lastImageMs(track, format))
+        val last = extractor.lastMs(track)
+        extractor.unselectTrack(track)
+        Images(
+            format.frameRate(), last, format.getString(MediaFormat.KEY_MIME), format.canBeCopied(),
+            track("audio/")?.let { extractor.rangeMs(it) },
+        )
     } catch (_: IOException) {
         null
     } catch (_: RuntimeException) {
@@ -111,15 +123,35 @@ private fun MediaFormat.frameRate(): Float? {
     }.takeIf { it > 0 }
 }
 
-/** Reads only the times of the last images, which are not always in order. Gives up when they are too many. */
-private fun MediaExtractor.lastImageMs(track: Int, format: MediaFormat): Long? {
+/** Whether Media3 puts these images in a new MP4 without encoding them again. */
+private fun MediaFormat.canBeCopied(): Boolean {
+    val known = when (getString(MediaFormat.KEY_MIME)) {
+        MediaFormat.MIMETYPE_VIDEO_AVC, MediaFormat.MIMETYPE_VIDEO_HEVC,
+        MediaFormat.MIMETYPE_VIDEO_MPEG4, MediaFormat.MIMETYPE_VIDEO_H263 -> true
+        "video/av01" -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+        else -> false
+    }
+    fun side(key: String) = if (containsKey(key)) getInteger(key) else 1
+    return known && side("sar-width") == side("sar-height")
+}
+
+private fun MediaExtractor.rangeMs(track: Int): LongRange? {
+    selectTrack(track)
+    seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+    val first = sampleTime.takeIf { it >= 0 } ?: return null
+    return lastMs(track)?.let { first / 1_000..it }
+}
+
+/** Reads only the last times, because images are not always in order. Gives up when they are too many. */
+private fun MediaExtractor.lastMs(track: Int): Long? {
+    val format = getTrackFormat(track)
     if (!format.containsKey(MediaFormat.KEY_DURATION)) return null
     selectTrack(track)
     seekTo(format.getLong(MediaFormat.KEY_DURATION), MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
     var last = -1L
-    var images = 0
+    var samples = 0
     while (sampleTime >= 0) {
-        if (++images > MOST_IMAGES) return null
+        if (++samples > MOST_SAMPLES) return null
         last = maxOf(last, sampleTime)
         if (!advance()) break
     }

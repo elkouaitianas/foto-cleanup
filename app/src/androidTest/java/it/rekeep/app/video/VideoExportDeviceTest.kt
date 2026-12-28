@@ -71,9 +71,7 @@ class VideoExportDeviceTest {
             instrumentation.uiAutomation.executeShellCommand("pm grant ${context.packageName} $permission"),
         ).use { it.readBytes() }
         permissions.forEach { assertEquals(it, PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(it)) }
-        before = instrumentation.context.assets.open("synthetic-turned.mp4").readBytes()
-        file.writeBytes(before)
-        info = requireNotNull(read(file))
+        use("synthetic-turned.mp4")
         gallery = videos()
         instrumentation.runOnMainSync {
             exports = VideoExports(
@@ -105,6 +103,44 @@ class VideoExportDeviceTest {
         assertTrue("$new", abs(new.info.durationMs - 2_000) < 300)
         assertEquals(240 to 320, new.info.width to new.info.height)
         assertEquals(listOf(Color.RED, Color.GREEN), listOf(500L, 1_500L).map(new::colour))
+    }
+
+    private fun use(asset: String) {
+        before = instrumentation.context.assets.open(asset).readBytes()
+        file.writeBytes(before)
+        info = requireNotNull(read(file))
+    }
+
+    /** The encoder of this old format stops at 176 × 144. */
+    @Test
+    fun anOldFormatKeepsItsSize() {
+        use("synthetic-mpeg4.mp4")
+        assertTrue("$info", info.copiesImages)
+        val new = export(Trim(1_000, 4_000), Quality.ORIGINAL)
+        assertEquals("$new", 704 to 576, new.info.width to new.info.height)
+        assertEquals(listOf(Color.GREEN, Color.WHITE), listOf(500L, 2_500L).map(new::colour))
+    }
+
+    /** A new file cannot have these images, so they are encoded again even when only the end leaves. */
+    @Test
+    fun aWebVideoKeepsItsSize() {
+        use("synthetic-vp9.webm")
+        assertFalse("$info", info.copiesImages)
+        val new = export(Trim(0, 2_000), Quality.ORIGINAL)
+        assertEquals("$new", 1280 to 720, new.info.width to new.info.height)
+        assertEquals(MediaFormat.MIMETYPE_VIDEO_AVC, new.info.format)
+        assertEquals(listOf(Color.RED, Color.GREEN), listOf(500L, 1_500L).map(new::colour))
+    }
+
+    @Test
+    fun aPartAfterTheSoundIsSaved() {
+        use("synthetic-short-sound.mp4")
+        assertTrue("$info", info.hasAudio && !info.hasSound(Trim(2_000, 4_000)))
+        val silent = export(Trim(2_000, 4_000), Quality.ORIGINAL)
+        assertFalse("$silent", silent.info.hasAudio)
+        assertEquals(listOf(Color.BLUE, Color.WHITE), listOf(500L, 1_500L).map(silent::colour))
+        context.contentResolver.delete(silent.uri, null, null)
+        assertTrue(export(Trim(1_000, 3_000), Quality.ORIGINAL).info.hasAudio)
     }
 
     /** The synthetic video is small, so the smaller size is asked as if it were another quality. */
