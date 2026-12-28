@@ -1801,12 +1801,12 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-28T07:01:16.305Z",
+    "updatedAt": "2026-12-28T07:30:23.962Z",
     "issue": 39,
     "branch": "claude/t-703-verifica-m7",
     "commit": null,
     "pr": null,
-    "checkpoint": "Build e prove locali riuscite, sonda su emulatore in corso",
+    "checkpoint": "Sonde su API 35 e 29 in corso",
     "reason": null,
     "review": null,
     "history": [
@@ -1840,6 +1840,14 @@
         "from": "IN_PROGRESS",
         "to": "IN_PROGRESS",
         "checkpoint": "Build e prove locali riuscite, sonda su emulatore in corso"
+      },
+      {
+        "at": "2026-12-28T07:30:23.962Z",
+        "agent": "claude-703-r",
+        "command": "heartbeat",
+        "from": "IN_PROGRESS",
+        "to": "IN_PROGRESS",
+        "checkpoint": "Sonde su API 35 e 29 in corso"
       }
     ],
     "status": "IN_PROGRESS",
