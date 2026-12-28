@@ -392,7 +392,7 @@ class ScanFlowDeviceTest {
             val before = files()
             for (video in largest) {
                 assertEquals(
-                    VideoReading.Found(VideoInfo(400, 32, 32, video.size, hasAudio = false, frameRate = 5f)),
+                    VideoReading.Found(VideoInfo(400, 32, 32, video.size, hasAudio = false, frameRate = 5f, format = "video/avc")),
                     runBlocking { editor.read(video) }.let { reading ->
                         // Not every Android version tells how many images there are in a second.
                         if (reading is VideoReading.Found) VideoReading.Found(reading.info.copy(frameRate = 5f, lastImageMs = null)) else reading
