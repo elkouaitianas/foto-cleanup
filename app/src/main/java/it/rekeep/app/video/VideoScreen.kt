@@ -5,6 +5,7 @@ import android.graphics.Matrix
 import android.graphics.SurfaceTexture
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.text.format.DateUtils
 import android.view.Surface
 import android.view.TextureView
 import androidx.annotation.StringRes
@@ -99,7 +100,9 @@ internal fun VideoScreen(
                 Text(stringResource(R.string.review_back))
             }
             Heading(stringResource(R.string.video_title))
-            if (export != ExportState.Idle) ExportPanel(export, actions)
+            // On this page the button would seem to be about the choices below, so it is there only when it is.
+            val shown = (state.step as? EditorStep.Editing)?.let { ExportRequest(state.media, it.info, it.trim, it.quality, false) }
+            if (export != ExportState.Idle) ExportPanel(export, actions) { it == shown }
             // The choices of a running export cannot change.
             if (export !is ExportState.Running) when (val step = state.step) {
                 EditorStep.Reading -> {
@@ -138,7 +141,9 @@ private fun Editor(media: IndexedMedia, step: EditorStep.Editing, session: Video
     }
     Trimming(step, clip, session)
     Qualities(step, session)
-    if (step.changesSomething()) {
+    if (!step.info.hasImages(step.trim)) {
+        DetailText(stringResource(R.string.export_only_sounds))
+    } else if (step.changesSomething()) {
         val request = ExportRequest(media, step.info, step.trim, step.quality)
         Action(R.string.export_start) { player?.pause(); actions.start(request) }
         DetailText(stringResource(request.whatStaysOfTheQuality()))
@@ -166,7 +171,7 @@ internal class ExportActions(val start: (ExportRequest) -> Unit, val cancel: () 
 
 /** Also on the home screen, because an export goes on without its page. */
 @Composable
-internal fun ExportPanel(state: ExportState, actions: ExportActions) {
+internal fun ExportPanel(state: ExportState, actions: ExportActions, offers: (ExportRequest) -> Boolean = { true }) {
     if (state == ExportState.Idle) return
     InfoPanel(stringResource(R.string.export_title)) {
         when (state) {
@@ -189,11 +194,27 @@ internal fun ExportPanel(state: ExportState, actions: ExportActions) {
             is ExportState.Failed -> {
                 Announced(stringResource(state.problem.text()))
                 DetailText(stringResource(R.string.export_failed))
+                state.silent?.let { silent ->
+                    DetailText(silent.whichPart())
+                    if (offers(silent)) {
+                        DetailText(stringResource(R.string.export_try_without_sound))
+                        SecondaryAction(R.string.export_without_sound) { actions.start(silent) }
+                    } else DetailText(stringResource(R.string.export_other_choices))
+                }
                 SecondaryAction(R.string.export_dismiss, actions.dismiss)
             }
             ExportState.Idle -> Unit
         }
     }
+}
+
+@Composable
+private fun ExportRequest.whichPart(): String {
+    val date = media.dateModified?.let {
+        DateUtils.formatDateTime(LocalContext.current, it * 1_000, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR)
+    }
+    val video = listOfNotNull(date, sizeText(media.size)).joinToString(", ")
+    return stringResource(R.string.export_which_part, video, timeText(trim.startMs), timeText(trim.endMs))
 }
 
 @StringRes
@@ -203,6 +224,7 @@ private fun ExportProblem.text(): Int = when (this) {
     ExportProblem.UNSUPPORTED -> R.string.export_unsupported
     ExportProblem.WRONG_RESULT -> R.string.export_wrong
     ExportProblem.NOT_SAVED -> R.string.export_not_saved
+    ExportProblem.NO_SOUND -> R.string.export_no_sound
     ExportProblem.STOPPED -> R.string.export_stopped
 }
 

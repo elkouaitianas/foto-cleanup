@@ -71,9 +71,7 @@ class VideoExportDeviceTest {
             instrumentation.uiAutomation.executeShellCommand("pm grant ${context.packageName} $permission"),
         ).use { it.readBytes() }
         permissions.forEach { assertEquals(it, PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(it)) }
-        before = instrumentation.context.assets.open("synthetic-turned.mp4").readBytes()
-        file.writeBytes(before)
-        info = requireNotNull(read(file))
+        use("synthetic-turned.mp4")
         gallery = videos()
         instrumentation.runOnMainSync {
             exports = VideoExports(
@@ -105,6 +103,105 @@ class VideoExportDeviceTest {
         assertTrue("$new", abs(new.info.durationMs - 2_000) < 300)
         assertEquals(240 to 320, new.info.width to new.info.height)
         assertEquals(listOf(Color.RED, Color.GREEN), listOf(500L, 1_500L).map(new::colour))
+    }
+
+    private fun use(asset: String) {
+        before = instrumentation.context.assets.open(asset).readBytes()
+        file.writeBytes(before)
+        info = requireNotNull(read(file))
+    }
+
+    /** The encoder of this old format stops at 176 × 144. */
+    @Test
+    fun anOldFormatKeepsItsSize() {
+        use("synthetic-mpeg4.mp4")
+        assertTrue("$info", info.copiesImages)
+        val new = export(Trim(1_000, 4_000), Quality.ORIGINAL)
+        assertEquals("$new", 704 to 576, new.info.width to new.info.height)
+        assertEquals(listOf(Color.GREEN, Color.WHITE), listOf(500L, 2_500L).map(new::colour))
+    }
+
+    /** A new file cannot have these images, so they are encoded again even when only the end leaves. */
+    @Test
+    fun aWebVideoKeepsItsSize() {
+        use("synthetic-vp9.webm")
+        assertFalse("$info", info.copiesImages)
+        val new = export(Trim(0, 2_000), Quality.ORIGINAL)
+        assertEquals("$new", 1280 to 720, new.info.width to new.info.height)
+        assertEquals(MediaFormat.MIMETYPE_VIDEO_AVC, new.info.format)
+        assertEquals(listOf(Color.RED, Color.GREEN), listOf(500L, 1_500L).map(new::colour))
+    }
+
+    @Test
+    fun aPartAfterTheSoundIsSaved() {
+        use("synthetic-short-sound.mp4")
+        assertTrue("$info", info.hasAudio)
+        val silent = exportWithoutSound(Trim(2_000, 4_000))
+        assertFalse("$silent", silent.info.hasAudio)
+        assertEquals(listOf(Color.BLUE, Color.WHITE), listOf(500L, 1_500L).map(silent::colour))
+        context.contentResolver.delete(silent.uri, null, null)
+        assertTrue(export(Trim(1_000, 3_000), Quality.ORIGINAL).info.hasAudio)
+    }
+
+    /** Android up to version 10 says that this sound begins at once. */
+    @Test
+    fun aSoundThatBeginsLateIsKept() {
+        use("synthetic-late-sound.mp4")
+        val new = export(Trim(2_500, 4_000), Quality.ORIGINAL)
+        assertTrue("$new", new.info.hasAudio)
+        context.contentResolver.delete(new.uri, null, null)
+        assertFalse(exportWithoutSound(Trim(0, 1_500)).info.hasAudio)
+    }
+
+    /** Sound up to 1 s and from 2.2 to 2.9 s. */
+    @Test
+    fun aSoundWithAPauseIsKept() {
+        use("synthetic-broken-sound.mkv")
+        for ((part, sound) in listOf(Trim(0, 3_000) to true, Trim(1_100, 2_100) to false, Trim(2_000, 4_000) to true)) {
+            val new = if (sound) export(part, Quality.ORIGINAL) else exportWithoutSound(part)
+            assertEquals("$part $new", sound, new.info.hasAudio)
+            context.contentResolver.delete(new.uri, null, null)
+        }
+    }
+
+    /** Which sounds a device can read is up to its maker. The user has to know when one is lost, and can go on without. */
+    @Test
+    fun aSoundThatCannotBeReadIsNotLostInSilence() {
+        for (asset in listOf("synthetic-ac3.mp4", "synthetic-ac3.mkv")) {
+            use(asset)
+            assertTrue("$asset $info", info.hasAudio || info.hasUnknownAudio)
+            val request = ExportRequest(video, info, Trim(0, 2_000), Quality.ORIGINAL)
+            runOnMain { exports.start(request) }
+            val state = outcome()
+            if (state is ExportState.Done) {
+                assertTrue(asset, New((videos() - gallery).single()).info.hasAudio)
+            } else {
+                assertEquals("$asset $state", request.copy(withSound = false), (state as ExportState.Failed).silent)
+                assertNothingNew()
+                assertFalse(asset, export(state.silent!!).info.hasAudio)
+            }
+            (videos() - gallery).forEach { context.contentResolver.delete(it, null, null) }
+        }
+    }
+
+    /** Media3 saves this kind of file, but cannot describe its tracks. */
+    @Test
+    fun aTelevisionRecordingIsCopied() {
+        use("synthetic-stream.ts")
+        assertTrue("$info", info.copiesImages)
+        val new = export(Trim(0, 2_000), Quality.ORIGINAL)
+        assertTrue("$new", new.info.hasAudio)
+        assertEquals("$new", 320 to 240, new.info.width to new.info.height)
+    }
+
+    /** These images are copied, not encoded, so this does not depend on the encoders of the device. */
+    @Test
+    fun dolbyVisionIsCopied() {
+        use("synthetic-dolby-vision.mp4")
+        assertTrue("$info", info.copiesImages)
+        val new = export(Trim(0, 2_000), Quality.ORIGINAL)
+        assertEquals("$new", MediaFormat.MIMETYPE_VIDEO_HEVC, new.info.format)
+        assertEquals("$new", 320 to 240, new.info.width to new.info.height)
     }
 
     /** The synthetic video is small, so the smaller size is asked as if it were another quality. */
@@ -199,7 +296,7 @@ class VideoExportDeviceTest {
     fun aFileThatIsNotAVideoFailsCleanly() {
         file.writeBytes(ByteArray(5_000))
         runOnMain { exports.start(ExportRequest(video, info, Trim(0, 2_000), Quality.ORIGINAL)) }
-        assertEquals(ExportState.Failed(ExportProblem.UNSUPPORTED), outcome())
+        assertEquals(ExportProblem.UNSUPPORTED, (outcome() as ExportState.Failed).problem)
         assertNothingNew()
     }
 
@@ -318,8 +415,20 @@ class VideoExportDeviceTest {
         return original
     }
 
-    private fun export(trim: Trim, quality: Quality): New {
-        runOnMain { exports.start(ExportRequest(video, info, trim, quality)) }
+    /** First it has to say that there is no sound, and save nothing. */
+    private fun exportWithoutSound(trim: Trim): New {
+        val request = ExportRequest(video, info, trim, Quality.ORIGINAL)
+        runOnMain { exports.start(request) }
+        val silent = request.copy(withSound = false)
+        assertEquals(ExportState.Failed(ExportProblem.NO_SOUND, silent), outcome())
+        assertNothingNew()
+        return export(silent)
+    }
+
+    private fun export(trim: Trim, quality: Quality) = export(ExportRequest(video, info, trim, quality))
+
+    private fun export(request: ExportRequest): New {
+        runOnMain { exports.start(request) }
         val state = outcome()
         assertTrue("$state", state is ExportState.Done)
         assertArrayEquals("The original changed", before, file.readBytes())
@@ -339,7 +448,7 @@ class VideoExportDeviceTest {
     private fun runOnMain(action: () -> Unit) = instrumentation.runOnMainSync(action)
 
     private fun read(file: File) =
-        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { videoInfo(it.fileDescriptor, file.length()) }
+        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { context.videoInfo(it.fileDescriptor, file.length()) }
 
     /** ReKeep needs no permission to see its own files from Android 10. */
     private fun videos(): Set<Uri> {
@@ -360,7 +469,7 @@ class VideoExportDeviceTest {
 
     private inner class New(val uri: Uri) {
         val info = requireNotNull(context.contentResolver.openFileDescriptor(uri, "r")!!.use {
-            videoInfo(it.fileDescriptor, it.statSize)
+            context.videoInfo(it.fileDescriptor, it.statSize)
         })
 
         /** Of the upper half, which would be elsewhere without the rotation. */

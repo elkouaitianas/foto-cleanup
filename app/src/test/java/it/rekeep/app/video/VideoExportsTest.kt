@@ -25,8 +25,10 @@ class VideoExportsTest {
     private val exports = VideoExports(CoroutineScope(Dispatchers.Unconfined), { original }, tools) { scans++ }
     private val state get() = exports.state.value
 
-    private fun assertFailed(problem: ExportProblem) {
-        assertEquals(ExportState.Failed(problem), state)
+    private val silent = request.copy(withSound = false)
+
+    private fun assertFailed(problem: ExportProblem, offered: ExportRequest? = null) {
+        assertEquals(ExportState.Failed(problem, offered), state)
         assertEquals(0, tools.published)
         assertEquals(0, scans)
         assertFalse("Unfinished file", tools.unfinished)
@@ -40,6 +42,63 @@ class VideoExportsTest {
         assertFalse(tools.unfinished)
         exports.dismiss()
         assertEquals(ExportState.Idle, state)
+    }
+
+    @Test
+    fun onlyTheUserCanGiveUpTheSound() {
+        val good = tools.result!!
+        // A new video that lost it, and one that could not be written with it.
+        tools.result = good.copy(hasAudio = false)
+        exports.start(request)
+        assertFailed(ExportProblem.NO_SOUND, silent)
+        tools.result = good
+        tools.whileEncoding = { throw MuxingException(IOException()) }
+        exports.start(request)
+        assertFailed(ExportProblem.NO_SOUND, silent)
+        // Without sound the reason is another one, and there is nothing else to give up.
+        exports.start(silent)
+        assertFailed(ExportProblem.NOT_SAVED)
+        tools.whileEncoding = { throw UnsupportedVideoException(IOException()) }
+        exports.start(silent)
+        assertFailed(ExportProblem.UNSUPPORTED)
+        tools.whileEncoding = {}
+        tools.result = good.copy(hasAudio = false, width = 360, height = 640)
+        exports.start(request)
+        assertFailed(ExportProblem.WRONG_RESULT, silent)
+        tools.result = good.copy(hasAudio = false)
+        exports.start(silent)
+        assertEquals(1, tools.published)
+    }
+
+    @Test
+    fun aVideoThatNeverHadSoundIsSaved() {
+        tools.result = tools.result!!.copy(hasAudio = false)
+        val mute = info.copy(hasAudio = false)
+        original = VideoReading.Found(mute)
+        exports.start(request.copy(info = mute))
+        assertEquals(1, tools.published)
+        // There is a sound, even if Android does not know it.
+        val unknown = mute.copy(hasUnknownAudio = true)
+        original = VideoReading.Found(unknown)
+        exports.start(request.copy(info = unknown))
+        assertEquals(ExportState.Failed(ExportProblem.NO_SOUND, silent.copy(info = unknown)), state)
+        assertEquals(1, tools.published)
+    }
+
+    @Test
+    fun givingUpTheSoundIsNotOfferedWhenTheReasonIsAnother() {
+        tools.whileEncoding = { tools.free = 0; throw MuxingException(IOException()) }
+        exports.start(request)
+        assertFailed(ExportProblem.NO_SPACE)
+        tools.free = Long.MAX_VALUE
+        tools.whileEncoding = { original = VideoReading.Gone; throw MuxingException(IOException()) }
+        exports.start(request)
+        assertFailed(ExportProblem.SOURCE_CHANGED)
+        original = VideoReading.Found(info)
+        tools.whileEncoding = { original = VideoReading.Gone }
+        tools.result = tools.result!!.copy(hasAudio = false)
+        exports.start(request)
+        assertFailed(ExportProblem.SOURCE_CHANGED)
     }
 
     @Test
@@ -131,7 +190,7 @@ class VideoExportsTest {
     fun aFailureIsTold() {
         tools.whileEncoding = { throw UnsupportedVideoException(IOException()) }
         exports.start(request)
-        assertFailed(ExportProblem.UNSUPPORTED)
+        assertFailed(ExportProblem.UNSUPPORTED, silent)
         tools.whileEncoding = {}
         tools.whilePublishing = { throw IOException() }
         exports.start(request)
@@ -139,10 +198,10 @@ class VideoExportsTest {
         tools.whilePublishing = {}
         val good = tools.result!!
         // Not a video, or not the one that was asked.
-        for (wrong in listOf(null, good.copy(durationMs = 12_000), good.copy(hasAudio = false))) {
+        for (wrong in listOf(null, good.copy(durationMs = 12_000))) {
             tools.result = wrong
             exports.start(request)
-            assertFailed(ExportProblem.WRONG_RESULT)
+            assertFailed(ExportProblem.WRONG_RESULT, silent)
         }
     }
 
@@ -162,20 +221,27 @@ class VideoExportsTest {
         val good = tools.result!!
         assertTrue(request.isMetBy(good))
         assertTrue(request.isMetBy(good.copy(durationMs = 30_400, width = 718)))
-        // An encoder that only does less.
-        assertTrue(request.isMetBy(good.copy(width = 360, height = 640)))
         for (bad in listOf(
             good.copy(durationMs = 60_000), good.copy(durationMs = 12_000), good.copy(hasAudio = false),
             good.copy(width = 1280, height = 720), good.copy(width = 1080, height = 1920),
+            // An encoder that does less than what the page says.
+            good.copy(width = 360, height = 640), good.copy(width = 675, height = 1200),
         )) assertFalse("$bad", request.isMetBy(bad))
-        val silent = request.copy(info = info.copy(hasAudio = false))
-        assertTrue(silent.isMetBy(good.copy(hasAudio = false)))
+        // A small video is allowed less rounding.
+        val small = request.copy(info = info.copy(width = 32, height = 32), quality = Quality.ORIGINAL)
+        assertTrue(small.isMetBy(good.copy(width = 30, height = 30)))
+        assertFalse(small.isMetBy(good.copy(width = 16, height = 16)))
+        assertTrue(request.copy(withSound = false).isMetBy(good.copy(hasAudio = false)))
     }
 
     @Test
     fun theOriginalQualityStaysAsItIs() {
         // Only the end leaves: nothing is encoded again.
         assertNull(request.copy(quality = Quality.ORIGINAL).videoBitrate())
+        // Unless a new file cannot have these images.
+        assertEquals(
+            17_205_333, request.copy(info = info.copy(copiesImages = false), quality = Quality.ORIGINAL).videoBitrate(),
+        )
         // As much data as before: 130 MB in a minute, without the sound.
         assertEquals(17_205_333, request.copy(quality = Quality.ORIGINAL, trim = Trim(5_000, 30_000)).videoBitrate())
         assertEquals(3_000_000, request.videoBitrate())

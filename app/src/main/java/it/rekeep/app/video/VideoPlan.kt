@@ -10,12 +10,20 @@ data class VideoInfo(
     val height: Int,
     val bytes: Long?,
     val hasAudio: Boolean = true,
+    /** A sound that Android does not know, but Media3 finds in the file. */
+    val hasUnknownAudio: Boolean = false,
     /** Null when the file does not say it. */
     val frameRate: Float? = null,
     /** Clockwise degrees from the images in the file to those on screen. */
     val rotation: Int = 0,
     /** When the last image appears, which is before the end. Null when it is not known. */
     val lastImageMs: Long? = null,
+    /** The format in which the images can be encoded again. Null when it is not known. */
+    val format: String? = null,
+    /** Whether a new file can take the images as they are. */
+    val copiesImages: Boolean = true,
+    /** From the first image to the last one, in the file that is saved. Null when it is not known. */
+    val images: LongRange? = null,
 ) {
     val whole get() = Trim(0, durationMs)
 
@@ -27,6 +35,9 @@ data class VideoInfo(
 data class Trim(val startMs: Long, val endMs: Long) {
     val lengthMs get() = endMs - startMs
 }
+
+/** False when only sounds are left, before the first image or after the last one. There is no video to save then. */
+fun VideoInfo.hasImages(trim: Trim) = images == null || (trim.startMs <= images.last && trim.endMs > images.first)
 
 enum class Edge { START, END }
 

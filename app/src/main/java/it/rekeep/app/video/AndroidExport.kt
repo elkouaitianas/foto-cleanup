@@ -4,6 +4,8 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
+import android.media.MediaCodecList
+import android.media.MediaFormat
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
@@ -14,6 +16,7 @@ import android.provider.MediaStore
 import androidx.annotation.OptIn
 import androidx.annotation.RequiresApi
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
@@ -36,6 +39,8 @@ import java.util.Date
 import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlin.math.max
+import kotlin.math.min
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -102,6 +107,7 @@ internal class AndroidExportTools(
     private fun transformer(request: ExportRequest, waiting: CancellableContinuation<Unit>): Transformer {
         val builder = Transformer.Builder(context)
         request.videoBitrate()?.let { bitrate ->
+            if (!canEncode(request)) builder.setVideoMimeType(MimeTypes.VIDEO_H264)
             // Settings of its own also make Media3 encode a video that already has the right size.
             builder.setEncoderFactory(
                 DefaultEncoderFactory.Builder(context)
@@ -114,10 +120,22 @@ internal class AndroidExportTools(
 
             override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) =
                 waiting.resumeWithException(
-                    if (exportException.errorCode >= ExportException.ERROR_CODE_MUXING_FAILED) IOException(exportException)
+                    if (exportException.errorCode >= ExportException.ERROR_CODE_MUXING_FAILED) MuxingException(exportException)
                     else UnsupportedVideoException(exportException),
                 )
         }).build()
+    }
+
+    /**
+     * Whether this device encodes the format of the original at the size that was asked. Otherwise Media3 would choose a
+     * smaller size. The encoders of old formats stop at 176 × 144, those of H.264 are in every device.
+     */
+    private fun canEncode(request: ExportRequest): Boolean {
+        val format = request.info.format?.takeIf { it == MimeTypes.VIDEO_H264 || it == MimeTypes.VIDEO_H265 } ?: return false
+        val (width, height) = request.info.sides(request.quality)
+        // Media3 encodes the images lying down, and turns them in the file.
+        val asked = MediaFormat.createVideoFormat(format, max(width, height), min(width, height))
+        return MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(asked) != null
     }
 
     private fun edited(request: ExportRequest): EditedMediaItem {
@@ -129,13 +147,14 @@ internal class AndroidExportTools(
         val effects = if (request.quality == Quality.ORIGINAL) Effects.EMPTY else {
             Effects(emptyList(), listOf(Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT)))
         }
-        return EditedMediaItem.Builder(item).setEffects(effects).build()
+        return EditedMediaItem.Builder(item).setEffects(effects)
+            .setRemoveAudio(!request.withSound).build()
     }
 
     override suspend fun result(): VideoInfo? = withContext(Dispatchers.IO) {
         try {
             ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use {
-                videoInfo(it.fileDescriptor, file.length())
+                context.videoInfo(it.fileDescriptor, file.length())
             }
         } catch (_: IOException) {
             null

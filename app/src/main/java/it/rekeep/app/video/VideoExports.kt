@@ -17,7 +17,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-data class ExportRequest(val media: IndexedMedia, val info: VideoInfo, val trim: Trim, val quality: Quality)
+data class ExportRequest(
+    val media: IndexedMedia, val info: VideoInfo, val trim: Trim, val quality: Quality,
+    /** False only when the user asks for it. ReKeep never decides on its own that there is nothing to hear. */
+    val withSound: Boolean = true,
+)
 
 enum class ExportProblem {
     /** Hidden, removed or modified before the end. */
@@ -31,6 +35,9 @@ enum class ExportProblem {
     WRONG_RESULT,
     NOT_SAVED,
 
+    /** The sound of the original does not arrive in the new video, maybe because the part has none. */
+    NO_SOUND,
+
     /** Android did not let ReKeep work, or stopped it. */
     STOPPED,
 }
@@ -43,10 +50,14 @@ sealed interface ExportState {
 
     data class Done(val bytes: Long, val originalBytes: Long?) : ExportState
 
-    data class Failed(val problem: ExportProblem) : ExportState
+    /** [silent] is the same request without sound, when the user can choose it. */
+    data class Failed(val problem: ExportProblem, val silent: ExportRequest? = null) : ExportState
 }
 
 internal class UnsupportedVideoException(cause: Throwable) : IOException(cause)
+
+/** The images and the sounds could not be put together. Also when Media3 waits in vain for one of them. */
+internal class MuxingException(cause: Throwable) : IOException(cause)
 
 /** One export at a time, in a private file until it is complete. */
 internal interface ExportTools {
@@ -134,7 +145,10 @@ internal class VideoExports(
                 if (state.value is ExportState.Running) mutable.value = ExportState.Running(request, percent.coerceIn(0, 100))
             }
             val result = tools.result()
-            if (result == null || !request.isMetBy(result)) return ExportState.Failed(ExportProblem.WRONG_RESULT)
+            if (result == null || !request.isMetBy(result)) {
+                val onlySoundIsMissing = result != null && request.silent().isMetBy(result)
+                return failed(request, if (onlySoundIsMissing) ExportProblem.NO_SOUND else ExportProblem.WRONG_RESULT)
+            }
             // The original can change while it is read.
             if (!isSame(request)) return ExportState.Failed(ExportProblem.SOURCE_CHANGED)
             // A new video that is already in the gallery is told as saved, even if the user cancels at that moment.
@@ -143,17 +157,22 @@ internal class VideoExports(
             onPublished()
             return ExportState.Done(result.bytes ?: 0, request.media.size)
         } catch (failure: IOException) {
-            return ExportState.Failed(when {
-                tools.freeBytes() < SPARE_BYTES / 2 -> ExportProblem.NO_SPACE
-                failure !is UnsupportedVideoException -> ExportProblem.NOT_SAVED
-                // The original that disappears looks like a video that cannot be read.
-                !isSame(request) -> ExportProblem.SOURCE_CHANGED
-                else -> ExportProblem.UNSUPPORTED
-            })
+            return when {
+                tools.freeBytes() < SPARE_BYTES / 2 -> ExportState.Failed(ExportProblem.NO_SPACE)
+                failure is UnsupportedVideoException -> failed(request, ExportProblem.UNSUPPORTED)
+                failure is MuxingException && request.needsSound() -> failed(request, ExportProblem.NO_SOUND)
+                else -> ExportState.Failed(ExportProblem.NOT_SAVED)
+            }
         } finally {
             withContext(NonCancellable) { quietly { tools.cleanUp() } }
         }
     }
+
+    /** Often it is the sound that cannot be read or written, but Media3 does not always say it. */
+    private suspend fun failed(request: ExportRequest, problem: ExportProblem) =
+        // An original that changes or disappears looks like a video that cannot be read.
+        if (!isSame(request)) ExportState.Failed(ExportProblem.SOURCE_CHANGED)
+        else ExportState.Failed(problem, request.silent().takeIf { request.needsSound() })
 
     private suspend fun isSame(request: ExportRequest) = source.read(request.media) == VideoReading.Found(request.info)
 
@@ -169,19 +188,27 @@ internal class VideoExports(
     }
 }
 
-/** Length and proportions as they were asked. The encoder may choose a smaller size than the one asked. */
+/** Length and size as they were asked. Encoders may only round the sides, never choose a smaller video. */
 internal fun ExportRequest.isMetBy(result: VideoInfo): Boolean {
     val (width, height) = info.sides(quality)
     val sameShape = abs(result.width.toDouble() / result.height - width.toDouble() / height) < 0.03
     return abs(result.durationMs - trim.lengthMs) <= max(500, trim.lengthMs / 100) && sameShape &&
-        result.width <= width + 16 && result.height <= height + 16 && (result.hasAudio || !info.hasAudio)
+        abs(result.width - width) <= rounding(width) && abs(result.height - height) <= rounding(height) &&
+        (result.hasAudio || !needsSound())
 }
+
+private fun ExportRequest.needsSound() = withSound && (info.hasAudio || info.hasUnknownAudio)
+
+private fun ExportRequest.silent() = copy(withSound = false)
+
+/** Encoders like multiples of 16. For a small video that would hide a real loss. */
+private fun rounding(side: Int) = min(16, side / 8)
 
 /** Null when the images can stay as they are in the file: nothing is lost, and it takes little time. */
 internal fun ExportRequest.videoBitrate(): Int? = when {
     quality != Quality.ORIGINAL -> info.bitrate(quality)
     // The first image of a part depends on those before it, so the part has to be encoded again.
-    trim.startMs > 0 -> info.bytes?.let { it * 8_000 / info.durationMs - if (info.hasAudio) AUDIO_BITS else 0 }
+    trim.startMs > 0 || !info.copiesImages -> info.bytes?.let { it * 8_000 / info.durationMs - if (info.hasAudio) AUDIO_BITS else 0 }
         ?: Quality.FULL_HD.bitsPerSecond
     else -> null
 }?.let { min(max(it, 200_000), 100_000_000).toInt() }
