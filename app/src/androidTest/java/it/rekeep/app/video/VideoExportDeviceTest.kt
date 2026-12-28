@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -56,7 +57,11 @@ class VideoExportDeviceTest {
             else add(android.Manifest.permission.READ_EXTERNAL_STORAGE)
             if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) add(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
         }
-        permissions.forEach { instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it) }
+        // UiAutomation has its own method only since Android 9. Reading the answer waits for the end of the command.
+        for (permission in permissions) ParcelFileDescriptor.AutoCloseInputStream(
+            instrumentation.uiAutomation.executeShellCommand("pm grant ${context.packageName} $permission"),
+        ).use { it.readBytes() }
+        permissions.forEach { assertEquals(it, PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(it)) }
         before = instrumentation.context.assets.open("synthetic-turned.mp4").readBytes()
         file.writeBytes(before)
         info = requireNotNull(read(file))
