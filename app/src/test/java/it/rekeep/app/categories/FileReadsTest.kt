@@ -78,18 +78,14 @@ class FileReadsTest {
     }
 
     @Test
-    fun onlyFilesInARowStopTheSearch() = runBlocking {
-        assertStuck(1)
-        assertStuck(2)
-        reads.read(file(3)) { it.next(file(3)) }
-        assertStuck(4)
-        assertStuck(5)
-        assertProviderFails { reads.stuck(6) }
+    fun someFilesInARowDoNotStopTheOthers() = runBlocking {
+        // The copies of one photo have the same size, so they are read one after the other.
+        for (id in 1L..5L) assertStuck(id)
+        assertEquals(7, reads.read(file(6)) { it.next(file(6)); 7 })
     }
 
     @Test
     fun theWholeAppLeavesFewReadsBehind() = runBlocking {
-        // Each one has its own count of files in a row.
         for (id in 1L until FileReads.MOST_LEFT) assertStuck(id, FileReads(LIMIT_MS))
         assertProviderFails { FileReads(LIMIT_MS).stuck(100) }
         // What answers can still be read.

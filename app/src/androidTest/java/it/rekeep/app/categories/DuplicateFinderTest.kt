@@ -615,7 +615,7 @@ class DuplicateFinderTest {
         } finally {
             answer.countDown()
         }
-        assertEquals(3, gallery.opened.size)
+        assertEquals(FileReads.MOST_LEFT, gallery.opened.size)
         awaitClosed()
     }
 

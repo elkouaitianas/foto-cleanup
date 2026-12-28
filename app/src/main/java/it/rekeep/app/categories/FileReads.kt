@@ -15,7 +15,6 @@ internal data class FileId(val scope: MediaScope, val id: Long)
  * Android 10 some never end. Not for more than one read at a time.
  */
 internal class FileReads(private val limitMs: Long = 10_000) {
-    private var inARow = 0
     private var buffers = newBuffers()
 
     /** What a read is doing now. */
@@ -43,7 +42,7 @@ internal class FileReads(private val limitMs: Long = 10_000) {
 
     /**
      * Reads these [files]. Fails with [Stuck] after [limitMs] without a step, and with a [MediaReadException]
-     * when it is not one file but the provider that does not answer. Cancelling it does not wait for the read.
+     * when too many do not answer. Cancelling it does not wait for the read.
      */
     suspend fun <T> read(vararg files: FileId, block: (Progress) -> T): T {
         files.forEach { awaitEarlier(it) }
@@ -63,7 +62,6 @@ internal class FileReads(private val limitMs: Long = 10_000) {
             while (quiet < WAITS) {
                 withTimeoutOrNull(limitMs / WAITS) { result.await() }?.let {
                     ended = true
-                    inARow = 0
                     return it.getOrThrow()
                 }
                 if (progress.steps == steps) quiet++ else quiet = 0
@@ -98,7 +96,7 @@ internal class FileReads(private val limitMs: Long = 10_000) {
 
     private fun giveUp(file: FileId?): Nothing {
         // Each one also keeps a thread of the provider busy, and it has few for the whole phone.
-        if (file == null || ++inARow >= MOST_IN_A_ROW || running.count { it.isLeft } >= MOST_LEFT) {
+        if (file == null || running.count { it.isLeft } >= MOST_LEFT) {
             throw MediaReadException.ProviderFailed(IllegalStateException("The media provider does not answer"))
         }
         throw Stuck(file)
@@ -108,7 +106,6 @@ internal class FileReads(private val limitMs: Long = 10_000) {
 
     companion object {
         const val BLOCK_SIZE = 64 * 1024
-        const val MOST_IN_A_ROW = 3
         const val MOST_LEFT = 8
         private const val WAITS = 10
 
