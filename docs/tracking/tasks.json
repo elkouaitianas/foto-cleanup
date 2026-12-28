@@ -1801,12 +1801,12 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-28T07:40:05.292Z",
+    "updatedAt": "2026-12-28T07:52:14.391Z",
     "issue": 39,
     "branch": "claude/t-703-verifica-m7",
     "commit": null,
     "pr": null,
-    "checkpoint": "Matrice dei formati quasi completa, poi percorso completo da interfaccia",
+    "checkpoint": "Matrice completata con difetti riprodotti, percorso da interfaccia su API 30",
     "reason": null,
     "review": null,
     "history": [
@@ -1856,6 +1856,14 @@
         "from": "IN_PROGRESS",
         "to": "IN_PROGRESS",
         "checkpoint": "Matrice dei formati quasi completa, poi percorso completo da interfaccia"
+      },
+      {
+        "at": "2026-12-28T07:52:14.391Z",
+        "agent": "claude-703-r",
+        "command": "heartbeat",
+        "from": "IN_PROGRESS",
+        "to": "IN_PROGRESS",
+        "checkpoint": "Matrice completata con difetti riprodotti, percorso da interfaccia su API 30"
       }
     ],
     "status": "IN_PROGRESS",
