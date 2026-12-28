@@ -2898,21 +2898,21 @@
     "deps": [
       "T-702"
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "owner": "claude-704-a",
     "developer": "claude-704-a",
-    "reviewer": "claude-704-r4",
+    "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 4,
-    "updatedAt": "2026-12-28T14:12:39.473Z",
+    "updatedAt": "2026-12-28T14:59:40.886Z",
     "issue": 40,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": "e154894622b58953f3787224917e4c916ebac44d",
+    "commit": "0ec92708fba14600d7e52c377a1ad18c5b441b67",
     "pr": null,
     "checkpoint": null,
-    "reason": "B8 scelta senza audio non offerta, B9 pulsante riferito a un'altra parte",
-    "review": "docs/reviews/T-704-r4.md",
+    "reason": null,
+    "review": null,
     "history": [
       {
         "at": "2026-12-28T08:40:04.512Z",
@@ -3000,6 +3000,14 @@
         "to": "IN_PROGRESS",
         "commit": "e154894622b58953f3787224917e4c916ebac44d",
         "review": "docs/reviews/T-704-r4.md"
+      },
+      {
+        "at": "2026-12-28T14:59:40.886Z",
+        "agent": "claude-704-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "0ec92708fba14600d7e52c377a1ad18c5b441b67"
       }
     ],
     "rejections": 4
