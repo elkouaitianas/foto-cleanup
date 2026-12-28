@@ -1,6 +1,6 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2026-12-28 22:48 UTC · **25/39 integrati** · 0 disponibili · 0 inattivi
+Aggiornamento del 2026-12-28 22:58 UTC · **25/39 integrati** · 0 disponibili · 0 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
@@ -50,7 +50,7 @@ Nessun task disponibile.
 | M2 · [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | [#26](https://github.com/elkouaitianas/foto-cleanup/issues/26) | DONE | claude-204-a | [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | media&#95;worker · Risultati M2 completi e aggiornati |
 | M3 · [T-304](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-304.md) | [#33](https://github.com/elkouaitianas/foto-cleanup/issues/33) | DONE | claude-304-a | [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | android&#95;worker · Cestino sicuro nei casi rari e con molti file |
 | M7 · [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md) | [#40](https://github.com/elkouaitianas/foto-cleanup/issues/40) | DONE | claude-704-a | [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | video&#95;worker · Nuovi video con la risoluzione promessa |
-| M2 · [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | [#42](https://github.com/elkouaitianas/foto-cleanup/issues/42) | IN_REVIEW | claude-205-a | [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | media&#95;worker · Ricerca dei duplicati che non si blocca su un file |
+| M2 · [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | [#42](https://github.com/elkouaitianas/foto-cleanup/issues/42) | IN_PROGRESS | claude-205-a | [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | media&#95;worker · Ricerca dei duplicati che non si blocca su un file |
 
 ## Consegne
 
@@ -82,7 +82,7 @@ Nessun task disponibile.
 | [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | claude-204-a | claude-204-a | claude-204-r | 2 | 1 | claude-204-a | codex-pm | [#27](https://github.com/elkouaitianas/foto-cleanup/pull/27) | 2026-12-26 22:55 |
 | [T-304](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-304.md) | claude-304-a | claude-304-a | claude-304-r | 3 | 2 | claude-304-a | codex-pm | [#34](https://github.com/elkouaitianas/foto-cleanup/pull/34) | 2026-12-27 15:20 |
 | [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md) | claude-704-a | claude-704-a | claude-704-r5 | 5 | 4 | claude-704-a | codex-pm | [#41](https://github.com/elkouaitianas/foto-cleanup/pull/41) | 2026-12-28 21:39 |
-| [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | claude-205-a | claude-205-a | — | — | 0 | — | — | — | 2026-12-28 22:15 |
+| [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | claude-205-a | claude-205-a | claude-205-r | 1 | 1 | — | — | — | 2026-12-28 22:58 |
 
 ## Passaggi di consegne
 
@@ -114,7 +114,7 @@ Nessun task disponibile.
 | [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | claude/gallant-wright-vhiq9r | — | — |
 | [T-304](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-304.md) | claude/gallant-wright-vhiq9r | — | — |
 | [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md) | claude/gallant-wright-vhiq9r | — | — |
-| [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | claude/gallant-wright-vhiq9r | — | — |
+| [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | claude/gallant-wright-vhiq9r | — | B1 confronto con il cestino senza limite di tempo, B2 secondo file aperto senza ricontrollo |
 
 ## Attività per agente
 
@@ -141,6 +141,7 @@ Nessun task disponibile.
 | claude-204-a | 0 | 1 | 0 | 1 | 0 |
 | claude-204-r | 0 | 0 | 1 | 0 | 0 |
 | claude-205-a | 1 | 1 | 0 | 0 | 0 |
+| claude-205-r | 0 | 0 | 1 | 0 | 0 |
 | claude-301-a | 0 | 1 | 0 | 1 | 0 |
 | claude-301-r | 0 | 0 | 1 | 0 | 0 |
 | claude-302-a | 0 | 1 | 0 | 1 | 0 |
