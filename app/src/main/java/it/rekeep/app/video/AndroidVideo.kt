@@ -72,12 +72,14 @@ internal fun Context.videoInfo(file: FileDescriptor, bytes: Long?): VideoInfo? {
         val turned = rotation % 180 != 0
         val images = images(file)
         val saved = whatIsSaved(file)
+        val hasAudio = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) != null
         return VideoInfo(
             durationMs = duration,
             width = if (turned) height else width,
             height = if (turned) width else height,
             bytes = bytes?.takeIf { it > 0 },
-            hasAudio = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) != null,
+            hasAudio = hasAudio,
+            hasUnknownAudio = !hasAudio && saved?.hasAudio == true,
             frameRate = images?.frameRate,
             rotation = rotation,
             lastImageMs = images?.lastMs,
@@ -141,7 +143,7 @@ private fun MediaExtractor.lastImageMs(track: Int, format: MediaFormat): Long? {
     return (last / 1_000).takeIf { last >= 0 }
 }
 
-private class Saved(val format: String?, val copiesImages: Boolean, val images: LongRange?)
+private class Saved(val format: String?, val copiesImages: Boolean, val images: LongRange?, val hasAudio: Boolean)
 
 /**
  * What a new file can take, read as Media3 does when it saves. Android up to version 10 does not tell the shape of the
@@ -162,6 +164,7 @@ private fun Context.whatIsSaved(file: FileDescriptor): Saved? {
             format = alternative ?: format.sampleMimeType,
             copiesImages = format.isCopied(),
             images = extractor.rangeMs(track, end),
+            hasAudio = formats.any { it.isA("audio/") },
         )
     } catch (_: IOException) {
         null

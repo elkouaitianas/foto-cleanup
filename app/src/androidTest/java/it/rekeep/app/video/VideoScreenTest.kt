@@ -11,6 +11,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.compose.setContent
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -246,16 +247,37 @@ class VideoScreenTest {
             compose.waitForIdle()
             assertTrue(shows(R.string.export_failed) && !shows(R.string.export_without_sound))
         }
-        val silent = (asked.first() as ExportRequest).copy(withSound = false)
+        // The button is about what the page shows, and not about an earlier choice or another video.
+        val before = (asked.first() as ExportRequest).copy(withSound = false)
+        val silent = before.copy(trim = editing.trim)
+        for (other in listOf(before, silent.copy(media = video.copy(id = 99)), silent.copy(quality = Quality.HD))) {
+            export = ExportState.Failed(ExportProblem.NO_SOUND, other)
+            compose.waitForIdle()
+            assertTrue(shows(R.string.export_which_part) && shows(R.string.export_other_choices))
+            assertFalse(shows(R.string.export_without_sound))
+        }
         export = ExportState.Failed(ExportProblem.NO_SOUND, silent)
         compose.waitForIdle()
-        assertTrue(shows(R.string.export_no_sound))
+        assertTrue(shows(R.string.export_no_sound) && !shows(R.string.export_other_choices))
         tap(R.string.export_without_sound)
         export = ExportState.Done(1_000_000, 5_000_000)
         compose.waitForIdle()
         assertTrue(shows(R.string.export_done))
         tap(R.string.export_dismiss)
         assertEquals(listOf("cancel", silent, "dismiss"), asked.drop(1))
+    }
+
+    @Test
+    fun theHomeScreenSaysWhichPartWouldBeSavedWithoutSound() {
+        val silent = ExportRequest(video, info, Trim(1_000, 3_000), Quality.ORIGINAL, withSound = false)
+        compose.activityRule.scenario.onActivity { activity ->
+            activity.setContent { MaterialTheme { Column { ExportPanel(ExportState.Failed(ExportProblem.UNSUPPORTED, silent), actions) } } }
+        }
+        compose.waitForIdle()
+        assertTrue(shows(R.string.export_unsupported) && shows(R.string.export_which_part))
+        for (time in listOf(1_000L, 3_000L)) assertTrue(compose.onAllNodes(hasText(timeText(time), substring = true)).fetchSemanticsNodes().isNotEmpty())
+        compose.onNode(hasText(compose.activity.getString(R.string.export_without_sound))).performClick()
+        assertEquals(listOf<Any>(silent), asked)
     }
 
     @Test

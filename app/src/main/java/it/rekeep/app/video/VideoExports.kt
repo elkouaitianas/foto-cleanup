@@ -146,8 +146,8 @@ internal class VideoExports(
             }
             val result = tools.result()
             if (result == null || !request.isMetBy(result)) {
-                return if (result != null && request.silent().isMetBy(result)) withoutSound(request)
-                else ExportState.Failed(ExportProblem.WRONG_RESULT)
+                val onlySoundIsMissing = result != null && request.silent().isMetBy(result)
+                return failed(request, if (onlySoundIsMissing) ExportProblem.NO_SOUND else ExportProblem.WRONG_RESULT)
             }
             // The original can change while it is read.
             if (!isSame(request)) return ExportState.Failed(ExportProblem.SOURCE_CHANGED)
@@ -157,21 +157,22 @@ internal class VideoExports(
             onPublished()
             return ExportState.Done(result.bytes ?: 0, request.media.size)
         } catch (failure: IOException) {
-            val problem = when {
-                tools.freeBytes() < SPARE_BYTES / 2 -> ExportProblem.NO_SPACE
-                failure is MuxingException && request.needsSound() -> return withoutSound(request)
-                failure !is UnsupportedVideoException -> ExportProblem.NOT_SAVED
-                // The original that disappears looks like a video that cannot be read.
-                !isSame(request) -> ExportProblem.SOURCE_CHANGED
-                else -> ExportProblem.UNSUPPORTED
+            return when {
+                tools.freeBytes() < SPARE_BYTES / 2 -> ExportState.Failed(ExportProblem.NO_SPACE)
+                failure is UnsupportedVideoException -> failed(request, ExportProblem.UNSUPPORTED)
+                failure is MuxingException && request.needsSound() -> failed(request, ExportProblem.NO_SOUND)
+                else -> ExportState.Failed(ExportProblem.NOT_SAVED)
             }
-            return ExportState.Failed(problem)
         } finally {
             withContext(NonCancellable) { quietly { tools.cleanUp() } }
         }
     }
 
-    private fun withoutSound(request: ExportRequest) = ExportState.Failed(ExportProblem.NO_SOUND, request.silent())
+    /** Often it is the sound that cannot be read or written, but Media3 does not always say it. */
+    private suspend fun failed(request: ExportRequest, problem: ExportProblem) =
+        // An original that changes or disappears looks like a video that cannot be read.
+        if (!isSame(request)) ExportState.Failed(ExportProblem.SOURCE_CHANGED)
+        else ExportState.Failed(problem, request.silent().takeIf { request.needsSound() })
 
     private suspend fun isSame(request: ExportRequest) = source.read(request.media) == VideoReading.Found(request.info)
 
@@ -196,7 +197,7 @@ internal fun ExportRequest.isMetBy(result: VideoInfo): Boolean {
         (result.hasAudio || !needsSound())
 }
 
-private fun ExportRequest.needsSound() = withSound && info.hasAudio
+private fun ExportRequest.needsSound() = withSound && (info.hasAudio || info.hasUnknownAudio)
 
 private fun ExportRequest.silent() = copy(withSound = false)
 

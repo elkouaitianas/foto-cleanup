@@ -25,8 +25,10 @@ class VideoExportsTest {
     private val exports = VideoExports(CoroutineScope(Dispatchers.Unconfined), { original }, tools) { scans++ }
     private val state get() = exports.state.value
 
-    private fun assertFailed(problem: ExportProblem) {
-        assertEquals(ExportState.Failed(problem), state)
+    private val silent = request.copy(withSound = false)
+
+    private fun assertFailed(problem: ExportProblem, offered: ExportRequest? = null) {
+        assertEquals(ExportState.Failed(problem, offered), state)
         assertEquals(0, tools.published)
         assertEquals(0, scans)
         assertFalse("Unfinished file", tools.unfinished)
@@ -44,28 +46,59 @@ class VideoExportsTest {
 
     @Test
     fun onlyTheUserCanGiveUpTheSound() {
-        val silent = request.copy(withSound = false)
         val good = tools.result!!
         // A new video that lost it, and one that could not be written with it.
         tools.result = good.copy(hasAudio = false)
         exports.start(request)
-        assertEquals(ExportState.Failed(ExportProblem.NO_SOUND, silent), state)
+        assertFailed(ExportProblem.NO_SOUND, silent)
         tools.result = good
         tools.whileEncoding = { throw MuxingException(IOException()) }
         exports.start(request)
-        assertEquals(ExportState.Failed(ExportProblem.NO_SOUND, silent), state)
-        assertEquals(0, tools.published)
-        assertFalse("Unfinished file", tools.unfinished)
-        // Without sound the reason is another one.
+        assertFailed(ExportProblem.NO_SOUND, silent)
+        // Without sound the reason is another one, and there is nothing else to give up.
         exports.start(silent)
         assertFailed(ExportProblem.NOT_SAVED)
+        tools.whileEncoding = { throw UnsupportedVideoException(IOException()) }
+        exports.start(silent)
+        assertFailed(ExportProblem.UNSUPPORTED)
         tools.whileEncoding = {}
         tools.result = good.copy(hasAudio = false, width = 360, height = 640)
         exports.start(request)
-        assertFailed(ExportProblem.WRONG_RESULT)
+        assertFailed(ExportProblem.WRONG_RESULT, silent)
         tools.result = good.copy(hasAudio = false)
         exports.start(silent)
         assertEquals(1, tools.published)
+    }
+
+    @Test
+    fun aVideoThatNeverHadSoundIsSaved() {
+        tools.result = tools.result!!.copy(hasAudio = false)
+        val mute = info.copy(hasAudio = false)
+        original = VideoReading.Found(mute)
+        exports.start(request.copy(info = mute))
+        assertEquals(1, tools.published)
+        // There is a sound, even if Android does not know it.
+        val unknown = mute.copy(hasUnknownAudio = true)
+        original = VideoReading.Found(unknown)
+        exports.start(request.copy(info = unknown))
+        assertEquals(ExportState.Failed(ExportProblem.NO_SOUND, silent.copy(info = unknown)), state)
+        assertEquals(1, tools.published)
+    }
+
+    @Test
+    fun givingUpTheSoundIsNotOfferedWhenTheReasonIsAnother() {
+        tools.whileEncoding = { tools.free = 0; throw MuxingException(IOException()) }
+        exports.start(request)
+        assertFailed(ExportProblem.NO_SPACE)
+        tools.free = Long.MAX_VALUE
+        tools.whileEncoding = { original = VideoReading.Gone; throw MuxingException(IOException()) }
+        exports.start(request)
+        assertFailed(ExportProblem.SOURCE_CHANGED)
+        original = VideoReading.Found(info)
+        tools.whileEncoding = { original = VideoReading.Gone }
+        tools.result = tools.result!!.copy(hasAudio = false)
+        exports.start(request)
+        assertFailed(ExportProblem.SOURCE_CHANGED)
     }
 
     @Test
@@ -157,7 +190,7 @@ class VideoExportsTest {
     fun aFailureIsTold() {
         tools.whileEncoding = { throw UnsupportedVideoException(IOException()) }
         exports.start(request)
-        assertFailed(ExportProblem.UNSUPPORTED)
+        assertFailed(ExportProblem.UNSUPPORTED, silent)
         tools.whileEncoding = {}
         tools.whilePublishing = { throw IOException() }
         exports.start(request)
@@ -168,7 +201,7 @@ class VideoExportsTest {
         for (wrong in listOf(null, good.copy(durationMs = 12_000))) {
             tools.result = wrong
             exports.start(request)
-            assertFailed(ExportProblem.WRONG_RESULT)
+            assertFailed(ExportProblem.WRONG_RESULT, silent)
         }
     }
 

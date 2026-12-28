@@ -10,6 +10,8 @@ data class VideoInfo(
     val height: Int,
     val bytes: Long?,
     val hasAudio: Boolean = true,
+    /** A sound that Android does not know, but Media3 finds in the file. */
+    val hasUnknownAudio: Boolean = false,
     /** Null when the file does not say it. */
     val frameRate: Float? = null,
     /** Clockwise degrees from the images in the file to those on screen. */

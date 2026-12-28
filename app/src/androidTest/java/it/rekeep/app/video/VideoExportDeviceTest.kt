@@ -164,6 +164,26 @@ class VideoExportDeviceTest {
         }
     }
 
+    /** Which sounds a device can read is up to its maker. The user has to know when one is lost, and can go on without. */
+    @Test
+    fun aSoundThatCannotBeReadIsNotLostInSilence() {
+        for (asset in listOf("synthetic-ac3.mp4", "synthetic-ac3.mkv")) {
+            use(asset)
+            assertTrue("$asset $info", info.hasAudio || info.hasUnknownAudio)
+            val request = ExportRequest(video, info, Trim(0, 2_000), Quality.ORIGINAL)
+            runOnMain { exports.start(request) }
+            val state = outcome()
+            if (state is ExportState.Done) {
+                assertTrue(asset, New((videos() - gallery).single()).info.hasAudio)
+            } else {
+                assertEquals("$asset $state", request.copy(withSound = false), (state as ExportState.Failed).silent)
+                assertNothingNew()
+                assertFalse(asset, export(state.silent!!).info.hasAudio)
+            }
+            (videos() - gallery).forEach { context.contentResolver.delete(it, null, null) }
+        }
+    }
+
     /** Media3 saves this kind of file, but cannot describe its tracks. */
     @Test
     fun aTelevisionRecordingIsCopied() {
@@ -276,7 +296,7 @@ class VideoExportDeviceTest {
     fun aFileThatIsNotAVideoFailsCleanly() {
         file.writeBytes(ByteArray(5_000))
         runOnMain { exports.start(ExportRequest(video, info, Trim(0, 2_000), Quality.ORIGINAL)) }
-        assertEquals(ExportState.Failed(ExportProblem.UNSUPPORTED), outcome())
+        assertEquals(ExportProblem.UNSUPPORTED, (outcome() as ExportState.Failed).problem)
         assertNothingNew()
     }
 

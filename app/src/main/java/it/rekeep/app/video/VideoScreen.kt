@@ -5,6 +5,7 @@ import android.graphics.Matrix
 import android.graphics.SurfaceTexture
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.text.format.DateUtils
 import android.view.Surface
 import android.view.TextureView
 import androidx.annotation.StringRes
@@ -99,7 +100,9 @@ internal fun VideoScreen(
                 Text(stringResource(R.string.review_back))
             }
             Heading(stringResource(R.string.video_title))
-            if (export != ExportState.Idle) ExportPanel(export, actions)
+            // On this page the button would seem to be about the choices below, so it is there only when it is.
+            val shown = (state.step as? EditorStep.Editing)?.let { ExportRequest(state.media, it.info, it.trim, it.quality, false) }
+            if (export != ExportState.Idle) ExportPanel(export, actions) { it == shown }
             // The choices of a running export cannot change.
             if (export !is ExportState.Running) when (val step = state.step) {
                 EditorStep.Reading -> {
@@ -168,7 +171,7 @@ internal class ExportActions(val start: (ExportRequest) -> Unit, val cancel: () 
 
 /** Also on the home screen, because an export goes on without its page. */
 @Composable
-internal fun ExportPanel(state: ExportState, actions: ExportActions) {
+internal fun ExportPanel(state: ExportState, actions: ExportActions, offers: (ExportRequest) -> Boolean = { true }) {
     if (state == ExportState.Idle) return
     InfoPanel(stringResource(R.string.export_title)) {
         when (state) {
@@ -191,12 +194,27 @@ internal fun ExportPanel(state: ExportState, actions: ExportActions) {
             is ExportState.Failed -> {
                 Announced(stringResource(state.problem.text()))
                 DetailText(stringResource(R.string.export_failed))
-                state.silent?.let { silent -> SecondaryAction(R.string.export_without_sound) { actions.start(silent) } }
+                state.silent?.let { silent ->
+                    DetailText(silent.whichPart())
+                    if (offers(silent)) {
+                        DetailText(stringResource(R.string.export_try_without_sound))
+                        SecondaryAction(R.string.export_without_sound) { actions.start(silent) }
+                    } else DetailText(stringResource(R.string.export_other_choices))
+                }
                 SecondaryAction(R.string.export_dismiss, actions.dismiss)
             }
             ExportState.Idle -> Unit
         }
     }
+}
+
+@Composable
+private fun ExportRequest.whichPart(): String {
+    val date = media.dateModified?.let {
+        DateUtils.formatDateTime(LocalContext.current, it * 1_000, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR)
+    }
+    val video = listOfNotNull(date, sizeText(media.size)).joinToString(", ")
+    return stringResource(R.string.export_which_part, video, timeText(trim.startMs), timeText(trim.endMs))
 }
 
 @StringRes
