@@ -23,7 +23,7 @@ data class DuplicateReport(
     val groups: List<DuplicateGroup>,
     /** Compared with at least one other item. */
     val compared: Int,
-    /** Could not be opened, or read up to the size that MediaStore reports. */
+    /** Could not be opened, or read in time up to the size that MediaStore reports. */
     val unreadable: Int,
     /** Hidden, removed or modified since the last scan. */
     val changed: Int,
@@ -62,6 +62,7 @@ internal class DuplicateFinder(
     private val content: MediaContent,
     private val dao: IndexDao,
     private val access: () -> MediaAccess,
+    private val reads: FileReads = FileReads(),
 ) {
     private val current = CurrentIndex(source, dao, access)
 
@@ -154,13 +155,11 @@ internal class DuplicateFinder(
 
     private inner class Run(private val grants: MediaAccess) {
         val lost = mutableMapOf<IndexedMedia, Loss>()
-        private val left = ByteArray(BLOCK_SIZE)
-        private val right = ByteArray(BLOCK_SIZE)
 
         suspend fun identical(items: List<IndexedMedia>): List<List<IndexedMedia>> {
             // The first block separates almost all different files, and each of them is opened only once.
             val sameStart = items.groupBy { item ->
-                readable { open(item).use { start(it) } }
+                readable { read(item) { it.open(item).use { file -> it.start(file) } } }
             }
             return sameStart.filterKeys { it != null }.values.filter { it.size > 1 }.flatMap { compareAll(it) }
         }
@@ -197,31 +196,47 @@ internal class DuplicateFinder(
         }
 
         private suspend fun sameBytes(first: IndexedMedia, second: IndexedMedia): Boolean =
-            open(first).use { a -> open(second).use { b -> sameBytes(a, b) } }
+            read(first, second) { it.open(first).use { a -> it.open(second).use { b -> it.sameBytes(a, b) } } }
 
-        private suspend fun sameBytes(first: Opened, second: Opened): Boolean {
+        private fun FileReads.Progress.sameBytes(first: Opened, second: Opened): Boolean {
             while (true) {
-                currentCoroutineContext().ensureActive()
                 val count = first.fill(left)
                 if (second.fill(right) != count || !sameBlock(count)) return false
                 // The blocks were full, or both files end here.
-                if (count < BLOCK_SIZE) return true
+                if (count < FileReads.BLOCK_SIZE) return true
             }
         }
 
-        private fun sameBlock(count: Int): Boolean =
+        private fun FileReads.Progress.sameBlock(count: Int): Boolean =
             ByteBuffer.wrap(left, 0, count) == ByteBuffer.wrap(right, 0, count)
 
-        private fun start(file: Opened): ByteBuffer {
+        private fun FileReads.Progress.start(file: Opened): ByteBuffer {
             val count = file.fill(left)
             return ByteBuffer.wrap(MessageDigest.getInstance("SHA-256").apply { update(left, 0, count) }.digest())
         }
 
-        private suspend fun open(item: IndexedMedia): Opened {
-            currentCoroutineContext().ensureActive()
+        private suspend fun <T> read(vararg items: IndexedMedia, block: (FileReads.Progress) -> T): T {
+            for (item in items) {
+                currentCoroutineContext().ensureActive()
+                checkAccess()
+                if (!current.isShown(item)) throw Lost(item, Loss.CHANGED)
+                if (reads.isStuck(item)) throw Lost(item, Loss.UNREADABLE)
+            }
+            return try {
+                reads.read(block)
+            } catch (failure: FileReads.Stuck) {
+                throw Lost(failure.item, Loss.UNREADABLE, failure)
+            }
+        }
+
+        private fun FileReads.Progress.open(item: IndexedMedia): Opened {
+            next(item)
+            checkAccess()
+            return Opened(item, this, reading(item) { content.open(item.scope(), item.id) })
+        }
+
+        private fun checkAccess() {
             if (access() != grants) throw MediaReadException.AccessChanged()
-            if (!current.isShown(item)) throw Lost(item, Loss.CHANGED)
-            return Opened(item, reading(item) { content.open(item.scope(), item.id) })
         }
 
         private inline fun <T> readable(read: () -> T): T? = try {
@@ -234,23 +249,30 @@ internal class DuplicateFinder(
 
     private class Lost(val item: IndexedMedia, val loss: Loss, cause: Exception? = null) : Exception(cause)
 
-    private class Opened(private val item: IndexedMedia, private val stream: InputStream) : AutoCloseable {
+    private class Opened(
+        private val item: IndexedMedia,
+        private val progress: FileReads.Progress,
+        private val stream: InputStream,
+    ) : AutoCloseable {
         private var total = 0L
 
         /**
          * Fills the block unless the file ends first, because a stream can return less than asked. A file
          * that does not end at its known size was not read whole, or is no longer the indexed one.
          */
-        fun fill(block: ByteArray): Int = reading(item) {
+        fun fill(block: ByteArray): Int {
             var count = 0
             while (count < block.size) {
-                val read = stream.read(block, count, block.size - count)
+                progress.next(item)
+                val read = reading(item) { stream.read(block, count, block.size - count) }
                 if (read < 0) break
                 count += read
             }
             total += count
-            if (total > item.size!! || (count < block.size && total != item.size)) throw EOFException()
-            count
+            if (total > item.size!! || (count < block.size && total != item.size)) {
+                throw Lost(item, Loss.UNREADABLE, EOFException())
+            }
+            return count
         }
 
         override fun close() {
@@ -263,8 +285,6 @@ internal class DuplicateFinder(
     }
 
     private companion object {
-        const val BLOCK_SIZE = 64 * 1024
-
         /** The provider runs in another process, and can also fail with runtime exceptions. */
         inline fun <T> reading(item: IndexedMedia, read: () -> T): T = try {
             read()

@@ -23,6 +23,7 @@ La compressione video M7 segue M3. Ogni fase richiede conferma esplicita, anche 
 | M2 | [T-201 · Duplicati esatti](tasks/T-201.md) | `media_worker` | T-107, T-110, T-111 |
 | M2 | [T-202 · Screenshot, provenienza WhatsApp e video](tasks/T-202.md) | `media_worker` | T-201 |
 | M2 | [T-204 · Risultati M2 completi e aggiornati](tasks/T-204.md) | `media_worker` | T-202 |
+| M2 | [T-205 · Ricerca dei duplicati che non si blocca su un file](tasks/T-205.md) | `media_worker` | T-204 |
 | M2 | [T-203 · Verifica categorie M2](tasks/T-203.md) | `reviewer` | T-202 |
 | M3 | [T-301 · Griglia, revisione e protezioni](tasks/T-301.md) | `android_worker` | T-203, T-204 |
 | M3 | [T-302 · Cestino Android e ripristino](tasks/T-302.md) | `android_worker` | T-301 |
@@ -32,7 +33,7 @@ La compressione video M7 segue M3. Ogni fase richiede conferma esplicita, anche 
 | M7 | [T-702 · Compressione ed esportazione video](tasks/T-702.md) | `video_worker` | T-701 |
 | M7 | [T-703 · Verifica editor M7](tasks/T-703.md) | `reviewer` | T-702 |
 | M7 | [T-704 · Nuovi video con la risoluzione promessa](tasks/T-704.md) | `video_worker` | T-702 |
-| M4 | [T-401 · Raggruppamento foto simili](tasks/T-401.md) | `media_worker` | T-703, T-704 |
+| M4 | [T-401 · Raggruppamento foto simili](tasks/T-401.md) | `media_worker` | T-703, T-704, T-205 |
 | M4 | [T-402 · Rilevamento mosso e verifica M4](tasks/T-402.md) | `media_worker` | T-401 |
 | M5 | [T-501 · Classificazione AI sul dispositivo](tasks/T-501.md) | `ai_worker` | T-402 |
 | M5 | [T-502 · Verifica AI M5](tasks/T-502.md) | `reviewer` | T-501 |
