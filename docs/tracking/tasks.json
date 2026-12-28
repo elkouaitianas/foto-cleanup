@@ -1684,11 +1684,11 @@
     "integratedBy": null,
     "rounds": 2,
     "rejections": 1,
-    "updatedAt": "2026-12-28T06:33:44.731Z",
+    "updatedAt": "2026-12-28T06:33:49.203Z",
     "issue": 37,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "fe13bc54758fbf3e9c2c015978ce48888796ff4f",
-    "pr": null,
+    "pr": 38,
     "checkpoint": null,
     "reason": null,
     "review": "docs/reviews/T-702-r2.md",
@@ -1764,9 +1764,18 @@
         "to": "APPROVED",
         "commit": "fe13bc54758fbf3e9c2c015978ce48888796ff4f",
         "review": "docs/reviews/T-702-r2.md"
+      },
+      {
+        "at": "2026-12-28T06:33:49.203Z",
+        "agent": "claude-702-a",
+        "command": "pr",
+        "from": "APPROVED",
+        "to": "PR_OPEN",
+        "commit": "fe13bc54758fbf3e9c2c015978ce48888796ff4f",
+        "pr": 38
       }
     ],
-    "status": "APPROVED",
+    "status": "PR_OPEN",
     "gated": false,
     "id": "T-702",
     "title": "Compressione ed esportazione video",
