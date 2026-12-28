@@ -1794,16 +1794,16 @@
     ]
   },
   {
-    "owner": null,
-    "developer": null,
+    "owner": "claude-703-r",
+    "developer": "claude-703-r",
     "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-27T18:11:39.466Z",
+    "updatedAt": "2026-12-28T06:54:31.745Z",
     "issue": null,
-    "branch": null,
+    "branch": "claude/t-703-verifica-m7",
     "commit": null,
     "pr": null,
     "checkpoint": null,
@@ -1817,9 +1817,17 @@
         "from": "TODO",
         "approval": "OK-M7-2026-12-27",
         "to": "TODO"
+      },
+      {
+        "at": "2026-12-28T06:54:31.745Z",
+        "agent": "claude-703-r",
+        "command": "claim",
+        "from": "TODO",
+        "to": "CLAIMED",
+        "branch": "claude/t-703-verifica-m7"
       }
     ],
-    "status": "TODO",
+    "status": "CLAIMED",
     "gated": false,
     "id": "T-703",
     "title": "Verifica editor M7",
