@@ -139,7 +139,8 @@ class ScanFlowDeviceTest {
             compose.waitUntil(TIMEOUT) { state().isFinished }
             if (state() == WorkInfo.State.CANCELLED) {
                 runBlocking { withTimeout(TIMEOUT) { IndexScanWorker.running.withLock { saved = indexedMedia().size } } }
-                break
+                // The pause can also come after the last page was saved. That is not what is tested here.
+                if (saved < photos + videos) break
             }
         }
         assertTrue("Paused with $saved items", saved in 1 until photos + videos)

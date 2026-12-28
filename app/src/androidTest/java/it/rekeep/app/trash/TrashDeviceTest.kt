@@ -356,10 +356,17 @@ class TrashDeviceTest {
     private fun await(condition: () -> Boolean) {
         val end = SystemClock.elapsedRealtime() + TIMEOUT
         while (!condition()) {
-            assertTrue("Still ${trash.state.value} ${model.session.state.value.result}", SystemClock.elapsedRealtime() < end)
+            if (SystemClock.elapsedRealtime() >= end) {
+                throw AssertionError("Still ${trash.state.value} ${model.session.state.value.result}\n${working()}")
+            }
             SystemClock.sleep(100)
         }
     }
+
+    /** Where the app is waiting, to tell a slow device from a file that Android never finishes to read. */
+    private fun working() = Thread.getAllStackTraces().entries
+        .filter { (_, stack) -> stack.any { it.className.startsWith("it.rekeep.app") } }
+        .joinToString("\n") { (thread, stack) -> "${thread.name} ${thread.state}\n  " + stack.take(25).joinToString("\n  ") }
 
     private fun named(): Map<Long, String> = listOf(
         MediaStore.Images.Media.EXTERNAL_CONTENT_URI, MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
