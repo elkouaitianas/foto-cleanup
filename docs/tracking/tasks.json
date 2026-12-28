@@ -1945,7 +1945,8 @@
     "milestone": "M4",
     "deps": [
       "T-703",
-      "T-704"
+      "T-704",
+      "T-205"
     ]
   },
   {
@@ -3049,5 +3050,30 @@
       }
     ],
     "rejections": 4
+  },
+  {
+    "id": "T-205",
+    "title": "Ricerca dei duplicati che non si blocca su un file",
+    "role": "media_worker",
+    "milestone": "M2",
+    "deps": [
+      "T-204"
+    ],
+    "status": "TODO",
+    "owner": null,
+    "developer": null,
+    "reviewer": null,
+    "completedBy": null,
+    "integratedBy": null,
+    "rounds": 0,
+    "updatedAt": null,
+    "issue": null,
+    "branch": null,
+    "commit": null,
+    "pr": null,
+    "checkpoint": null,
+    "reason": null,
+    "review": null,
+    "history": []
   }
 ]

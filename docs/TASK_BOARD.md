@@ -1,12 +1,12 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2026-12-28 21:40 UTC · **25/38 integrati** · 0 disponibili · 0 inattivi
+Aggiornamento del 2026-12-28 21:40 UTC · **25/39 integrati** · 1 disponibili · 0 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
 ## Disponibili
 
-Nessun task disponibile.
+- **[T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md)** · media&#95;worker · Ricerca dei duplicati che non si blocca su un file
 
 ## Piano
 
@@ -31,7 +31,7 @@ Nessun task disponibile.
 | M7 · [T-701](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-701.md) | [#35](https://github.com/elkouaitianas/foto-cleanup/issues/35) | DONE | claude-701-a | [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md), [T-304](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-304.md) | video&#95;worker · Editor video locale |
 | M7 · [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | [#37](https://github.com/elkouaitianas/foto-cleanup/issues/37) | DONE | claude-702-a | [T-701](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-701.md) | video&#95;worker · Compressione ed esportazione video |
 | M7 · [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md) | [#39](https://github.com/elkouaitianas/foto-cleanup/issues/39) | CLAIMED | claude-703-b | [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | reviewer · Verifica editor M7 |
-| M4 · [T-401](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-401.md) | — | TODO · **APPROVAL PENDING** | — | [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md), [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md) | media&#95;worker · Raggruppamento foto simili |
+| M4 · [T-401](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-401.md) | — | TODO · **APPROVAL PENDING** | — | [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md), [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md), [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | media&#95;worker · Raggruppamento foto simili |
 | M4 · [T-402](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-402.md) | — | TODO · **APPROVAL PENDING** | — | [T-401](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-401.md) | media&#95;worker · Rilevamento mosso e verifica M4 |
 | M5 · [T-501](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-501.md) | — | TODO · **APPROVAL PENDING** | — | [T-402](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-402.md) | ai&#95;worker · Classificazione AI sul dispositivo |
 | M5 · [T-502](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-502.md) | — | TODO · **APPROVAL PENDING** | — | [T-501](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-501.md) | reviewer · Verifica AI M5 |
@@ -50,6 +50,7 @@ Nessun task disponibile.
 | M2 · [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | [#26](https://github.com/elkouaitianas/foto-cleanup/issues/26) | DONE | claude-204-a | [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | media&#95;worker · Risultati M2 completi e aggiornati |
 | M3 · [T-304](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-304.md) | [#33](https://github.com/elkouaitianas/foto-cleanup/issues/33) | DONE | claude-304-a | [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | android&#95;worker · Cestino sicuro nei casi rari e con molti file |
 | M7 · [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md) | [#40](https://github.com/elkouaitianas/foto-cleanup/issues/40) | DONE | claude-704-a | [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | video&#95;worker · Nuovi video con la risoluzione promessa |
+| M2 · [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | — | TODO | — | [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | media&#95;worker · Ricerca dei duplicati che non si blocca su un file |
 
 ## Consegne
 
