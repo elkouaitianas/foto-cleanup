@@ -1801,12 +1801,12 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-28T21:41:07.128Z",
+    "updatedAt": "2026-12-28T21:45:05.956Z",
     "issue": 39,
     "branch": "claude/t-703-verifica-m7-r2",
     "commit": "6dcbadad10fc2779554c86828e63b34c4354617e",
     "pr": null,
-    "checkpoint": "Verbale scritto, ultimo controllo prima della pubblicazione",
+    "checkpoint": "Attesi scritti, controllo obbligatorio ed emulatore in corso",
     "reason": null,
     "review": null,
     "history": [
@@ -1916,6 +1916,15 @@
         "from": "CLAIMED",
         "to": "IN_PROGRESS",
         "commit": "6dcbadad10fc2779554c86828e63b34c4354617e"
+      },
+      {
+        "at": "2026-12-28T21:45:05.956Z",
+        "agent": "claude-703-b",
+        "command": "heartbeat",
+        "from": "IN_PROGRESS",
+        "to": "IN_PROGRESS",
+        "commit": "6dcbadad10fc2779554c86828e63b34c4354617e",
+        "checkpoint": "Attesi scritti, controllo obbligatorio ed emulatore in corso"
       }
     ],
     "status": "IN_PROGRESS",
