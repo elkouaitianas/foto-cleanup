@@ -2898,21 +2898,21 @@
     "deps": [
       "T-702"
     ],
-    "status": "IN_REVIEW",
+    "status": "IN_PROGRESS",
     "owner": "claude-704-a",
     "developer": "claude-704-a",
-    "reviewer": null,
+    "reviewer": "claude-704-r3",
     "completedBy": null,
     "integratedBy": null,
-    "rounds": 2,
-    "updatedAt": "2026-12-28T12:33:58.224Z",
+    "rounds": 3,
+    "updatedAt": "2026-12-28T13:07:32.699Z",
     "issue": 40,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "82a85c54c6cd363b294ef57dfb6930e2ae3d4152",
     "pr": null,
     "checkpoint": null,
-    "reason": null,
-    "review": null,
+    "reason": "B5 B6 B7: audio tolto in automatico in casi in cui esiste",
+    "review": "docs/reviews/T-704-r3.md",
     "history": [
       {
         "at": "2026-12-28T08:40:04.512Z",
@@ -2972,8 +2972,18 @@
         "from": "IN_PROGRESS",
         "to": "IN_REVIEW",
         "commit": "82a85c54c6cd363b294ef57dfb6930e2ae3d4152"
+      },
+      {
+        "at": "2026-12-28T13:07:32.699Z",
+        "agent": "claude-704-r3",
+        "command": "reject",
+        "from": "IN_REVIEW",
+        "reason": "B5 B6 B7: audio tolto in automatico in casi in cui esiste",
+        "to": "IN_PROGRESS",
+        "commit": "82a85c54c6cd363b294ef57dfb6930e2ae3d4152",
+        "review": "docs/reviews/T-704-r3.md"
       }
     ],
-    "rejections": 2
+    "rejections": 3
   }
 ]
