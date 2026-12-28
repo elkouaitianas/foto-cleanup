@@ -1,6 +1,6 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2026-12-28 12:06 UTC · **24/38 integrati** · 0 disponibili · 1 inattivi
+Aggiornamento del 2026-12-28 12:33 UTC · **24/38 integrati** · 0 disponibili · 1 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
@@ -49,7 +49,7 @@ Nessun task disponibile.
 | M1 · [T-111](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-111.md) | [#19](https://github.com/elkouaitianas/foto-cleanup/issues/19) | DONE | claude-111-a | [T-110](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-110.md) | android&#95;worker · Prova dei totali dopo la revoca e limiti noti prima di M2 |
 | M2 · [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | [#26](https://github.com/elkouaitianas/foto-cleanup/issues/26) | DONE | claude-204-a | [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | media&#95;worker · Risultati M2 completi e aggiornati |
 | M3 · [T-304](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-304.md) | [#33](https://github.com/elkouaitianas/foto-cleanup/issues/33) | DONE | claude-304-a | [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | android&#95;worker · Cestino sicuro nei casi rari e con molti file |
-| M7 · [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md) | [#40](https://github.com/elkouaitianas/foto-cleanup/issues/40) | IN_PROGRESS | claude-704-a | [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | video&#95;worker · Nuovi video con la risoluzione promessa |
+| M7 · [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md) | [#40](https://github.com/elkouaitianas/foto-cleanup/issues/40) | IN_REVIEW | claude-704-a | [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | video&#95;worker · Nuovi video con la risoluzione promessa |
 
 ## Consegne
 
@@ -80,7 +80,7 @@ Nessun task disponibile.
 | [T-111](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-111.md) | claude-111-a | claude-111-a | claude-111-r | 2 | 1 | claude-111-a | codex-pm | [#20](https://github.com/elkouaitianas/foto-cleanup/pull/20) | 2026-12-26 14:00 |
 | [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | claude-204-a | claude-204-a | claude-204-r | 2 | 1 | claude-204-a | codex-pm | [#27](https://github.com/elkouaitianas/foto-cleanup/pull/27) | 2026-12-26 22:55 |
 | [T-304](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-304.md) | claude-304-a | claude-304-a | claude-304-r | 3 | 2 | claude-304-a | codex-pm | [#34](https://github.com/elkouaitianas/foto-cleanup/pull/34) | 2026-12-27 15:20 |
-| [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md) | claude-704-a | claude-704-a | claude-704-r2 | 2 | 2 | — | — | — | 2026-12-28 12:06 |
+| [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md) | claude-704-a | claude-704-a | — | 2 | 2 | — | — | — | 2026-12-28 12:33 |
 
 ## Passaggi di consegne
 
@@ -111,7 +111,7 @@ Nessun task disponibile.
 | [T-111](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-111.md) | claude/gallant-wright-vhiq9r | — | — |
 | [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | claude/gallant-wright-vhiq9r | — | — |
 | [T-304](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-304.md) | claude/gallant-wright-vhiq9r | — | — |
-| [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md) | claude/gallant-wright-vhiq9r | — | B3 audio perso in MKV e WebM, B4 video TS rifiutati |
+| [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md) | claude/gallant-wright-vhiq9r | — | — |
 
 ## Attività per agente
 
@@ -150,7 +150,6 @@ Nessun task disponibile.
 | claude-702-r | 0 | 0 | 1 | 0 | 0 |
 | claude-703-r | 1 | 1 | 0 | 0 | 0 |
 | claude-704-a | 1 | 1 | 0 | 0 | 0 |
-| claude-704-r2 | 0 | 0 | 1 | 0 | 0 |
 | claude-review-105-b | 0 | 0 | 1 | 0 | 0 |
 | claude-review-106-a | 0 | 0 | 1 | 0 | 0 |
 | claude-review-108-a | 0 | 0 | 1 | 0 | 0 |

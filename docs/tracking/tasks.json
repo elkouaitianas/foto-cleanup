@@ -2898,21 +2898,21 @@
     "deps": [
       "T-702"
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "owner": "claude-704-a",
     "developer": "claude-704-a",
-    "reviewer": "claude-704-r2",
+    "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 2,
-    "updatedAt": "2026-12-28T12:06:25.806Z",
+    "updatedAt": "2026-12-28T12:33:58.224Z",
     "issue": 40,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": "2f957ded4da6b54b068881aa7e7ab8e22e7384de",
+    "commit": "82a85c54c6cd363b294ef57dfb6930e2ae3d4152",
     "pr": null,
     "checkpoint": null,
-    "reason": "B3 audio perso in MKV e WebM, B4 video TS rifiutati",
-    "review": "docs/reviews/T-704-r2.md",
+    "reason": null,
+    "review": null,
     "history": [
       {
         "at": "2026-12-28T08:40:04.512Z",
@@ -2964,6 +2964,14 @@
         "to": "IN_PROGRESS",
         "commit": "2f957ded4da6b54b068881aa7e7ab8e22e7384de",
         "review": "docs/reviews/T-704-r2.md"
+      },
+      {
+        "at": "2026-12-28T12:33:58.224Z",
+        "agent": "claude-704-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "82a85c54c6cd363b294ef57dfb6930e2ae3d4152"
       }
     ],
     "rejections": 2
