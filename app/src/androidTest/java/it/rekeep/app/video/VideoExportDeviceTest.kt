@@ -136,7 +136,7 @@ class VideoExportDeviceTest {
     fun aPartAfterTheSoundIsSaved() {
         use("synthetic-short-sound.mp4")
         assertTrue("$info", info.hasAudio)
-        val silent = export(Trim(2_000, 4_000), Quality.ORIGINAL)
+        val silent = exportWithoutSound(Trim(2_000, 4_000))
         assertFalse("$silent", silent.info.hasAudio)
         assertEquals(listOf(Color.BLUE, Color.WHITE), listOf(500L, 1_500L).map(silent::colour))
         context.contentResolver.delete(silent.uri, null, null)
@@ -150,15 +150,15 @@ class VideoExportDeviceTest {
         val new = export(Trim(2_500, 4_000), Quality.ORIGINAL)
         assertTrue("$new", new.info.hasAudio)
         context.contentResolver.delete(new.uri, null, null)
-        assertFalse(export(Trim(0, 1_500), Quality.ORIGINAL).info.hasAudio)
+        assertFalse(exportWithoutSound(Trim(0, 1_500)).info.hasAudio)
     }
 
-    /** Sound up to 1 s and from 2.2 to 2.9 s. In this kind of file the last place to look from is after all of it. */
+    /** Sound up to 1 s and from 2.2 to 2.9 s. */
     @Test
     fun aSoundWithAPauseIsKept() {
         use("synthetic-broken-sound.mkv")
         for ((part, sound) in listOf(Trim(0, 3_000) to true, Trim(1_100, 2_100) to false, Trim(2_000, 4_000) to true)) {
-            val new = export(part, Quality.ORIGINAL)
+            val new = if (sound) export(part, Quality.ORIGINAL) else exportWithoutSound(part)
             assertEquals("$part $new", sound, new.info.hasAudio)
             context.contentResolver.delete(new.uri, null, null)
         }
@@ -395,8 +395,20 @@ class VideoExportDeviceTest {
         return original
     }
 
-    private fun export(trim: Trim, quality: Quality): New {
-        runOnMain { exports.start(ExportRequest(video, info, trim, quality)) }
+    /** First it has to say that there is no sound, and save nothing. */
+    private fun exportWithoutSound(trim: Trim): New {
+        val request = ExportRequest(video, info, trim, Quality.ORIGINAL)
+        runOnMain { exports.start(request) }
+        val silent = request.copy(withSound = false)
+        assertEquals(ExportState.Failed(ExportProblem.NO_SOUND, silent), outcome())
+        assertNothingNew()
+        return export(silent)
+    }
+
+    private fun export(trim: Trim, quality: Quality) = export(ExportRequest(video, info, trim, quality))
+
+    private fun export(request: ExportRequest): New {
+        runOnMain { exports.start(request) }
         val state = outcome()
         assertTrue("$state", state is ExportState.Done)
         assertArrayEquals("The original changed", before, file.readBytes())

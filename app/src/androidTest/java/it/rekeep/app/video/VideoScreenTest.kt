@@ -244,13 +244,18 @@ class VideoScreenTest {
         for (problem in ExportProblem.entries) {
             export = ExportState.Failed(problem)
             compose.waitForIdle()
-            assertTrue(shows(R.string.export_failed))
+            assertTrue(shows(R.string.export_failed) && !shows(R.string.export_without_sound))
         }
+        val silent = (asked.first() as ExportRequest).copy(withSound = false)
+        export = ExportState.Failed(ExportProblem.NO_SOUND, silent)
+        compose.waitForIdle()
+        assertTrue(shows(R.string.export_no_sound))
+        tap(R.string.export_without_sound)
         export = ExportState.Done(1_000_000, 5_000_000)
         compose.waitForIdle()
         assertTrue(shows(R.string.export_done))
         tap(R.string.export_dismiss)
-        assertEquals(listOf("cancel", "dismiss"), asked.drop(1))
+        assertEquals(listOf("cancel", silent, "dismiss"), asked.drop(1))
     }
 
     @Test

@@ -191,6 +191,7 @@ internal fun ExportPanel(state: ExportState, actions: ExportActions) {
             is ExportState.Failed -> {
                 Announced(stringResource(state.problem.text()))
                 DetailText(stringResource(R.string.export_failed))
+                state.silent?.let { silent -> SecondaryAction(R.string.export_without_sound) { actions.start(silent) } }
                 SecondaryAction(R.string.export_dismiss, actions.dismiss)
             }
             ExportState.Idle -> Unit
@@ -205,6 +206,7 @@ private fun ExportProblem.text(): Int = when (this) {
     ExportProblem.UNSUPPORTED -> R.string.export_unsupported
     ExportProblem.WRONG_RESULT -> R.string.export_wrong
     ExportProblem.NOT_SAVED -> R.string.export_not_saved
+    ExportProblem.NO_SOUND -> R.string.export_no_sound
     ExportProblem.STOPPED -> R.string.export_stopped
 }
 

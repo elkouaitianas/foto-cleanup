@@ -5,7 +5,6 @@ import android.content.Context
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
-import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import androidx.annotation.OptIn
@@ -23,10 +22,7 @@ import it.rekeep.app.media.MediaStoreSource
 import java.io.FileDescriptor
 import java.io.FileNotFoundException
 import java.io.IOException
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /** Opens the file only to read it. */
@@ -183,43 +179,6 @@ private fun MediaFormat.isA(kind: String) = getString(MediaFormat.KEY_MIME)?.sta
 private fun Format.isCopied(): Boolean {
     val taken = DefaultMuxer.Factory().getSupportedSampleMimeTypes(C.TRACK_TYPE_VIDEO)
     return (sampleMimeType in taken || MediaCodecUtil.getAlternativeCodecMimeType(this) in taken) && pixelWidthHeightRatio == 1f
-}
-
-private const val LEAST_SOUND_US = 100_000L
-
-/**
- * Reads the part until it finds some sound. Without any, Media3 would wait for it in vain. False only when everything has
- * been read, because the new video is then saved without sound.
- */
-@OptIn(UnstableApi::class)
-internal suspend fun Context.hasSound(video: Uri, trim: Trim): Boolean {
-    val extractor = MediaExtractorCompat(this)
-    return try {
-        extractor.setDataSource(this, video, null)
-        val sounds = (0 until extractor.trackCount).filterTo(mutableSetOf()) { extractor.getTrackFormat(it).isA("audio/") }
-        // The images are read too, only to stop soon when the user cancels.
-        for (track in 0 until extractor.trackCount) extractor.selectTrack(track)
-        extractor.seekTo(trim.startMs * 1_000, MediaExtractorCompat.SEEK_TO_PREVIOUS_SYNC)
-        val first = mutableMapOf<Int, Long>()
-        while (sounds.isNotEmpty() && extractor.sampleTrackIndex >= 0) {
-            currentCoroutineContext().ensureActive()
-            val (track, time) = extractor.sampleTrackIndex to extractor.sampleTime
-            if (track in sounds) {
-                if (time >= trim.endMs * 1_000) sounds -= track
-                else if (time >= trim.startMs * 1_000 && time - first.getOrPut(track) { time } >= LEAST_SOUND_US) return true
-            }
-            if (!extractor.advance()) break
-        }
-        false
-    } catch (_: IOException) {
-        true
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (_: RuntimeException) {
-        true
-    } finally {
-        extractor.release()
-    }
 }
 
 /** From the first to the last sample. Reads only the ends, and gives up when the last ones are too many. */

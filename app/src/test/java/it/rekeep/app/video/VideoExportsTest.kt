@@ -43,19 +43,29 @@ class VideoExportsTest {
     }
 
     @Test
-    fun aNewVideoCanBeSilentOnlyWhenTheChosenPartIs() {
-        tools.result = tools.result!!.copy(hasAudio = false)
+    fun onlyTheUserCanGiveUpTheSound() {
+        val silent = request.copy(withSound = false)
+        val good = tools.result!!
+        // A new video that lost it, and one that could not be written with it.
+        tools.result = good.copy(hasAudio = false)
+        exports.start(request)
+        assertEquals(ExportState.Failed(ExportProblem.NO_SOUND, silent), state)
+        tools.result = good
+        tools.whileEncoding = { throw MuxingException(IOException()) }
+        exports.start(request)
+        assertEquals(ExportState.Failed(ExportProblem.NO_SOUND, silent), state)
+        assertEquals(0, tools.published)
+        assertFalse("Unfinished file", tools.unfinished)
+        // Without sound the reason is another one.
+        exports.start(silent)
+        assertFailed(ExportProblem.NOT_SAVED)
+        tools.whileEncoding = {}
+        tools.result = good.copy(hasAudio = false, width = 360, height = 640)
         exports.start(request)
         assertFailed(ExportProblem.WRONG_RESULT)
-        tools.sound = false
-        exports.start(request)
+        tools.result = good.copy(hasAudio = false)
+        exports.start(silent)
         assertEquals(1, tools.published)
-        // Not known, but the original has no sound at all.
-        tools.sound = true
-        val silent = info.copy(hasAudio = false)
-        original = VideoReading.Found(silent)
-        exports.start(request.copy(info = silent))
-        assertEquals(2, tools.published)
     }
 
     @Test
@@ -155,7 +165,7 @@ class VideoExportsTest {
         tools.whilePublishing = {}
         val good = tools.result!!
         // Not a video, or not the one that was asked.
-        for (wrong in listOf(null, good.copy(durationMs = 12_000), good.copy(hasAudio = false))) {
+        for (wrong in listOf(null, good.copy(durationMs = 12_000))) {
             tools.result = wrong
             exports.start(request)
             assertFailed(ExportProblem.WRONG_RESULT)
@@ -176,19 +186,19 @@ class VideoExportsTest {
     @Test
     fun theResultMustBeWhatWasAsked() {
         val good = tools.result!!
-        assertTrue(request.isMetBy(good, true))
-        assertTrue(request.isMetBy(good.copy(durationMs = 30_400, width = 718), true))
+        assertTrue(request.isMetBy(good))
+        assertTrue(request.isMetBy(good.copy(durationMs = 30_400, width = 718)))
         for (bad in listOf(
             good.copy(durationMs = 60_000), good.copy(durationMs = 12_000), good.copy(hasAudio = false),
             good.copy(width = 1280, height = 720), good.copy(width = 1080, height = 1920),
             // An encoder that does less than what the page says.
             good.copy(width = 360, height = 640), good.copy(width = 675, height = 1200),
-        )) assertFalse("$bad", request.isMetBy(bad, true))
+        )) assertFalse("$bad", request.isMetBy(bad))
         // A small video is allowed less rounding.
         val small = request.copy(info = info.copy(width = 32, height = 32), quality = Quality.ORIGINAL)
-        assertTrue(small.isMetBy(good.copy(width = 30, height = 30), true))
-        assertFalse(small.isMetBy(good.copy(width = 16, height = 16), true))
-        assertTrue(request.isMetBy(good.copy(hasAudio = false), false))
+        assertTrue(small.isMetBy(good.copy(width = 30, height = 30)))
+        assertFalse(small.isMetBy(good.copy(width = 16, height = 16)))
+        assertTrue(request.copy(withSound = false).isMetBy(good.copy(hasAudio = false)))
     }
 
     @Test
@@ -220,7 +230,6 @@ class VideoExportsTest {
     private inner class Tools : ExportTools {
         var unfinished = false
         var free = Long.MAX_VALUE
-        var sound = true
         var encoded = 0
         var published = 0
         var wait: CompletableDeferred<Unit>? = null
@@ -240,10 +249,7 @@ class VideoExportsTest {
 
         override fun freeBytes() = free
 
-        override suspend fun hasSound(request: ExportRequest) = sound
-
-        override suspend fun encode(request: ExportRequest, withSound: Boolean, onProgress: (Int) -> Unit) {
-            assertEquals(sound, withSound)
+        override suspend fun encode(request: ExportRequest, onProgress: (Int) -> Unit) {
             unfinished = true
             encoded++
             progress = onProgress
