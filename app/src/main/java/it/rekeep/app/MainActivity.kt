@@ -2,6 +2,7 @@ package it.rekeep.app
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -80,6 +81,10 @@ import it.rekeep.app.trash.TrashScreen
 import it.rekeep.app.trash.TrashStep
 import it.rekeep.app.trash.marked
 import it.rekeep.app.trash.trashRequest
+import it.rekeep.app.video.ExportActions
+import it.rekeep.app.video.ExportPanel
+import it.rekeep.app.video.ExportRequest
+import it.rekeep.app.video.Exports
 import it.rekeep.app.video.VideoScreen
 import it.rekeep.app.video.openVideo
 import it.rekeep.app.work.ScanCoordinator
@@ -106,6 +111,30 @@ class MainActivity : ComponentActivity() {
         refreshMediaAccess()
         locationRefused = !granted
     }
+    /** Kept while Android asks for a permission. Without it the user can tap again. */
+    private var export: ExportRequest? = null
+    private val exportRequest = registerForActivityResult(RequestPermission()) { granted ->
+        // Without the notification the export works all the same. Without the folder of Android 8 and 9 it cannot.
+        export?.let { if (granted || Build.VERSION.SDK_INT > Build.VERSION_CODES.P) Exports.start(this, it) }
+        export = null
+    }
+    private val exportActions = ExportActions(
+        start = { request ->
+            val needed = when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> android.Manifest.permission.POST_NOTIFICATIONS
+                Build.VERSION.SDK_INT <= Build.VERSION_CODES.P -> android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+                else -> null
+            }
+            if (needed == null || checkSelfPermission(needed) == PackageManager.PERMISSION_GRANTED) {
+                Exports.start(this, request)
+            } else {
+                export = request
+                exportRequest.launch(needed)
+            }
+        },
+        cancel = { Exports.of(this).cancel() },
+        dismiss = { Exports.of(this).dismiss() },
+    )
     private val trashRequest = registerForActivityResult(StartIntentSenderForResult()) { review.trash.answered() }
     private val scanActions = ScanActions(
         requestAccess = { accessRequest.launch(MediaPermissions.requestPermissions()) },
@@ -168,6 +197,7 @@ class MainActivity : ComponentActivity() {
                 val state by review.session.state.collectAsState(context = Dispatchers.Main.immediate)
                 val trash by review.trash.state.collectAsState(context = Dispatchers.Main.immediate)
                 val video by review.video.state.collectAsState(context = Dispatchers.Main.immediate)
+                val exported by Exports.of(this).state.collectAsState(context = Dispatchers.Main.immediate)
                 val marked = remember(state.choices) { state.choices.marked() }
                 val screens = rememberSaveableStateHolder()
                 if (state.category == null) SideEffect { screens.removeState(REVIEW) }
@@ -180,7 +210,7 @@ class MainActivity : ComponentActivity() {
                 }
                 video?.let { editing ->
                     BackHandler { review.video.close() }
-                    VideoScreen(editing, review.video, ::openVideo)
+                    VideoScreen(editing, review.video, ::openVideo, exported, exportActions)
                     return@MaterialTheme
                 }
                 if (state.category != null) {
@@ -199,6 +229,7 @@ class MainActivity : ComponentActivity() {
                         updateSystemBars()
                     },
                 ) {
+                    ExportPanel(exported, exportActions)
                     ScanDashboard(mediaAccess, scan, requestDeclined, scanActions)
                     if (mediaAccess.canRead && scan?.status == ScanStatus.COMPLETE) {
                         ReviewPanel(mediaAccess, review.session::open)

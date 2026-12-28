@@ -1,0 +1,187 @@
+package it.rekeep.app.video
+
+import it.rekeep.app.index.IndexedMedia
+import java.io.IOException
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class ExportRequest(val media: IndexedMedia, val info: VideoInfo, val trim: Trim, val quality: Quality)
+
+enum class ExportProblem {
+    /** Hidden, removed or modified before the end. */
+    SOURCE_CHANGED,
+    NO_SPACE,
+
+    /** This device cannot decode or encode it. */
+    UNSUPPORTED,
+
+    /** Written, but not as it was asked. */
+    WRONG_RESULT,
+    NOT_SAVED,
+
+    /** Android did not let ReKeep work, or stopped it. */
+    STOPPED,
+}
+
+sealed interface ExportState {
+    data object Idle : ExportState
+
+    /** [percent] is null when it is not known. */
+    data class Running(val request: ExportRequest, val percent: Int? = null) : ExportState
+
+    data class Done(val bytes: Long, val originalBytes: Long?) : ExportState
+
+    data class Failed(val problem: ExportProblem) : ExportState
+}
+
+internal class UnsupportedVideoException(cause: Throwable) : IOException(cause)
+
+/** One export at a time, in a private file until it is complete. */
+internal interface ExportTools {
+    /** Only what an earlier export left unfinished. */
+    suspend fun cleanUp()
+
+    fun freeBytes(): Long
+
+    /** Writes the private file. Fails with an [IOException]. */
+    suspend fun encode(request: ExportRequest, onProgress: (Int) -> Unit)
+
+    /** The private file, or null when it is not a video. */
+    suspend fun result(): VideoInfo?
+
+    /**
+     * Copies the private file to a new one in the gallery, which nobody sees before it is whole.
+     * Fails with a [CancellationException] when it is no longer wanted, but never after the new file is visible.
+     */
+    suspend fun publish(isWanted: () -> Boolean)
+}
+
+/** The new video is never called a copy, because it is not identical to the original. */
+internal class VideoExports(
+    private val scope: CoroutineScope,
+    private val source: VideoSource,
+    private val tools: ExportTools,
+    private val onPublished: () -> Unit,
+) {
+    private val mutable = MutableStateFlow<ExportState>(ExportState.Idle)
+    val state: StateFlow<ExportState> = mutable.asStateFlow()
+
+    private var work: Job? = null
+    private var stopped = false
+
+    /** Returns false when another export is running. */
+    fun start(request: ExportRequest): Boolean {
+        if (state.value is ExportState.Running) return false
+        val before = work
+        stopped = false
+        mutable.value = ExportState.Running(request)
+        // Started when [work] is set, because it can begin at once and has to be cancellable from then.
+        val next = scope.launch(start = CoroutineStart.LAZY) {
+            mutable.value = try {
+                // The one before may still be cleaning up.
+                before?.join()
+                export(request)
+            } catch (cancelled: CancellationException) {
+                mutable.value = if (stopped) ExportState.Failed(ExportProblem.STOPPED) else ExportState.Idle
+                throw cancelled
+            }
+        }
+        work = next
+        next.start()
+        return true
+    }
+
+    fun cancel() {
+        work?.cancel()
+    }
+
+    /** Not the choice of the user. */
+    fun stop() {
+        stopped = true
+        cancel()
+    }
+
+    /** After the user has seen the outcome. */
+    fun dismiss() {
+        if (state.value !is ExportState.Running) mutable.value = ExportState.Idle
+    }
+
+    /** In a new process nothing is running, and what is unfinished stays so. */
+    fun forgetUnfinished() {
+        if (work == null) work = scope.launch { quietly { tools.cleanUp() } }
+    }
+
+    private suspend fun export(request: ExportRequest): ExportState {
+        try {
+            tools.cleanUp()
+            if (!isSame(request)) return ExportState.Failed(ExportProblem.SOURCE_CHANGED)
+            // The private file and the new one exist together for a moment.
+            val needed = (request.info.estimate(request.trim, request.quality) ?: 0) * 2 * MARGIN
+            if (tools.freeBytes() < needed + SPARE_BYTES) return ExportState.Failed(ExportProblem.NO_SPACE)
+            tools.encode(request) { percent ->
+                if (state.value is ExportState.Running) mutable.value = ExportState.Running(request, percent.coerceIn(0, 100))
+            }
+            val result = tools.result()
+            if (result == null || !request.isMetBy(result)) return ExportState.Failed(ExportProblem.WRONG_RESULT)
+            // The original can change while it is read.
+            if (!isSame(request)) return ExportState.Failed(ExportProblem.SOURCE_CHANGED)
+            // A new video that is already in the gallery is told as saved, even if the user cancels at that moment.
+            val job = currentCoroutineContext()[Job]
+            withContext(NonCancellable) { tools.publish { job?.isActive != false } }
+            onPublished()
+            return ExportState.Done(result.bytes ?: 0, request.media.size)
+        } catch (failure: IOException) {
+            return ExportState.Failed(when {
+                tools.freeBytes() < SPARE_BYTES / 2 -> ExportProblem.NO_SPACE
+                failure !is UnsupportedVideoException -> ExportProblem.NOT_SAVED
+                // The original that disappears looks like a video that cannot be read.
+                !isSame(request) -> ExportProblem.SOURCE_CHANGED
+                else -> ExportProblem.UNSUPPORTED
+            })
+        } finally {
+            withContext(NonCancellable) { quietly { tools.cleanUp() } }
+        }
+    }
+
+    private suspend fun isSame(request: ExportRequest) = source.read(request.media) == VideoReading.Found(request.info)
+
+    private suspend fun quietly(action: suspend () -> Unit) = try {
+        action()
+    } catch (_: IOException) {
+        // It is tried again before the next export.
+    }
+
+    private companion object {
+        const val MARGIN = 1.2
+        const val SPARE_BYTES = 50_000_000L
+    }
+}
+
+/** Length and proportions as they were asked. The encoder may choose a smaller size than the one asked. */
+internal fun ExportRequest.isMetBy(result: VideoInfo): Boolean {
+    val (width, height) = info.sides(quality)
+    val sameShape = abs(result.width.toDouble() / result.height - width.toDouble() / height) < 0.03
+    return abs(result.durationMs - trim.lengthMs) <= max(500, trim.lengthMs / 100) && sameShape &&
+        result.width <= width + 16 && result.height <= height + 16 && (result.hasAudio || !info.hasAudio)
+}
+
+/** Null when the images can stay as they are in the file: nothing is lost, and it takes little time. */
+internal fun ExportRequest.videoBitrate(): Int? = when {
+    quality != Quality.ORIGINAL -> info.bitrate(quality)
+    // The first image of a part depends on those before it, so the part has to be encoded again.
+    trim.startMs > 0 -> info.bytes?.let { it * 8_000 / info.durationMs - if (info.hasAudio) AUDIO_BITS else 0 }
+        ?: Quality.FULL_HD.bitsPerSecond
+    else -> null
+}?.let { min(max(it, 200_000), 100_000_000).toInt() }

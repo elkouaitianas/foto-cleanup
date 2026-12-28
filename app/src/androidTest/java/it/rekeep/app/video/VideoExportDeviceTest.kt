@@ -1,0 +1,458 @@
+package it.rekeep.app.video
+
+import android.app.ActivityManager
+import android.content.ContentUris
+import android.content.ContentValues
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.media.Image
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.media.MediaMetadataRetriever
+import android.media.MediaScannerConnection
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.provider.MediaStore
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import it.rekeep.app.index.IndexedMedia
+import it.rekeep.app.index.MediaKind
+import java.io.File
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The real encoder and the real gallery, on the synthetic video of [VideoScreenTest]. Deletes only what it creates. */
+@RunWith(AndroidJUnit4::class)
+class VideoExportDeviceTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val video = IndexedMedia("card", 7, MediaKind.VIDEO, 16_773, 5, 1, "")
+    private val file = File(context.cacheDir, "synthetic-original.mp4")
+    private val unfinished = File(context.cacheDir, "video-export.mp4")
+    private val tools = AndroidExportTools(context, { Uri.fromFile(file) })
+    private lateinit var before: ByteArray
+    private lateinit var info: VideoInfo
+    private lateinit var exports: VideoExports
+    private lateinit var gallery: Set<Uri>
+
+    @Before
+    fun prepareTheSyntheticVideo() {
+        val permissions = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(android.Manifest.permission.READ_MEDIA_VIDEO)
+            else add(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+            if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) add(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        }
+        // UiAutomation has its own method only since Android 9. Reading the answer waits for the end of the command.
+        for (permission in permissions) ParcelFileDescriptor.AutoCloseInputStream(
+            instrumentation.uiAutomation.executeShellCommand("pm grant ${context.packageName} $permission"),
+        ).use { it.readBytes() }
+        permissions.forEach { assertEquals(it, PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(it)) }
+        before = instrumentation.context.assets.open("synthetic-turned.mp4").readBytes()
+        file.writeBytes(before)
+        info = requireNotNull(read(file))
+        gallery = videos()
+        instrumentation.runOnMainSync {
+            exports = VideoExports(
+                CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+                { if (file.exists()) VideoReading.Found(info) else VideoReading.Gone }, tools, {},
+            )
+        }
+    }
+
+    @After
+    fun deleteOnlyTheNewVideos() {
+        (videos() - gallery).forEach { context.contentResolver.delete(it, null, null) }
+        file.delete()
+    }
+
+    @Test
+    fun cutsBetweenTwoMoments() {
+        val new = export(Trim(1_500, 3_500), Quality.ORIGINAL)
+        assertTrue("$new", abs(new.info.durationMs - 2_000) < 300)
+        assertEquals(240 to 320, new.info.width to new.info.height)
+        assertTrue(new.info.hasAudio)
+        // Green for half a second, then blue, then white.
+        assertEquals(listOf(Color.GREEN, Color.BLUE, Color.WHITE), listOf(200L, 1_000L, 1_800L).map(new::colour))
+    }
+
+    @Test
+    fun cuttingOnlyTheEndKeepsTheSameImages() {
+        val new = export(Trim(0, 2_000), Quality.ORIGINAL)
+        assertTrue("$new", abs(new.info.durationMs - 2_000) < 300)
+        assertEquals(240 to 320, new.info.width to new.info.height)
+        assertEquals(listOf(Color.RED, Color.GREEN), listOf(500L, 1_500L).map(new::colour))
+    }
+
+    /** The synthetic video is small, so the smaller size is asked as if it were another quality. */
+    @Test
+    fun aLowerQualityHasFewerPixels() {
+        info = info.copy(width = 960, height = 1280)
+        val request = ExportRequest(video, info, info.whole, Quality.SD)
+        runOnMain { exports.start(request) }
+        val state = outcome()
+        assertTrue("$state", state is ExportState.Done)
+        val new = New((videos() - gallery).single())
+        assertEquals(480 to 640, new.info.width to new.info.height)
+        assertEquals(listOf(Color.RED, Color.WHITE), listOf(500L, 3_500L).map(new::colour))
+    }
+
+    @Test
+    fun cancellingLeavesNothing() {
+        runOnMain { exports.start(ExportRequest(video, info, Trim(1_000, 4_000), Quality.ORIGINAL)) }
+        runOnMain { exports.cancel() }
+        assertEquals(ExportState.Idle, outcome())
+        assertNothingNew()
+        assertArrayEquals(before, file.readBytes())
+    }
+
+    @Test
+    fun cancellingRemovesWhatIsAlreadyWritten() {
+        runOnMain { exports.start(ExportRequest(video, info, Trim(1_000, 4_000), Quality.ORIGINAL)) }
+        val end = SystemClock.uptimeMillis() + TIMEOUT
+        while (!unfinished.exists() && SystemClock.uptimeMillis() < end) SystemClock.sleep(2)
+        assertTrue("Nothing written", unfinished.exists())
+        runOnMain { exports.cancel() }
+        assertEquals(ExportState.Idle, outcome())
+        assertNothingNew()
+    }
+
+    /** Looks at the gallery while the real copy goes on, then gives up when all the data are written. */
+    @Test
+    fun theLastCopyIsHiddenAndCanBeCancelled() {
+        unfinished.writeBytes(before)
+        var asked = 0
+        val failure = runCatching {
+            runBlocking {
+                tools.publish {
+                    assertEquals("Visible before the end", gallery, visible())
+                    asked++ == 0
+                }
+            }
+        }.exceptionOrNull()
+        assertTrue("$failure", failure is CancellationException)
+        assertEquals(2, asked)
+        runBlocking { tools.cleanUp() }
+        assertNothingNew()
+
+        // The same copy, when nobody cancels it.
+        unfinished.writeBytes(before)
+        runBlocking { tools.publish { true } }
+        val new = (videos() - gallery).single()
+        assertArrayEquals(before, context.contentResolver.openInputStream(new)!!.use { it.readBytes() })
+    }
+
+    @Test
+    fun aNameThatIsTakenIsNotReplaced() {
+        val sameName = AndroidExportTools(context, { Uri.fromFile(file) }, { "ReKeep_synthetic" })
+        val taken = ByteArray(1_000) { it.toByte() }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            unfinished.writeBytes(before)
+            runBlocking { sameName.publish { true } }
+            val first = (videos() - gallery).single()
+            unfinished.writeBytes(before + taken)
+            runBlocking { sameName.publish { true } }
+            val second = (videos() - gallery - first).single()
+            assertArrayEquals(before, context.contentResolver.openInputStream(first)!!.use { it.readBytes() })
+            assertArrayEquals(before + taken, context.contentResolver.openInputStream(second)!!.use { it.readBytes() })
+            return
+        }
+        @Suppress("DEPRECATION")
+        val folder = File(Environment.getExternalStorageDirectory(), AndroidExportTools.FOLDER).apply { mkdirs() }
+        val others = listOf("ReKeep_synthetic.mp4", "ReKeep_synthetic (1).mp4").map { File(folder, it) }
+        try {
+            others.forEach { it.writeBytes(taken) }
+            unfinished.writeBytes(before)
+            runBlocking { sameName.publish { true } }
+            others.forEach { assertArrayEquals("$it", taken, it.readBytes()) }
+            assertArrayEquals(before, File(folder, "ReKeep_synthetic (2).mp4").readBytes())
+            assertEquals(1, (videos() - gallery).size)
+        } finally {
+            others.forEach { it.delete() }
+        }
+    }
+
+    @Test
+    fun aFileThatIsNotAVideoFailsCleanly() {
+        file.writeBytes(ByteArray(5_000))
+        runOnMain { exports.start(ExportRequest(video, info, Trim(0, 2_000), Quality.ORIGINAL)) }
+        assertEquals(ExportState.Failed(ExportProblem.UNSUPPORTED), outcome())
+        assertNothingNew()
+    }
+
+    /** As if the process had ended during the last copy. Only the unfinished file of ReKeep leaves. */
+    @Test
+    fun onlyTheUnfinishedVideoIsCleanedUp() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        val finished = export(Trim(0, 2_000), Quality.ORIGINAL).uri
+        val resolver = context.contentResolver
+        val left = requireNotNull(resolver.insert(
+            MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+            ContentValues().apply {
+                put(MediaStore.Video.Media.DISPLAY_NAME, "ReKeep_unfinished.mp4")
+                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                put(MediaStore.Video.Media.RELATIVE_PATH, AndroidExportTools.FOLDER)
+                put(MediaStore.Video.Media.IS_PENDING, 1)
+            },
+        ))
+        resolver.openOutputStream(left)!!.use { it.write(before) }
+        unfinished.writeBytes(before)
+        assertFalse("An unfinished video is visible", left in videos())
+
+        runBlocking { tools.cleanUp() }
+        assertFalse(unfinished.exists())
+        assertTrue(runCatching { resolver.openInputStream(left)!!.close() }.isFailure)
+        assertTrue(finished in videos())
+        requireNotNull(resolver.openInputStream(finished)).close()
+    }
+
+    /** The service, its permissions and its notification. The video does not exist, so the export ends at once. */
+    @Test
+    fun theServiceStartsAndStops() {
+        val activity = instrumentation.startActivitySync(
+            Intent(context, it.rekeep.app.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        runOnMain { Exports.start(activity, ExportRequest(video, info, Trim(0, 2_000), Quality.ORIGINAL)) }
+        val state = runBlocking {
+            withTimeout(TIMEOUT) { Exports.of(context).state.first { it !is ExportState.Running } }
+        }
+        assertEquals(ExportState.Failed(ExportProblem.SOURCE_CHANGED), state)
+        instrumentation.waitForIdleSync()
+        // A service that does not come to the foreground in time ends the process.
+        SystemClock.sleep(12_000)
+        runOnMain { Exports.of(context).dismiss(); activity.finish() }
+    }
+
+    /** As the user does it: a video of the gallery, the service, and a new video next to the original. */
+    @Test
+    fun savesAVideoOfTheGallery() {
+        val resolver = context.contentResolver
+        val original = addToTheGallery()
+        val modified = resolver.query(original, arrayOf(MediaStore.Video.Media.DATE_MODIFIED), null, null, null)!!
+            .use { it.moveToFirst(); it.getLong(0) }
+        val media = IndexedMedia(
+            VOLUME, ContentUris.parseId(original), MediaKind.VIDEO, before.size.toLong(), modified, 1, "",
+        )
+        val reading = runBlocking { AndroidVideoSource(context).read(media) }
+        assertTrue("$reading", reading is VideoReading.Found)
+
+        val activity = instrumentation.startActivitySync(
+            Intent(context, it.rekeep.app.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        val shared = Exports.of(context)
+        var foreground = false
+        runOnMain { Exports.start(activity, ExportRequest(media, (reading as VideoReading.Found).info, Trim(1_000, 4_000), Quality.ORIGINAL)) }
+        val end = SystemClock.uptimeMillis() + TIMEOUT
+        while (shared.state.value is ExportState.Running && SystemClock.uptimeMillis() < end) {
+            @Suppress("DEPRECATION")
+            val services = context.getSystemService(ActivityManager::class.java).getRunningServices(10)
+            foreground = foreground || services.any { it.service.className == VideoExportService::class.java.name && it.foreground }
+            SystemClock.sleep(20)
+        }
+        assertTrue("${shared.state.value}", shared.state.value is ExportState.Done)
+        assertTrue("Never in the foreground", foreground)
+        val new = New((videos() - gallery).single { ContentUris.parseId(it) != ContentUris.parseId(original) })
+        assertTrue("$new", abs(new.info.durationMs - 3_000) < 300)
+        assertArrayEquals(before, resolver.openInputStream(original)!!.use { it.readBytes() })
+        runOnMain { shared.dismiss(); activity.finish() }
+    }
+
+    /** Until Android 9 the unfinished video is a file that the gallery does not show. */
+    @Test
+    fun anUnfinishedHiddenFileIsCleanedUp() {
+        assumeTrue(Build.VERSION.SDK_INT <= Build.VERSION_CODES.P)
+        val finished = export(Trim(0, 2_000), Quality.ORIGINAL).uri
+        @Suppress("DEPRECATION")
+        val left = File(Environment.getExternalStorageDirectory(), "${AndroidExportTools.FOLDER}/.rekeep-export.tmp")
+        left.writeBytes(before)
+
+        runBlocking { tools.cleanUp() }
+        assertFalse(left.exists())
+        assertTrue(finished in videos())
+        requireNotNull(context.contentResolver.openInputStream(finished)).close()
+    }
+
+    /** A video of the gallery that is not one of ReKeep's results. */
+    private fun addToTheGallery(): Uri {
+        val resolver = context.contentResolver
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+            @Suppress("DEPRECATION")
+            val movie = File(Environment.getExternalStorageDirectory(), "Movies/synthetic-original.mp4")
+            movie.writeBytes(before)
+            val added = LinkedBlockingQueue<Uri>()
+            MediaScannerConnection.scanFile(context, arrayOf(movie.path), arrayOf("video/mp4")) { _, uri -> added.put(uri) }
+            val id = ContentUris.parseId(requireNotNull(added.poll(TIMEOUT, TimeUnit.MILLISECONDS)))
+            return ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
+        }
+        val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val original = requireNotNull(resolver.insert(collection, ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, "synthetic-original.mp4")
+            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+            put(MediaStore.Video.Media.IS_PENDING, 1)
+        }))
+        resolver.openOutputStream(original)!!.use { it.write(before) }
+        resolver.update(original, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
+        return original
+    }
+
+    private fun export(trim: Trim, quality: Quality): New {
+        runOnMain { exports.start(ExportRequest(video, info, trim, quality)) }
+        val state = outcome()
+        assertTrue("$state", state is ExportState.Done)
+        assertArrayEquals("The original changed", before, file.readBytes())
+        assertFalse(unfinished.exists())
+        return New((videos() - gallery).single())
+    }
+
+    private fun assertNothingNew() {
+        assertEquals(gallery, videos())
+        assertFalse(unfinished.exists())
+    }
+
+    private fun outcome() = runBlocking {
+        withTimeout(TIMEOUT) { exports.state.first { it !is ExportState.Running } }
+    }
+
+    private fun runOnMain(action: () -> Unit) = instrumentation.runOnMainSync(action)
+
+    private fun read(file: File) =
+        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { videoInfo(it.fileDescriptor, file.length()) }
+
+    /** ReKeep needs no permission to see its own files from Android 10. */
+    private fun videos(): Set<Uri> {
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+            val folder = File(Environment.getExternalStorageDirectory(), AndroidExportTools.FOLDER)
+            assertNull(folder.list()?.firstOrNull { it.startsWith(".") })
+        }
+        return visible()
+    }
+
+    private fun visible(): Set<Uri> {
+        val collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        return requireNotNull(
+            context.contentResolver.query(collection, arrayOf(MediaStore.Video.Media._ID), null, null, null),
+        ).use { rows -> buildSet { while (rows.moveToNext()) add(ContentUris.withAppendedId(collection, rows.getLong(0))) } }
+    }
+
+    private inner class New(val uri: Uri) {
+        val info = requireNotNull(context.contentResolver.openFileDescriptor(uri, "r")!!.use {
+            videoInfo(it.fileDescriptor, it.statSize)
+        })
+
+        /** Of the upper half, which would be elsewhere without the rotation. */
+        fun colour(atMs: Long): Int {
+            val seen = if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.O_MR1) decoded(atMs) else shown(atMs)
+            return listOf(Color.RED, Color.GREEN, Color.BLUE, Color.WHITE, Color.BLACK).firstOrNull { near(it, seen) } ?: seen
+        }
+
+        private fun shown(atMs: Long): Int {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(context, uri)
+                val image = requireNotNull(retriever.getFrameAtTime(atMs * 1_000, MediaMetadataRetriever.OPTION_CLOSEST))
+                return image.getPixel(image.width / 4, image.height / 4)
+            } finally {
+                retriever.release()
+            }
+        }
+
+        /** Android 8 gives up on an image that is far from a key frame, so every image is decoded here. */
+        private fun decoded(atMs: Long): Int {
+            val extractor = MediaExtractor()
+            var decoder: MediaCodec? = null
+            try {
+                extractor.setDataSource(context, uri, null)
+                val track = (0 until extractor.trackCount).first {
+                    extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)!!.startsWith("video/")
+                }
+                extractor.selectTrack(track)
+                val format = extractor.getTrackFormat(track)
+                format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
+                val codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!).also { decoder = it }
+                codec.configure(format, null, null, 0)
+                codec.start()
+                var read = false
+                val output = MediaCodec.BufferInfo()
+                val end = SystemClock.uptimeMillis() + TIMEOUT
+                while (SystemClock.uptimeMillis() < end) {
+                    val input = if (read) -1 else codec.dequeueInputBuffer(10_000)
+                    if (input >= 0) {
+                        val size = extractor.readSampleData(codec.getInputBuffer(input)!!, 0)
+                        read = size < 0
+                        if (read) codec.queueInputBuffer(input, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                        else codec.queueInputBuffer(input, 0, size, extractor.sampleTime, 0)
+                        extractor.advance()
+                    }
+                    val done = codec.dequeueOutputBuffer(output, 10_000)
+                    if (done < 0) continue
+                    if (output.size > 0 && output.presentationTimeUs >= atMs * 1_000) return pixel(codec.getOutputImage(done)!!)
+                    check(output.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM == 0) { "No image at $atMs ms in $this" }
+                    codec.releaseOutputBuffer(done, false)
+                }
+                error("Too slow at $atMs ms in $this")
+            } finally {
+                decoder?.release()
+                extractor.release()
+            }
+        }
+
+        /** The same point as [shown]: the decoder does not turn the image. */
+        private fun pixel(image: Image): Int {
+            val (wide, high) = image.cropRect.width() to image.cropRect.height()
+            val (x, y) = when (info.rotation) {
+                0 -> wide / 4 to high / 4
+                90 -> wide / 4 to high * 3 / 4
+                270 -> wide * 3 / 4 to high / 4
+                else -> wide * 3 / 4 to high * 3 / 4
+            }
+            val (light, blue, red) = image.planes.mapIndexed { index, plane ->
+                val scale = if (index == 0) 1 else 2
+                val at = (image.cropRect.top + y) / scale * plane.rowStride + (image.cropRect.left + x) / scale * plane.pixelStride
+                plane.buffer.get(at).toInt() and 0xff
+            }
+            val base = 1.164 * (light - 16)
+            fun part(value: Double) = value.toInt().coerceIn(0, 255)
+            return Color.rgb(
+                part(base + 1.596 * (red - 128)),
+                part(base - 0.392 * (blue - 128) - 0.813 * (red - 128)),
+                part(base + 2.017 * (blue - 128)),
+            )
+        }
+
+        override fun toString() = "$uri $info"
+    }
+
+    private fun near(one: Int, other: Int) = listOf<(Int) -> Int>(Color::red, Color::green, Color::blue)
+        .all { part -> abs(part(one) - part(other)) < 90 }
+
+    private companion object {
+        const val TIMEOUT = 90_000L
+
+        /** As the index names it: before Android 10 there is only one. */
+        val VOLUME = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) MediaStore.VOLUME_EXTERNAL_PRIMARY else "external"
+    }
+}

@@ -88,6 +88,19 @@ class ClipPlayerTest {
         assertTrue("$seen", seen.min() >= start - 100 && seen.last() >= start + 700)
     }
 
+    /** Paused, or moved, before it was really playing. */
+    @Test
+    fun playingWaitsForTheRightMoment() {
+        open("synthetic-turned.mp4")
+        onMain { player.setTrim(Trim(1_000, 2_500)); player.setSurface(surface) }
+        await { ready }
+        onMain { player.setTrim(info.whole); player.play(); player.pause(); player.play() }
+        assertPlaysFrom(0)
+        onMain { player.setTrim(Trim(1_000, 4_000)); player.play(); player.setTrim(Trim(2_000, 4_000)) }
+        SystemClock.sleep(500)
+        assertEquals(ClipState(ready = true, positionMs = 2_000), state())
+    }
+
     @Test
     fun anEdgeThatMovesBeforeTheVideoIsReadyIsShown() {
         open("synthetic-turned.mp4")

@@ -67,6 +67,9 @@ class VideoScreenTest {
     private var reading: VideoReading? = null
     private val opened = mutableListOf<ParcelFileDescriptor>()
     private var visible by mutableStateOf(true)
+    private var export by mutableStateOf<ExportState>(ExportState.Idle)
+    private val asked = mutableListOf<Any>()
+    private val actions = ExportActions({ asked += it }, { asked += "cancel" }, { asked += "dismiss" })
     private val editing get() = session.state.value!!.step as EditorStep.Editing
 
     @Before
@@ -200,6 +203,38 @@ class VideoScreenTest {
     }
 
     @Test
+    fun onlyAChangedVideoCanBeSaved() {
+        show()
+        assertFalse(shows(R.string.export_start))
+        val told = listOf(R.string.export_same_images, R.string.export_encoded_again, R.string.export_less_quality)
+        assertEquals(emptyList<Int>(), told.filter(::shows))
+        tap(R.string.video_end_earlier)
+        assertEquals(listOf(R.string.export_same_images), told.filter(::shows))
+        tap(R.string.export_start)
+        assertEquals(listOf(ExportRequest(video, info, editing.trim, Quality.ORIGINAL)), asked)
+        // What stays of the quality follows the choice.
+        tap(R.string.video_start_later)
+        assertEquals(listOf(R.string.export_encoded_again), told.filter(::shows))
+
+        // While it works the choices stay as they are.
+        export = ExportState.Running(asked.single() as ExportRequest, 40)
+        compose.waitForIdle()
+        assertTrue(shows(R.string.export_running))
+        assertFalse(shows(R.string.export_start) || shows(R.string.video_end_earlier))
+        tap(R.string.export_cancel)
+        for (problem in ExportProblem.entries) {
+            export = ExportState.Failed(problem)
+            compose.waitForIdle()
+            assertTrue(shows(R.string.export_failed))
+        }
+        export = ExportState.Done(1_000_000, 5_000_000)
+        compose.waitForIdle()
+        assertTrue(shows(R.string.export_done))
+        tap(R.string.export_dismiss)
+        assertEquals(listOf("cancel", "dismiss"), asked.drop(1))
+    }
+
+    @Test
     fun withoutAPreviewTheVideoCanStillBeCut() {
         file.writeBytes(ByteArray(5_000))
         show()
@@ -241,7 +276,7 @@ class VideoScreenTest {
             session.open(video)
             activity.setContent {
                 val state by session.state.collectAsState(context = Dispatchers.Main.immediate)
-                MaterialTheme { if (visible) state?.let { VideoScreen(it, session, open) } }
+                MaterialTheme { if (visible) state?.let { VideoScreen(it, session, open, export, actions) } }
             }
         }
         compose.waitForIdle()

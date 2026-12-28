@@ -4,7 +4,15 @@
 
 ## M7 · Editor video
 
-Dalla revisione, la scheda di un video apre **Taglia o riduci questo video**. La pagina mostra solo la parte scelta, con un cursore e con pulsanti che fanno le stesse cose, e propone le qualità che riducono davvero quel video, ciascuna con una stima della dimensione. Il file originale viene solo letto. Il salvataggio di un nuovo file arriva con T-702: finché manca, la pagina lo dice. Prova sul telefono: [docs/testing/T-701.md](docs/testing/T-701.md).
+Dalla revisione, la scheda di un video apre **Taglia o riduci questo video**. La pagina mostra solo la parte scelta, con un cursore e con pulsanti che fanno le stesse cose, e propone le qualità che riducono davvero quel video, ciascuna con una stima della dimensione. Il file originale viene solo letto. Prova sul telefono: [docs/testing/T-701.md](docs/testing/T-701.md).
+
+**Salva come nuovo video** crea un file nuovo in `Movies/ReKeep`, tutto sul dispositivo. Il lavoro continua mentre si usa un'altra app, con una notifica che mostra l'avanzamento e permette di annullare. Il file resta nascosto finché non è completo e controllato; se il lavoro si interrompe, ReKeep elimina soltanto il proprio file incompleto, al più tardi all'avvio successivo. L'originale non viene mai segnato in automatico. Prova: [docs/testing/T-702.md](docs/testing/T-702.md).
+
+| Permesso | Perché |
+|---|---|
+| `FOREGROUND_SERVICE`, con i tipi `MEDIA_PROCESSING` e `DATA_SYNC` | Continuare il salvataggio mentre si usa un'altra app |
+| `POST_NOTIFICATIONS` | Mostrare avanzamento e annullamento. Chiesto al primo salvataggio; senza, il salvataggio funziona lo stesso |
+| `WRITE_EXTERNAL_STORAGE`, solo fino ad Android 9 | Creare il nuovo file |
 
 ## M3 · Revisione
 

@@ -19,6 +19,7 @@ import it.rekeep.app.trash.FileTrashLog
 import it.rekeep.app.trash.Marked
 import it.rekeep.app.trash.TrashSession
 import it.rekeep.app.video.AndroidVideoSource
+import it.rekeep.app.video.Exports
 import it.rekeep.app.video.VideoSession
 import it.rekeep.app.work.ScanAccess
 import it.rekeep.app.work.ScanCoordinator
@@ -44,6 +45,7 @@ class ReviewViewModel(app: Application) : AndroidViewModel(app) {
     }, ScanCoordinator(app)::startOrResume)
 
     init {
+        Exports.of(app).forgetUnfinished()
         // Not from the state of the scan, which can be the same before and after something leaves the index.
         viewModelScope.launch { ScanAccess.invalidations.collect { session.checkEpoch() } }
     }
