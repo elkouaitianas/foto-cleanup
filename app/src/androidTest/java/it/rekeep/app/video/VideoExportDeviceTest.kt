@@ -143,6 +143,25 @@ class VideoExportDeviceTest {
         assertTrue(export(Trim(1_000, 3_000), Quality.ORIGINAL).info.hasAudio)
     }
 
+    /** Android up to version 10 says that this sound begins at once. */
+    @Test
+    fun aSoundThatBeginsLateIsKept() {
+        use("synthetic-late-sound.mp4")
+        assertTrue("$info", info.hasSound(Trim(2_500, 4_000)) && !info.hasSound(Trim(0, 1_500)))
+        val new = export(Trim(2_500, 4_000), Quality.ORIGINAL)
+        assertTrue("$new", new.info.hasAudio && new.info.hasSound(new.info.whole))
+    }
+
+    /** These images are copied, not encoded, so this does not depend on the encoders of the device. */
+    @Test
+    fun dolbyVisionIsCopied() {
+        use("synthetic-dolby-vision.mp4")
+        assertTrue("$info", info.copiesImages)
+        val new = export(Trim(0, 2_000), Quality.ORIGINAL)
+        assertEquals("$new", MediaFormat.MIMETYPE_VIDEO_HEVC, new.info.format)
+        assertEquals("$new", 320 to 240, new.info.width to new.info.height)
+    }
+
     /** The synthetic video is small, so the smaller size is asked as if it were another quality. */
     @Test
     fun aLowerQualityHasFewerPixels() {
@@ -375,7 +394,7 @@ class VideoExportDeviceTest {
     private fun runOnMain(action: () -> Unit) = instrumentation.runOnMainSync(action)
 
     private fun read(file: File) =
-        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { videoInfo(it.fileDescriptor, file.length()) }
+        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { context.videoInfo(it.fileDescriptor, file.length()) }
 
     /** ReKeep needs no permission to see its own files from Android 10. */
     private fun videos(): Set<Uri> {
@@ -396,7 +415,7 @@ class VideoExportDeviceTest {
 
     private inner class New(val uri: Uri) {
         val info = requireNotNull(context.contentResolver.openFileDescriptor(uri, "r")!!.use {
-            videoInfo(it.fileDescriptor, it.statSize)
+            context.videoInfo(it.fileDescriptor, it.statSize)
         })
 
         /** Of the upper half, which would be elsewhere without the rotation. */

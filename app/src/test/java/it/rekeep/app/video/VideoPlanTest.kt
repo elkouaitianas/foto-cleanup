@@ -75,9 +75,9 @@ class VideoPlanTest {
 
     @Test
     fun aPartCanHaveOnlyImagesOrOnlySounds() {
-        val uneven = phone.copy(lastImageMs = 40_000, sound = 5_000L..20_000L)
+        val uneven = phone.copy(images = 3_000L..40_000L, sound = 5_000L..20_000L)
         assertTrue(uneven.hasImages(Trim(40_000, 60_000)))
-        assertFalse(uneven.hasImages(Trim(40_001, 60_000)))
+        assertFalse(uneven.hasImages(Trim(40_001, 60_000)) || uneven.hasImages(Trim(0, 3_000)))
         assertTrue(uneven.hasSound(Trim(0, 60_000)) && uneven.hasSound(Trim(19_000, 30_000)))
         assertFalse(uneven.hasSound(Trim(19_950, 30_000)) || uneven.hasSound(Trim(0, 5_050)))
         assertFalse(phone.copy(hasAudio = false).hasSound(phone.whole))

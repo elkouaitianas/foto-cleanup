@@ -79,7 +79,7 @@ class VideoScreenTest {
         before = InstrumentationRegistry.getInstrumentation().context.assets.open(name).readBytes()
         file = File(compose.activity.cacheDir, "synthetic.mp4").apply { writeBytes(before) }
         info = requireNotNull(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use {
-            videoInfo(it.fileDescriptor, video.size)
+            InstrumentationRegistry.getInstrumentation().targetContext.videoInfo(it.fileDescriptor, video.size)
         })
     }
 
@@ -200,7 +200,7 @@ class VideoScreenTest {
 
     @Test
     fun aPartWithOnlySoundsCannotBeSaved() {
-        info = info.copy(lastImageMs = 500)
+        info = info.copy(images = 0L..500L)
         show()
         tap(R.string.video_end_earlier)
         assertTrue(shows(R.string.export_start) && !shows(R.string.export_only_sounds))

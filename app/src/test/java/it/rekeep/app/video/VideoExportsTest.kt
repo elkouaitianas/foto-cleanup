@@ -168,6 +168,10 @@ class VideoExportsTest {
             // An encoder that does less than what the page says.
             good.copy(width = 360, height = 640), good.copy(width = 675, height = 1200),
         )) assertFalse("$bad", request.isMetBy(bad))
+        // A small video is allowed less rounding.
+        val small = request.copy(info = info.copy(width = 32, height = 32), quality = Quality.ORIGINAL)
+        assertTrue(small.isMetBy(good.copy(width = 32, height = 30)))
+        assertFalse(small.isMetBy(good.copy(width = 16, height = 16)))
         val silent = request.copy(info = info.copy(hasAudio = false))
         assertTrue(silent.isMetBy(good.copy(hasAudio = false)))
         // The sound of the original ends before the part, or in the middle of it.

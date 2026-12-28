@@ -154,7 +154,7 @@ internal class AndroidExportTools(
     override suspend fun result(): VideoInfo? = withContext(Dispatchers.IO) {
         try {
             ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use {
-                videoInfo(it.fileDescriptor, file.length())
+                context.videoInfo(it.fileDescriptor, file.length())
             }
         } catch (_: IOException) {
             null

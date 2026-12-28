@@ -174,11 +174,12 @@ internal fun ExportRequest.isMetBy(result: VideoInfo): Boolean {
     val (width, height) = info.sides(quality)
     val sameShape = abs(result.width.toDouble() / result.height - width.toDouble() / height) < 0.03
     return abs(result.durationMs - trim.lengthMs) <= max(500, trim.lengthMs / 100) && sameShape &&
-        abs(result.width - width) <= ROUNDING && abs(result.height - height) <= ROUNDING &&
+        abs(result.width - width) <= rounding(width) && abs(result.height - height) <= rounding(height) &&
         (result.hasAudio || !info.hasSound(trim))
 }
 
-private const val ROUNDING = 16
+/** Encoders like multiples of 16. For a small video that would hide a real loss. */
+private fun rounding(side: Int) = min(16, side / 8)
 
 /** Null when the images can stay as they are in the file: nothing is lost, and it takes little time. */
 internal fun ExportRequest.videoBitrate(): Int? = when {

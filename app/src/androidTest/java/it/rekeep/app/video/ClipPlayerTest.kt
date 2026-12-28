@@ -46,7 +46,7 @@ class ClipPlayerTest {
     private fun open(name: String, change: (VideoInfo) -> VideoInfo = { it }) {
         file.writeBytes(instrumentation.context.assets.open(name).readBytes())
         val opened = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-        info = change(requireNotNull(videoInfo(opened.fileDescriptor, file.length())))
+        info = change(requireNotNull(InstrumentationRegistry.getInstrumentation().targetContext.videoInfo(opened.fileDescriptor, file.length())))
         onMain { player = ClipPlayer(instrumentation.targetContext, opened, info) }
     }
 
