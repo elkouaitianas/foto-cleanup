@@ -363,6 +363,8 @@ jobs:
             if ! tr -d '\r' <<< "$result" | grep -Fx 'OK (1 test)' ||
               grep -Eq 'AssumptionViolated|INSTRUMENTATION_STATUS_CODE: -[34]' <<< "$result"; then
               "$adb" logcat -d | grep -E 'WM-|ReKeepScanFlow|AndroidRuntime|WATCHDOG|Fatal signal|system_server' | tail -n 80 >&2 || true
+              # When Android itself stops, the cause is not in the lines of the app.
+              "$adb" logcat -b all -d '*:E' | tail -n 60 | cut -c1-300 >&2 || true
               capture_failure "$method"
               return 1
             fi

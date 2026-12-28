@@ -51,11 +51,12 @@ class VideoExportDeviceTest {
 
     @Before
     fun prepareTheSyntheticVideo() {
-        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
-            for (permission in listOf(
-                android.Manifest.permission.READ_EXTERNAL_STORAGE, android.Manifest.permission.WRITE_EXTERNAL_STORAGE,
-            )) instrumentation.uiAutomation.grantRuntimePermission(context.packageName, permission)
+        val permissions = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(android.Manifest.permission.READ_MEDIA_VIDEO)
+            else add(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+            if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) add(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
         }
+        permissions.forEach { instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it) }
         before = instrumentation.context.assets.open("synthetic-turned.mp4").readBytes()
         file.writeBytes(before)
         info = requireNotNull(read(file))
