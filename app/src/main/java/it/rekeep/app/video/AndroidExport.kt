@@ -82,7 +82,11 @@ internal class AndroidExportTools(
         Unit
     }
 
-    override suspend fun encode(request: ExportRequest, onProgress: (Int) -> Unit) = withContext(Dispatchers.Main) {
+    override suspend fun hasSound(request: ExportRequest) = withContext(Dispatchers.IO) {
+        context.hasSound(uriOf(request.media), request.trim)
+    }
+
+    override suspend fun encode(request: ExportRequest, withSound: Boolean, onProgress: (Int) -> Unit) = withContext(Dispatchers.Main) {
         coroutineScope {
             var transformer: Transformer? = null
             val progress = launch {
@@ -94,7 +98,7 @@ internal class AndroidExportTools(
             }
             try {
                 suspendCancellableCoroutine { waiting ->
-                    transformer = transformer(request, waiting).also { it.start(edited(request), file.path) }
+                    transformer = transformer(request, waiting).also { it.start(edited(request, withSound), file.path) }
                 }
             } finally {
                 progress.cancel()
@@ -138,7 +142,7 @@ internal class AndroidExportTools(
         return MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(asked) != null
     }
 
-    private fun edited(request: ExportRequest): EditedMediaItem {
+    private fun edited(request: ExportRequest, withSound: Boolean): EditedMediaItem {
         val (info, trim) = request.info to request.trim
         val part = MediaItem.ClippingConfiguration.Builder().setStartPositionMs(trim.startMs)
         if (trim.endMs < info.durationMs) part.setEndPositionMs(trim.endMs)
@@ -148,7 +152,7 @@ internal class AndroidExportTools(
             Effects(emptyList(), listOf(Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT)))
         }
         return EditedMediaItem.Builder(item).setEffects(effects)
-            .setRemoveAudio(!info.hasSound(trim)).build()
+            .setRemoveAudio(!withSound).build()
     }
 
     override suspend fun result(): VideoInfo? = withContext(Dispatchers.IO) {

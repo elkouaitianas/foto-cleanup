@@ -5,10 +5,12 @@ import android.content.Context
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
+import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.util.MediaFormatUtil
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.MediaExtractorCompat
@@ -21,7 +23,10 @@ import it.rekeep.app.media.MediaStoreSource
 import java.io.FileDescriptor
 import java.io.FileNotFoundException
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /** Opens the file only to read it. */
@@ -80,10 +85,10 @@ internal fun Context.videoInfo(file: FileDescriptor, bytes: Long?): VideoInfo? {
             frameRate = images?.frameRate,
             rotation = rotation,
             lastImageMs = images?.lastMs,
-            format = saved?.format,
-            copiesImages = saved?.copiesImages == true,
+            format = saved?.format ?: images?.format?.sampleMimeType,
+            // Media3 saves some files that its own reader of formats cannot describe.
+            copiesImages = saved?.copiesImages ?: (images != null && images.format.isCopied()),
             images = saved?.images,
-            sound = saved?.sound,
         )
     } finally {
         retriever.release()
@@ -92,9 +97,11 @@ internal fun Context.videoInfo(file: FileDescriptor, bytes: Long?): VideoInfo? {
 
 private const val MOST_SAMPLES = 2_000
 
-private class Images(val frameRate: Float?, val lastMs: Long?)
+@OptIn(UnstableApi::class)
+private class Images(val frameRate: Float?, val lastMs: Long?, val format: Format)
 
 /** Null when Android cannot tell. The estimate and the preview of the end are then less precise. */
+@OptIn(UnstableApi::class)
 private fun images(file: FileDescriptor): Images? {
     val extractor = MediaExtractor()
     return try {
@@ -103,7 +110,7 @@ private fun images(file: FileDescriptor): Images? {
             extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
         } ?: return null
         val format = extractor.getTrackFormat(track)
-        Images(format.frameRate(), extractor.lastImageMs(track, format))
+        Images(format.frameRate(), extractor.lastImageMs(track, format), MediaFormatUtil.createFormatFromMediaFormat(format))
     } catch (_: IOException) {
         null
     } catch (_: RuntimeException) {
@@ -138,11 +145,11 @@ private fun MediaExtractor.lastImageMs(track: Int, format: MediaFormat): Long? {
     return (last / 1_000).takeIf { last >= 0 }
 }
 
-private class Saved(val format: String?, val copiesImages: Boolean, val images: LongRange?, val sound: LongRange?)
+private class Saved(val format: String?, val copiesImages: Boolean, val images: LongRange?)
 
 /**
- * What a new file can take, read as Media3 does when it saves. Android up to version 10 reads other times when a track
- * begins late, and does not tell the shape of the pixels. Null when Media3 cannot read the file.
+ * What a new file can take, read as Media3 does when it saves. Android up to version 10 does not tell the shape of the
+ * pixels, and reads other times when a track begins late. Null when Media3 cannot describe the file.
  */
 @OptIn(UnstableApi::class)
 private fun Context.whatIsSaved(file: FileDescriptor): Saved? {
@@ -150,26 +157,66 @@ private fun Context.whatIsSaved(file: FileDescriptor): Saved? {
     return try {
         extractor.setDataSource(file)
         val formats = (0 until extractor.trackCount).map { extractor.getTrackFormat(it) }
-        fun tracks(kind: String) = formats.indices.filter { formats[it].getString(MediaFormat.KEY_MIME)?.startsWith(kind) == true }
         val end = formats.maxOf { if (it.containsKey(MediaFormat.KEY_DURATION)) it.getLong(MediaFormat.KEY_DURATION) else 0 }
-        val track = tracks("video/").firstOrNull() ?: return null
+        val track = formats.indexOfFirst { it.isA("video/") }.takeIf { it >= 0 } ?: return null
         val format = MediaFormatUtil.createFormatFromMediaFormat(formats[track])
         // Dolby Vision often has images that are also ordinary H.265.
         val alternative = MediaCodecUtil.getAlternativeCodecMimeType(format)
-        // The same conditions as Media3.
-        val taken = DefaultMuxer.Factory().getSupportedSampleMimeTypes(C.TRACK_TYPE_VIDEO)
-        val sounds = tracks("audio/").map { extractor.rangeMs(it, end) }
         Saved(
             format = alternative ?: format.sampleMimeType,
-            copiesImages = (format.sampleMimeType in taken || alternative in taken) && format.pixelWidthHeightRatio == 1f,
+            copiesImages = format.isCopied(),
             images = extractor.rangeMs(track, end),
-            // Which one is saved is up to Media3, so all of them count.
-            sound = if (sounds.isEmpty() || null in sounds) null else sounds.minOf { it!!.first }..sounds.maxOf { it!!.last },
         )
     } catch (_: IOException) {
         null
     } catch (_: RuntimeException) {
         null
+    } finally {
+        extractor.release()
+    }
+}
+
+private fun MediaFormat.isA(kind: String) = getString(MediaFormat.KEY_MIME)?.startsWith(kind) == true
+
+/** Whether Media3 puts these images in a new file without encoding them again. The conditions are its own. */
+@OptIn(UnstableApi::class)
+private fun Format.isCopied(): Boolean {
+    val taken = DefaultMuxer.Factory().getSupportedSampleMimeTypes(C.TRACK_TYPE_VIDEO)
+    return (sampleMimeType in taken || MediaCodecUtil.getAlternativeCodecMimeType(this) in taken) && pixelWidthHeightRatio == 1f
+}
+
+private const val LEAST_SOUND_US = 100_000L
+
+/**
+ * Reads the part until it finds some sound. Without any, Media3 would wait for it in vain. False only when everything has
+ * been read, because the new video is then saved without sound.
+ */
+@OptIn(UnstableApi::class)
+internal suspend fun Context.hasSound(video: Uri, trim: Trim): Boolean {
+    val extractor = MediaExtractorCompat(this)
+    return try {
+        extractor.setDataSource(this, video, null)
+        val sounds = (0 until extractor.trackCount).filterTo(mutableSetOf()) { extractor.getTrackFormat(it).isA("audio/") }
+        // The images are read too, only to stop soon when the user cancels.
+        for (track in 0 until extractor.trackCount) extractor.selectTrack(track)
+        extractor.seekTo(trim.startMs * 1_000, MediaExtractorCompat.SEEK_TO_PREVIOUS_SYNC)
+        val first = mutableMapOf<Int, Long>()
+        while (sounds.isNotEmpty() && extractor.sampleTrackIndex >= 0) {
+            currentCoroutineContext().ensureActive()
+            val (track, time) = extractor.sampleTrackIndex to extractor.sampleTime
+            if (track in sounds) {
+                if (time >= trim.endMs * 1_000) sounds -= track
+                else if (time >= trim.startMs * 1_000 && time - first.getOrPut(track) { time } >= LEAST_SOUND_US) return true
+            }
+            if (!extractor.advance()) break
+        }
+        false
+    } catch (_: IOException) {
+        true
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: RuntimeException) {
+        true
     } finally {
         extractor.release()
     }
@@ -185,6 +232,7 @@ private fun MediaExtractorCompat.rangeMs(track: Int, endUs: Long): LongRange? {
         if (sampleTrackIndex < 0) return null
         val first = sampleTime
         seekTo(endUs, MediaExtractorCompat.SEEK_TO_PREVIOUS_SYNC)
+        if (sampleTrackIndex < 0) return null
         var last = first
         var samples = 0
         while (sampleTrackIndex >= 0) {

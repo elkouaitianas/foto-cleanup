@@ -55,8 +55,11 @@ internal interface ExportTools {
 
     fun freeBytes(): Long
 
+    /** False only after reading the whole part without finding any sound. In doubt there is some. */
+    suspend fun hasSound(request: ExportRequest): Boolean
+
     /** Writes the private file. Fails with an [IOException]. */
-    suspend fun encode(request: ExportRequest, onProgress: (Int) -> Unit)
+    suspend fun encode(request: ExportRequest, withSound: Boolean, onProgress: (Int) -> Unit)
 
     /** The private file, or null when it is not a video. */
     suspend fun result(): VideoInfo?
@@ -130,11 +133,12 @@ internal class VideoExports(
             // The private file and the new one exist together for a moment.
             val needed = (request.info.estimate(request.trim, request.quality) ?: 0) * 2 * MARGIN
             if (tools.freeBytes() < needed + SPARE_BYTES) return ExportState.Failed(ExportProblem.NO_SPACE)
-            tools.encode(request) { percent ->
+            val withSound = tools.hasSound(request)
+            tools.encode(request, withSound) { percent ->
                 if (state.value is ExportState.Running) mutable.value = ExportState.Running(request, percent.coerceIn(0, 100))
             }
             val result = tools.result()
-            if (result == null || !request.isMetBy(result)) return ExportState.Failed(ExportProblem.WRONG_RESULT)
+            if (result == null || !request.isMetBy(result, withSound && request.info.hasAudio)) return ExportState.Failed(ExportProblem.WRONG_RESULT)
             // The original can change while it is read.
             if (!isSame(request)) return ExportState.Failed(ExportProblem.SOURCE_CHANGED)
             // A new video that is already in the gallery is told as saved, even if the user cancels at that moment.
@@ -170,12 +174,12 @@ internal class VideoExports(
 }
 
 /** Length and size as they were asked. Encoders may only round the sides, never choose a smaller video. */
-internal fun ExportRequest.isMetBy(result: VideoInfo): Boolean {
+internal fun ExportRequest.isMetBy(result: VideoInfo, withSound: Boolean): Boolean {
     val (width, height) = info.sides(quality)
     val sameShape = abs(result.width.toDouble() / result.height - width.toDouble() / height) < 0.03
     return abs(result.durationMs - trim.lengthMs) <= max(500, trim.lengthMs / 100) && sameShape &&
         abs(result.width - width) <= rounding(width) && abs(result.height - height) <= rounding(height) &&
-        (result.hasAudio || !info.hasSound(trim))
+        (result.hasAudio || !withSound)
 }
 
 /** Encoders like multiples of 16. For a small video that would hide a real loss. */

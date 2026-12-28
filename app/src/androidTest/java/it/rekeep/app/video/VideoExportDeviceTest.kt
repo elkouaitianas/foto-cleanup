@@ -135,7 +135,7 @@ class VideoExportDeviceTest {
     @Test
     fun aPartAfterTheSoundIsSaved() {
         use("synthetic-short-sound.mp4")
-        assertTrue("$info", info.hasAudio && !info.hasSound(Trim(2_000, 4_000)))
+        assertTrue("$info", info.hasAudio)
         val silent = export(Trim(2_000, 4_000), Quality.ORIGINAL)
         assertFalse("$silent", silent.info.hasAudio)
         assertEquals(listOf(Color.BLUE, Color.WHITE), listOf(500L, 1_500L).map(silent::colour))
@@ -147,9 +147,31 @@ class VideoExportDeviceTest {
     @Test
     fun aSoundThatBeginsLateIsKept() {
         use("synthetic-late-sound.mp4")
-        assertTrue("$info", info.hasSound(Trim(2_500, 4_000)) && !info.hasSound(Trim(0, 1_500)))
         val new = export(Trim(2_500, 4_000), Quality.ORIGINAL)
-        assertTrue("$new", new.info.hasAudio && new.info.hasSound(new.info.whole))
+        assertTrue("$new", new.info.hasAudio)
+        context.contentResolver.delete(new.uri, null, null)
+        assertFalse(export(Trim(0, 1_500), Quality.ORIGINAL).info.hasAudio)
+    }
+
+    /** Sound up to 1 s and from 2.2 to 2.9 s. In this kind of file the last place to look from is after all of it. */
+    @Test
+    fun aSoundWithAPauseIsKept() {
+        use("synthetic-broken-sound.mkv")
+        for ((part, sound) in listOf(Trim(0, 3_000) to true, Trim(1_100, 2_100) to false, Trim(2_000, 4_000) to true)) {
+            val new = export(part, Quality.ORIGINAL)
+            assertEquals("$part $new", sound, new.info.hasAudio)
+            context.contentResolver.delete(new.uri, null, null)
+        }
+    }
+
+    /** Media3 saves this kind of file, but cannot describe its tracks. */
+    @Test
+    fun aTelevisionRecordingIsCopied() {
+        use("synthetic-stream.ts")
+        assertTrue("$info", info.copiesImages)
+        val new = export(Trim(0, 2_000), Quality.ORIGINAL)
+        assertTrue("$new", new.info.hasAudio)
+        assertEquals("$new", 320 to 240, new.info.width to new.info.height)
     }
 
     /** These images are copied, not encoded, so this does not depend on the encoders of the device. */

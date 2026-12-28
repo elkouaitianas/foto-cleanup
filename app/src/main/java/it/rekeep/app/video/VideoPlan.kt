@@ -22,8 +22,6 @@ data class VideoInfo(
     val copiesImages: Boolean = true,
     /** From the first image to the last one, in the file that is saved. Null when it is not known. */
     val images: LongRange? = null,
-    /** From the first sound to the last one, in the same way. Null when it is not known. */
-    val sound: LongRange? = null,
 ) {
     val whole get() = Trim(0, durationMs)
 
@@ -38,10 +36,6 @@ data class Trim(val startMs: Long, val endMs: Long) {
 
 /** False when only sounds are left, before the first image or after the last one. There is no video to save then. */
 fun VideoInfo.hasImages(trim: Trim) = images == null || (trim.startMs <= images.last && trim.endMs > images.first)
-
-/** False also when the sound ends before the part, or begins after it. Media3 would wait for it in vain. */
-fun VideoInfo.hasSound(trim: Trim) = hasAudio &&
-    (sound == null || (trim.startMs < sound.last - LEAST_SOUND_MS && trim.endMs > sound.first + LEAST_SOUND_MS))
 
 enum class Edge { START, END }
 
@@ -86,7 +80,6 @@ internal fun VideoInfo.bitrate(quality: Quality): Long =
     if ((frameRate ?: 0f) > FAST_FRAMES) quality.bitsPerSecond * 3 / 2 else quality.bitsPerSecond
 
 private const val SHORTEST_MS = 1_000L
-private const val LEAST_SOUND_MS = 100L
 internal const val AUDIO_BITS = 128_000L
 private const val FAST_FRAMES = 45f
 
