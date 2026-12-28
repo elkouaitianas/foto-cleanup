@@ -1932,7 +1932,8 @@
     "role": "media_worker",
     "milestone": "M4",
     "deps": [
-      "T-703"
+      "T-703",
+      "T-704"
     ]
   },
   {
@@ -2888,5 +2889,30 @@
       }
     ],
     "rejections": 2
+  },
+  {
+    "id": "T-704",
+    "title": "Nuovi video con la risoluzione promessa",
+    "role": "video_worker",
+    "milestone": "M7",
+    "deps": [
+      "T-702"
+    ],
+    "status": "TODO",
+    "owner": null,
+    "developer": null,
+    "reviewer": null,
+    "completedBy": null,
+    "integratedBy": null,
+    "rounds": 0,
+    "updatedAt": null,
+    "issue": null,
+    "branch": null,
+    "commit": null,
+    "pr": null,
+    "checkpoint": null,
+    "reason": null,
+    "review": null,
+    "history": []
   }
 ]
