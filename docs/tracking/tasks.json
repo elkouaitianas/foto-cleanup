@@ -1801,12 +1801,12 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-28T08:27:19.945Z",
+    "updatedAt": "2026-12-28T08:38:00.285Z",
     "issue": 39,
     "branch": "claude/t-703-verifica-m7",
     "commit": null,
     "pr": null,
-    "checkpoint": "Esito preliminare scritto, confronto con i verbali, ultime prove da interfaccia",
+    "checkpoint": "Verbale scritto, ultimo controllo prima della pubblicazione",
     "reason": null,
     "review": null,
     "history": [
@@ -1880,6 +1880,14 @@
         "from": "IN_PROGRESS",
         "to": "IN_PROGRESS",
         "checkpoint": "Esito preliminare scritto, confronto con i verbali, ultime prove da interfaccia"
+      },
+      {
+        "at": "2026-12-28T08:38:00.285Z",
+        "agent": "claude-703-r",
+        "command": "heartbeat",
+        "from": "IN_PROGRESS",
+        "to": "IN_PROGRESS",
+        "checkpoint": "Verbale scritto, ultimo controllo prima della pubblicazione"
       }
     ],
     "status": "IN_PROGRESS",
