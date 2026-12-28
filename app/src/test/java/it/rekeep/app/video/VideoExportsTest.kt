@@ -170,7 +170,7 @@ class VideoExportsTest {
         )) assertFalse("$bad", request.isMetBy(bad))
         // A small video is allowed less rounding.
         val small = request.copy(info = info.copy(width = 32, height = 32), quality = Quality.ORIGINAL)
-        assertTrue(small.isMetBy(good.copy(width = 32, height = 30)))
+        assertTrue(small.isMetBy(good.copy(width = 30, height = 30)))
         assertFalse(small.isMetBy(good.copy(width = 16, height = 16)))
         val silent = request.copy(info = info.copy(hasAudio = false))
         assertTrue(silent.isMetBy(good.copy(hasAudio = false)))
