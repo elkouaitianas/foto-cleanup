@@ -78,7 +78,7 @@ class DiagnosticsTest {
     }
 
     @Test
-    fun installedPackageRequestsOnlyTheApprovedReadPermissions() {
+    fun installedPackageRequestsOnlyTheApprovedPermissions() {
         val activity = compose.activity
         val requested = activity.packageManager
             .getPackageInfo(activity.packageName, PackageManager.GET_PERMISSIONS)
@@ -91,6 +91,12 @@ class DiagnosticsTest {
             add(permission.READ_MEDIA_VIDEO)
             add(permission.READ_MEDIA_VISUAL_USER_SELECTED)
             add(permission.ACCESS_MEDIA_LOCATION)
+            // Saving a new video, while another app is on screen.
+            add(permission.FOREGROUND_SERVICE)
+            add(permission.FOREGROUND_SERVICE_DATA_SYNC)
+            add(permission.FOREGROUND_SERVICE_MEDIA_PROCESSING)
+            add(permission.POST_NOTIFICATIONS)
+            if (Build.VERSION.SDK_INT <= 28) add(permission.WRITE_EXTERNAL_STORAGE)
             if (Build.VERSION.SDK_INT <= 32) add(permission.READ_EXTERNAL_STORAGE)
         }
 

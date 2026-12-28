@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -57,7 +58,9 @@ class VideoExportService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val exports = Exports.of(this)
         try {
-            ServiceCompat.startForeground(this, NOTIFICATION, notification(null), type())
+            // Not with ServiceCompat, which does not know the type of Android 15 and would leave the service without one.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) startForeground(NOTIFICATION, notification(null), type())
+            else startForeground(NOTIFICATION, notification(null))
         } catch (_: RuntimeException) {
             exports.stop()
             stopSelf()
@@ -95,11 +98,10 @@ class VideoExportService : Service() {
         super.onDestroy()
     }
 
-    private fun type() = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-        else -> 0
-    }
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun type() =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
+        else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
 
     private fun notification(percent: Int?): Notification {
         getSystemService(NotificationManager::class.java).createNotificationChannel(

@@ -1,5 +1,6 @@
 package it.rekeep.app.video
 
+import android.app.ActivityManager
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Intent
@@ -9,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -50,9 +52,9 @@ class VideoExportDeviceTest {
     @Before
     fun prepareTheSyntheticVideo() {
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
-            instrumentation.uiAutomation.grantRuntimePermission(
-                context.packageName, android.Manifest.permission.WRITE_EXTERNAL_STORAGE,
-            )
+            for (permission in listOf(
+                android.Manifest.permission.READ_EXTERNAL_STORAGE, android.Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            )) instrumentation.uiAutomation.grantRuntimePermission(context.packageName, permission)
         }
         before = instrumentation.context.assets.open("synthetic-turned.mp4").readBytes()
         file.writeBytes(before)
@@ -159,8 +161,50 @@ class VideoExportDeviceTest {
         assertEquals(ExportState.Failed(ExportProblem.SOURCE_CHANGED), state)
         instrumentation.waitForIdleSync()
         // A service that does not come to the foreground in time ends the process.
-        Thread.sleep(12_000)
+        SystemClock.sleep(12_000)
         runOnMain { Exports.of(context).dismiss(); activity.finish() }
+    }
+
+    /** As the user does it: a video of the gallery, the service, and a new video next to the original. */
+    @Test
+    fun savesAVideoOfTheGallery() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        val resolver = context.contentResolver
+        val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val original = requireNotNull(resolver.insert(collection, ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, "synthetic-original.mp4")
+            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+            put(MediaStore.Video.Media.IS_PENDING, 1)
+        }))
+        resolver.openOutputStream(original)!!.use { it.write(before) }
+        resolver.update(original, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
+        val modified = resolver.query(original, arrayOf(MediaStore.Video.Media.DATE_MODIFIED), null, null, null)!!
+            .use { it.moveToFirst(); it.getLong(0) }
+        val media = IndexedMedia(
+            MediaStore.VOLUME_EXTERNAL_PRIMARY, ContentUris.parseId(original), MediaKind.VIDEO, before.size.toLong(), modified, 1, "",
+        )
+        val reading = runBlocking { AndroidVideoSource(context).read(media) }
+        assertTrue("$reading", reading is VideoReading.Found)
+
+        val activity = instrumentation.startActivitySync(
+            Intent(context, it.rekeep.app.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        val shared = Exports.of(context)
+        var foreground = false
+        runOnMain { Exports.start(activity, ExportRequest(media, (reading as VideoReading.Found).info, Trim(1_000, 4_000), Quality.ORIGINAL)) }
+        val end = SystemClock.uptimeMillis() + TIMEOUT
+        while (shared.state.value is ExportState.Running && SystemClock.uptimeMillis() < end) {
+            @Suppress("DEPRECATION")
+            val services = context.getSystemService(ActivityManager::class.java).getRunningServices(10)
+            foreground = foreground || services.any { it.service.className == VideoExportService::class.java.name && it.foreground }
+            SystemClock.sleep(20)
+        }
+        assertTrue("${shared.state.value}", shared.state.value is ExportState.Done)
+        assertTrue("Never in the foreground", foreground)
+        val new = New((videos() - gallery).single { ContentUris.parseId(it) != ContentUris.parseId(original) })
+        assertTrue("$new", abs(new.info.durationMs - 3_000) < 300)
+        assertArrayEquals(before, resolver.openInputStream(original)!!.use { it.readBytes() })
+        runOnMain { shared.dismiss(); activity.finish() }
     }
 
     private fun export(trim: Trim, quality: Quality): New {
