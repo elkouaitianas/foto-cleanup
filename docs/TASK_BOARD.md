@@ -1,6 +1,6 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2026-12-28 23:17 UTC · **25/39 integrati** · 0 disponibili · 0 inattivi
+Aggiornamento del 2026-12-28 23:35 UTC · **25/39 integrati** · 0 disponibili · 0 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
@@ -74,7 +74,7 @@ Nessun task disponibile.
 | [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | claude-303-r | claude-303-r | codex-pm | 1 | 0 | claude-303-r | codex-pm | — | 2026-12-27 12:33 |
 | [T-701](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-701.md) | claude-701-a | claude-701-a | claude-701-r | 4 | 2 | claude-701-a | codex-pm | [#36](https://github.com/elkouaitianas/foto-cleanup/pull/36) | 2026-12-28 01:38 |
 | [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | claude-702-a | claude-702-a | claude-702-r | 2 | 1 | claude-702-a | codex-pm | [#38](https://github.com/elkouaitianas/foto-cleanup/pull/38) | 2026-12-28 06:52 |
-| [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md) | claude-703-r → claude-703-b | claude-703-b | — | — | 0 | — | — | — | 2026-12-28 23:17 |
+| [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md) | claude-703-r → claude-703-b | claude-703-b | — | — | 0 | — | — | — | 2026-12-28 23:35 |
 | [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | claude-108-a → claude-108-b | claude-108-b | claude-review-108-a | 1 | 0 | claude-108-b | codex-pm | [#13](https://github.com/elkouaitianas/foto-cleanup/pull/13) | 2026-12-24 14:34 |
 | [T-109](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-109.md) | claude-109-a | claude-109-a | claude-review-109-a | 1 | 0 | claude-109-a | codex-pm | [#16](https://github.com/elkouaitianas/foto-cleanup/pull/16) | 2026-12-25 12:12 |
 | [T-110](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-110.md) | claude-110-a | claude-110-a | claude-110-r | 2 | 1 | claude-110-a | codex-pm | [#18](https://github.com/elkouaitianas/foto-cleanup/pull/18) | 2026-12-26 09:54 |
@@ -106,7 +106,7 @@ Nessun task disponibile.
 | [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | claude/t-303-verifica-m3 | Prove locali superate; percorso completo, sequenze casuali e prove mirate in corso | — |
 | [T-701](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-701.md) | claude/gallant-wright-vhiq9r | — | — |
 | [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | claude/gallant-wright-vhiq9r | — | — |
-| [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md) | claude/t-703-verifica-m7-r2 | Trovato difetto sui TS con Android 15, percorso da interfaccia in corso | — |
+| [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md) | claude/t-703-verifica-m7-r2 | TS intermittente confermato, cestino e annullamento da interfaccia in corso | — |
 | [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | claude/gallant-wright-vhiq9r | PASS r1 di claude-review-108-a, sessione Claude scelta dall'utente come eccezione. Esito trascritto da claude-108-b su autorizzazione dell'utente. Sei rilievi bassi aperti | — |
 | [T-109](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-109.md) | claude/gallant-wright-vhiq9r | PASS r1 di claude-review-109-a, sessione Claude scelta dall'utente come eccezione. Esito trascritto da claude-109-a su autorizzazione dell'utente. Dieci rilievi non bloccanti aperti | — |
 | [T-110](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-110.md) | claude/gallant-wright-vhiq9r | Corretti D1-D4 di r1, prove locali riuscite. Suite e collaudo in corso | — |
