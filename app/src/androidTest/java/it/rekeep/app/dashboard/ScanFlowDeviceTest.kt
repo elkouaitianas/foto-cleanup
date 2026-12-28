@@ -50,6 +50,9 @@ import it.rekeep.app.review.GRID_TAG
 import it.rekeep.app.review.Previews
 import it.rekeep.app.review.ReviewResult
 import it.rekeep.app.review.ReviewViewModel
+import it.rekeep.app.video.AndroidVideoSource
+import it.rekeep.app.video.VideoInfo
+import it.rekeep.app.video.VideoReading
 import it.rekeep.app.work.COMPLETED_AT
 import it.rekeep.app.work.IndexScanWorker
 import it.rekeep.app.work.IndexScanner
@@ -136,7 +139,8 @@ class ScanFlowDeviceTest {
             compose.waitUntil(TIMEOUT) { state().isFinished }
             if (state() == WorkInfo.State.CANCELLED) {
                 runBlocking { withTimeout(TIMEOUT) { IndexScanWorker.running.withLock { saved = indexedMedia().size } } }
-                break
+                // The pause can also come after the last page was saved. That is not what is tested here.
+                if (saved < photos + videos) break
             }
         }
         assertTrue("Paused with $saved items", saved in 1 until photos + videos)
@@ -382,6 +386,22 @@ class ScanFlowDeviceTest {
             assertEquals(largest.sortedByDescending { it.size }, largest)
             // Items of the same size keep their order, so the list is not simply reversed.
             assertEquals(largest.sortedWith(compareBy({ it.size }, { it.id })), runBlocking { categories.videos(VideoOrder.SMALLEST) }.videos)
+
+            // The editor reads the real files, and only those that are still as they were indexed.
+            val editor = AndroidVideoSource(compose.activity)
+            val before = files()
+            for (video in largest) {
+                assertEquals(
+                    VideoReading.Found(VideoInfo(400, 32, 32, video.size, hasAudio = false, frameRate = 5f)),
+                    runBlocking { editor.read(video) }.let { reading ->
+                        // Not every Android version tells how many images there are in a second.
+                        if (reading is VideoReading.Found) VideoReading.Found(reading.info.copy(frameRate = 5f, lastImageMs = null)) else reading
+                    },
+                )
+                val changed = listOf(video.copy(size = video.size!! + 1), video.copy(dateModified = 1), video.copy(id = Long.MAX_VALUE))
+                for (media in changed) assertEquals(VideoReading.Gone, runBlocking { editor.read(media) })
+            }
+            assertEquals(before, files())
         } finally {
             database.close()
         }

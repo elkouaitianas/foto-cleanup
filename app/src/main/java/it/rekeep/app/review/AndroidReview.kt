@@ -18,6 +18,8 @@ import it.rekeep.app.trash.AndroidTrashSource
 import it.rekeep.app.trash.FileTrashLog
 import it.rekeep.app.trash.Marked
 import it.rekeep.app.trash.TrashSession
+import it.rekeep.app.video.AndroidVideoSource
+import it.rekeep.app.video.VideoSession
 import it.rekeep.app.work.ScanAccess
 import it.rekeep.app.work.ScanCoordinator
 import java.io.File
@@ -35,6 +37,7 @@ import kotlinx.coroutines.withContext
 class ReviewViewModel(app: Application) : AndroidViewModel(app) {
     internal val session = ReviewSession(viewModelScope, IndexReviewSource(app), FileReviewStore(app))
     internal val previews = Previews(app)
+    internal val video = VideoSession(viewModelScope, AndroidVideoSource(app))
     internal val trash = TrashSession(viewModelScope, AndroidTrashSource(app), FileTrashLog(app), object : Marked {
         override suspend fun choices() = session.restored()
         override suspend fun moved(files: Set<MediaKey>) = session.moved(files)

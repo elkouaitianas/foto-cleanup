@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ReKeep</string>
-    <string name="phase">Revisione · M3</string>
+    <string name="phase">Editor video · M7</string>
     <string name="gallery_title">Galleria</string>
     <string name="scope_all">Accesso a tutte le foto e a tutti i video.</string>
     <string name="scope_photos">Accesso alle sole foto.</string>
@@ -280,6 +280,36 @@
     <string name="location_reason">Android nasconde a ReKeep la posizione salvata nei file. Con il tuo permesso ReKeep la usa solo per confrontare i duplicati per intero. Non la salva e non la invia, perché non usa la rete.</string>
     <string name="location_without">Senza permesso il resto dell’app funziona, ma i file che hanno o possono avere una copia non vengono spostati nel cestino.</string>
     <string name="location_ask">Consenti di leggere la posizione</string>
+    <string name="video_edit">Taglia o riduci questo video</string>
+    <string name="video_title">Taglia e riduci</string>
+    <string name="video_reading">Leggo il video…</string>
+    <string name="video_gone">Il video è cambiato o non è più disponibile. Torna indietro e ripeti la ricerca.</string>
+    <string name="video_unreadable">Questo telefono non riesce a leggere il video.</string>
+    <string name="video_no_preview">Questo telefono non riesce a mostrare l’anteprima del video.</string>
+    <string name="video_images">Anteprima del video</string>
+    <string name="video_play">Riproduci la parte scelta</string>
+    <string name="video_pause">Metti in pausa</string>
+    <string name="video_position">Posizione %1$s</string>
+    <string name="video_trim">Parte da tenere</string>
+    <string name="video_part">Da %1$s a %2$s\nDurata %3$s</string>
+    <string name="video_start_here">Inizia da qui</string>
+    <string name="video_end_here">Finisci qui</string>
+    <string name="video_start_earlier">Inizio 1 s prima</string>
+    <string name="video_start_later">Inizio 1 s dopo</string>
+    <string name="video_end_earlier">Fine 1 s prima</string>
+    <string name="video_end_later">Fine 1 s dopo</string>
+    <string name="video_whole">Usa tutto il video</string>
+    <string name="video_quality">Qualità</string>
+    <string name="quality_original">Originale, solo taglio</string>
+    <string name="quality_full_hd">Alta</string>
+    <string name="quality_hd">Media</string>
+    <string name="quality_sd">Bassa</string>
+    <string name="video_estimate">%1$d × %2$d · circa %3$s</string>
+    <string name="video_estimate_hint">Le dimensioni sono stime: quella vera dipende dal contenuto del video.</string>
+    <string name="video_already_small">Per questo video non c’è una qualità più bassa utile: occupa già poco o ha già una risoluzione bassa.</string>
+    <string name="video_silenced">Ora un’altra app usa l’audio, per esempio per una chiamata. Riprova tra poco.</string>
+    <string name="video_original_stays">Il video originale non viene modificato.</string>
+    <string name="video_not_saved_yet">In questa versione puoi provare taglio e qualità. Il salvataggio non è ancora disponibile.</string>
     <string name="build_title">Versione installata</string>
     <string name="build_details">Versione %1$s · Build %2$d</string>
     <string name="build_hint">Dopo un aggiornamento, confronta il numero di build con quello indicato per il rilascio.</string>
