@@ -1527,13 +1527,13 @@
     "integratedBy": null,
     "rounds": 3,
     "rejections": 2,
-    "updatedAt": "2026-12-28T00:58:24.702Z",
+    "updatedAt": "2026-12-28T01:30:56.831Z",
     "issue": 35,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": "16de1c273adfdcb9a9df848b29f142e7005fef63",
+    "commit": "f7c6e4ddfda3dda0939f076336a54b7d692337e1",
     "pr": null,
     "checkpoint": null,
-    "reason": "API 26 rosso nella PR: una prova toccava Riproduci prima che il video fosse pronto. Cambiano solo due prove e il report",
+    "reason": null,
     "review": null,
     "history": [
       {
@@ -1629,9 +1629,17 @@
         "reason": "API 26 rosso nella PR: una prova toccava Riproduci prima che il video fosse pronto. Cambiano solo due prove e il report",
         "to": "IN_PROGRESS",
         "commit": "16de1c273adfdcb9a9df848b29f142e7005fef63"
+      },
+      {
+        "at": "2026-12-28T01:30:56.831Z",
+        "agent": "claude-701-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "f7c6e4ddfda3dda0939f076336a54b7d692337e1"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-701",
     "title": "Editor video locale",
