@@ -107,7 +107,8 @@ class ClipPlayerTest {
         onMain { player.setTrim(Trim(0, 2_500)); player.setSurface(surface) }
         await { ready }
         onMain { player.setTrim(info.whole) }
-        SystemClock.sleep(1_500)
+        // A slow device can tell it late.
+        SystemClock.sleep(4_000)
         assertEquals(info.durationMs, state().positionMs)
         assertFalse(state().playing)
     }

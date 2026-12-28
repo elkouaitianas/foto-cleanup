@@ -249,6 +249,7 @@ class VideoScreenTest {
 
     /** Far from the end, where the video would stop by itself. */
     private fun playForAWhile() {
+        compose.waitUntil(TIMEOUT) { shows(R.string.video_play) }
         tap(R.string.video_play)
         compose.waitUntil(TIMEOUT) { position() > 300 }
     }
