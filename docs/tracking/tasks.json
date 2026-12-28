@@ -1524,10 +1524,10 @@
     "developer": "claude-701-a",
     "reviewer": "claude-701-r",
     "completedBy": "claude-701-a",
-    "integratedBy": null,
+    "integratedBy": "codex-pm",
     "rounds": 4,
     "rejections": 2,
-    "updatedAt": "2026-12-28T01:38:09.960Z",
+    "updatedAt": "2026-12-28T01:38:33.200Z",
     "issue": 35,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "f7c6e4ddfda3dda0939f076336a54b7d692337e1",
@@ -1655,9 +1655,17 @@
         "to": "PR_OPEN",
         "commit": "f7c6e4ddfda3dda0939f076336a54b7d692337e1",
         "pr": 36
+      },
+      {
+        "at": "2026-12-28T01:38:33.200Z",
+        "agent": "codex-pm",
+        "command": "done",
+        "from": "PR_OPEN",
+        "to": "DONE",
+        "commit": "f7c6e4ddfda3dda0939f076336a54b7d692337e1"
       }
     ],
-    "status": "PR_OPEN",
+    "status": "DONE",
     "gated": false,
     "id": "T-701",
     "title": "Editor video locale",
