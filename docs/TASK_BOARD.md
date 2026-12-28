@@ -1,6 +1,6 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2026-12-28 01:30 UTC · **22/37 integrati** · 0 disponibili · 0 inattivi
+Aggiornamento del 2026-12-28 01:38 UTC · **22/37 integrati** · 0 disponibili · 0 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
@@ -28,7 +28,7 @@ Nessun task disponibile.
 | M3 · [T-301](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-301.md) | [#28](https://github.com/elkouaitianas/foto-cleanup/issues/28) | DONE | claude-301-a | [T-203](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-203.md), [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | android&#95;worker · Griglia, revisione e protezioni |
 | M3 · [T-302](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-302.md) | [#30](https://github.com/elkouaitianas/foto-cleanup/issues/30) | DONE | claude-302-a | [T-301](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-301.md) | android&#95;worker · Cestino Android e ripristino |
 | M3 · [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | [#32](https://github.com/elkouaitianas/foto-cleanup/issues/32) | DONE | claude-303-r | [T-302](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-302.md) | reviewer · Verifica revisione M3 |
-| M7 · [T-701](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-701.md) | [#35](https://github.com/elkouaitianas/foto-cleanup/issues/35) | IN_REVIEW | claude-701-a | [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md), [T-304](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-304.md) | video&#95;worker · Editor video locale |
+| M7 · [T-701](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-701.md) | [#35](https://github.com/elkouaitianas/foto-cleanup/issues/35) | APPROVED | claude-701-a | [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md), [T-304](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-304.md) | video&#95;worker · Editor video locale |
 | M7 · [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | — | TODO | — | [T-701](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-701.md) | video&#95;worker · Compressione ed esportazione video |
 | M7 · [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md) | — | TODO | — | [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | reviewer · Verifica editor M7 |
 | M4 · [T-401](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-401.md) | — | TODO · **APPROVAL PENDING** | — | [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md) | media&#95;worker · Raggruppamento foto simili |
@@ -70,7 +70,7 @@ Nessun task disponibile.
 | [T-301](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-301.md) | claude-301-a | claude-301-a | claude-301-r | 4 | 3 | claude-301-a | codex-pm | [#29](https://github.com/elkouaitianas/foto-cleanup/pull/29) | 2026-12-27 09:13 |
 | [T-302](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-302.md) | claude-302-a | claude-302-a | claude-302-r | 2 | 1 | claude-302-a | codex-pm | [#31](https://github.com/elkouaitianas/foto-cleanup/pull/31) | 2026-12-27 12:09 |
 | [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | claude-303-r | claude-303-r | codex-pm | 1 | 0 | claude-303-r | codex-pm | — | 2026-12-27 12:33 |
-| [T-701](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-701.md) | claude-701-a | claude-701-a | — | 3 | 2 | — | — | — | 2026-12-28 01:30 |
+| [T-701](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-701.md) | claude-701-a | claude-701-a | claude-701-r | 4 | 2 | claude-701-a | — | — | 2026-12-28 01:38 |
 | [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | — | — | — | — | 0 | — | — | — | 2026-12-27 18:11 |
 | [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md) | — | — | — | — | 0 | — | — | — | 2026-12-27 18:11 |
 | [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | claude-108-a → claude-108-b | claude-108-b | claude-review-108-a | 1 | 0 | claude-108-b | codex-pm | [#13](https://github.com/elkouaitianas/foto-cleanup/pull/13) | 2026-12-24 14:34 |
@@ -139,7 +139,8 @@ Nessun task disponibile.
 | claude-303-r | 0 | 1 | 0 | 1 | 0 |
 | claude-304-a | 0 | 1 | 0 | 1 | 0 |
 | claude-304-r | 0 | 0 | 1 | 0 | 0 |
-| claude-701-a | 1 | 1 | 0 | 0 | 0 |
+| claude-701-a | 1 | 1 | 0 | 1 | 0 |
+| claude-701-r | 0 | 0 | 1 | 0 | 0 |
 | claude-review-105-b | 0 | 0 | 1 | 0 | 0 |
 | claude-review-106-a | 0 | 0 | 1 | 0 | 0 |
 | claude-review-108-a | 0 | 0 | 1 | 0 | 0 |
