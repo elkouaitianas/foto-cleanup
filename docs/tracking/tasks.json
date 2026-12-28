@@ -1801,12 +1801,12 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-28T22:48:17.113Z",
+    "updatedAt": "2026-12-28T23:17:46.937Z",
     "issue": 39,
     "branch": "claude/t-703-verifica-m7-r2",
     "commit": "6dcbadad10fc2779554c86828e63b34c4354617e",
     "pr": null,
-    "checkpoint": "Sonde su API 30 e 35 in corso",
+    "checkpoint": "Trovato difetto sui TS con Android 15, percorso da interfaccia in corso",
     "reason": null,
     "review": null,
     "history": [
@@ -1952,6 +1952,15 @@
         "to": "IN_PROGRESS",
         "commit": "6dcbadad10fc2779554c86828e63b34c4354617e",
         "checkpoint": "Sonde su API 30 e 35 in corso"
+      },
+      {
+        "at": "2026-12-28T23:17:46.937Z",
+        "agent": "claude-703-b",
+        "command": "heartbeat",
+        "from": "IN_PROGRESS",
+        "to": "IN_PROGRESS",
+        "commit": "6dcbadad10fc2779554c86828e63b34c4354617e",
+        "checkpoint": "Trovato difetto sui TS con Android 15, percorso da interfaccia in corso"
       }
     ],
     "status": "IN_PROGRESS",
