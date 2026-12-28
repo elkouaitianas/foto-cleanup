@@ -1,6 +1,6 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2026-12-28 02:17 UTC · **23/37 integrati** · 0 disponibili · 0 inattivi
+Aggiornamento del 2026-12-28 03:29 UTC · **23/37 integrati** · 0 disponibili · 0 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
@@ -71,7 +71,7 @@ Nessun task disponibile.
 | [T-302](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-302.md) | claude-302-a | claude-302-a | claude-302-r | 2 | 1 | claude-302-a | codex-pm | [#31](https://github.com/elkouaitianas/foto-cleanup/pull/31) | 2026-12-27 12:09 |
 | [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | claude-303-r | claude-303-r | codex-pm | 1 | 0 | claude-303-r | codex-pm | — | 2026-12-27 12:33 |
 | [T-701](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-701.md) | claude-701-a | claude-701-a | claude-701-r | 4 | 2 | claude-701-a | codex-pm | [#36](https://github.com/elkouaitianas/foto-cleanup/pull/36) | 2026-12-28 01:38 |
-| [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | claude-702-a | claude-702-a | — | — | 0 | — | — | — | 2026-12-28 02:17 |
+| [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | claude-702-a | claude-702-a | — | — | 0 | — | — | — | 2026-12-28 03:29 |
 | [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md) | — | — | — | — | 0 | — | — | — | 2026-12-27 18:11 |
 | [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | claude-108-a → claude-108-b | claude-108-b | claude-review-108-a | 1 | 0 | claude-108-b | codex-pm | [#13](https://github.com/elkouaitianas/foto-cleanup/pull/13) | 2026-12-24 14:34 |
 | [T-109](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-109.md) | claude-109-a | claude-109-a | claude-review-109-a | 1 | 0 | claude-109-a | codex-pm | [#16](https://github.com/elkouaitianas/foto-cleanup/pull/16) | 2026-12-25 12:12 |
