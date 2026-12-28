@@ -1,11 +1,14 @@
 package it.rekeep.app.categories
 
-import it.rekeep.app.index.IndexedMedia
 import it.rekeep.app.media.MediaReadException
+import it.rekeep.app.media.MediaScope
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
+
+internal data class FileId(val scope: MediaScope, val id: Long)
 
 /**
  * Reads files on threads that can be left behind. A call to the provider cannot be interrupted, and on
@@ -17,7 +20,7 @@ internal class FileReads(private val limitMs: Long = 10_000) {
 
     /** What a read is doing now. */
     class Progress(val left: ByteArray, val right: ByteArray) {
-        @Volatile var item: IndexedMedia? = null
+        @Volatile var file: FileId? = null
             private set
         @Volatile var steps = 0
             private set
@@ -25,24 +28,25 @@ internal class FileReads(private val limitMs: Long = 10_000) {
         @Volatile var isStuck = false
 
         /** Call it before each blocking call. Fails once nobody waits for this read. */
-        fun next(item: IndexedMedia) {
+        fun next(file: FileId) {
             if (isLeft) throw LeftBehind()
-            this.item = item
+            this.file = file
             // Only the thread that reads writes it.
             steps++
         }
     }
 
     /** One file did not answer in time. */
-    class Stuck(val item: IndexedMedia) : Exception()
+    class Stuck(val file: FileId) : Exception()
 
     private class LeftBehind : Exception()
 
     /**
-     * Fails with [Stuck] after [limitMs] without a step, and with a [MediaReadException] when it is not one
-     * file but the provider that does not answer. Cancelling it does not wait for the read.
+     * Reads these [files]. Fails with [Stuck] after [limitMs] without a step, and with a [MediaReadException]
+     * when it is not one file but the provider that does not answer. Cancelling it does not wait for the read.
      */
-    suspend fun <T> read(block: (Progress) -> T): T {
+    suspend fun <T> read(vararg files: FileId, block: (Progress) -> T): T {
+        files.forEach { awaitEarlier(it) }
         val progress = buffers.let { (left, right) -> Progress(left, right) }
         val result = CompletableDeferred<Result<T>>()
         running += progress
@@ -73,26 +77,40 @@ internal class FileReads(private val limitMs: Long = 10_000) {
             }
         }
         progress.isStuck = true
-        // Each one also keeps a thread of the provider busy, and it has few for the whole phone.
-        val item = progress.item
-        if (item == null || ++inARow >= MOST_IN_A_ROW || running.count { it.isLeft } >= MOST_LEFT) {
-            throw MediaReadException.ProviderFailed(IllegalStateException("The media provider does not answer"))
-        }
-        throw Stuck(item)
+        giveUp(progress.file)
     }
 
-    /** An earlier read of this file has not ended yet, so another one would only wait as well. */
-    fun isStuck(item: IndexedMedia) = running.any { read ->
-        read.isStuck && read.item?.let { it.id == item.id && it.kind == item.kind && it.volume == item.volume } == true
+    /**
+     * A cancelled read of the same file that has not ended yet. Another one would only wait as well, and take
+     * one more thread of the provider.
+     */
+    private suspend fun awaitEarlier(file: FileId) {
+        fun earlier() = running.filter { it.isLeft && it.file == file }
+        if (earlier().any { it.isStuck }) throw Stuck(file)
+        repeat(WAITS) {
+            if (earlier().isEmpty()) return
+            delay(limitMs / WAITS)
+        }
+        val left = earlier().ifEmpty { return }
+        left.forEach { it.isStuck = true }
+        giveUp(file)
+    }
+
+    private fun giveUp(file: FileId?): Nothing {
+        // Each one also keeps a thread of the provider busy, and it has few for the whole phone.
+        if (file == null || ++inARow >= MOST_IN_A_ROW || running.count { it.isLeft } >= MOST_LEFT) {
+            throw MediaReadException.ProviderFailed(IllegalStateException("The media provider does not answer"))
+        }
+        throw Stuck(file)
     }
 
     private fun newBuffers() = ByteArray(BLOCK_SIZE) to ByteArray(BLOCK_SIZE)
 
     companion object {
         const val BLOCK_SIZE = 64 * 1024
+        const val MOST_IN_A_ROW = 3
+        const val MOST_LEFT = 8
         private const val WAITS = 10
-        private const val MOST_IN_A_ROW = 3
-        private const val MOST_LEFT = 8
 
         // For the whole app, because what is left behind outlives a search.
         private val running: MutableSet<Progress> = ConcurrentHashMap.newKeySet()

@@ -216,27 +216,21 @@ internal class DuplicateFinder(
         }
 
         private suspend fun <T> read(vararg items: IndexedMedia, block: (FileReads.Progress) -> T): T {
-            for (item in items) {
-                currentCoroutineContext().ensureActive()
-                checkAccess()
-                if (!current.isShown(item)) throw Lost(item, Loss.CHANGED)
-                if (reads.isStuck(item)) throw Lost(item, Loss.UNREADABLE)
-            }
+            currentCoroutineContext().ensureActive()
             return try {
-                reads.read(block)
+                reads.read(*Array(items.size) { items[it].file() }, block = block)
             } catch (failure: FileReads.Stuck) {
-                throw Lost(failure.item, Loss.UNREADABLE, failure)
+                throw Lost(items.first { it.file() == failure.file }, Loss.UNREADABLE, failure)
             }
         }
 
         private fun FileReads.Progress.open(item: IndexedMedia): Opened {
-            next(item)
-            checkAccess()
-            return Opened(item, this, reading(item) { content.open(item.scope(), item.id) })
-        }
-
-        private fun checkAccess() {
+            next(item.file())
+            // Just before, because opening the one it is compared with can take long.
             if (access() != grants) throw MediaReadException.AccessChanged()
+            if (!current.isShown(item)) throw Lost(item, Loss.CHANGED)
+            next(item.file())
+            return Opened(item, this, reading(item) { content.open(item.scope(), item.id) })
         }
 
         private inline fun <T> readable(read: () -> T): T? = try {
@@ -263,7 +257,7 @@ internal class DuplicateFinder(
         fun fill(block: ByteArray): Int {
             var count = 0
             while (count < block.size) {
-                progress.next(item)
+                progress.next(item.file())
                 val read = reading(item) { stream.read(block, count, block.size - count) }
                 if (read < 0) break
                 count += read
@@ -285,6 +279,8 @@ internal class DuplicateFinder(
     }
 
     private companion object {
+        fun IndexedMedia.file() = FileId(scope(), id)
+
         /** The provider runs in another process, and can also fail with runtime exceptions. */
         inline fun <T> reading(item: IndexedMedia, read: () -> T): T = try {
             read()

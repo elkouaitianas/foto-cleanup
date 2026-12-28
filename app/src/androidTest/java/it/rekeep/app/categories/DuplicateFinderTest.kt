@@ -559,6 +559,8 @@ class DuplicateFinderTest {
         gallery.afterRead = { count ->
             read += count
             if (read > 1_000_000) job.cancel()
+            // The cancellation comes from another thread.
+            Thread.sleep(5)
         }
         job.join()
         assertTrue(job.isCancelled)
@@ -615,6 +617,16 @@ class DuplicateFinderTest {
         }
         assertEquals(3, gallery.opened.size)
         awaitClosed()
+    }
+
+    /** Opening the first file can take long. */
+    @Test
+    fun doesNotOpenWhatLeftWhileTheOtherOneOpened() = runBlocking {
+        gallery.photos(1L to bytes(300), 2L to bytes(300))
+        scan()
+        gallery.beforeOpen = { if (gallery.opened.size == 2) gallery.hidden = setOf(2) }
+        assertReport(emptyList(), changed = 1)
+        assertEquals(listOf(1L, 2L, 1L), gallery.opened)
     }
 
     @Test

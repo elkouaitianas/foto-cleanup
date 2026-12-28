@@ -60,7 +60,7 @@
     <string name="review_again">Cerca di nuovo</string>
     <string name="review_issue_access">L’accesso a foto e video è cambiato durante il controllo. Riprova. Se non basta, ripeti la scansione dalla schermata iniziale.</string>
     <string name="review_issue_volume">La memoria del dispositivo è cambiata durante il controllo. Riprova.</string>
-    <string name="review_issue_source">Non è stato possibile leggere la galleria. Riprova.</string>
+    <string name="review_issue_source">Non è stato possibile leggere la galleria. Riprova. Se succede ancora, riavvia il telefono.</string>
     <string name="review_empty">Nessun elemento trovato</string>
     <string name="review_incomplete">Risultato incompleto</string>
     <string name="review_about">Come leggere il risultato</string>
