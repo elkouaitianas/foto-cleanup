@@ -1522,19 +1522,19 @@
   {
     "owner": "claude-701-a",
     "developer": "claude-701-a",
-    "reviewer": "claude-701-r",
-    "completedBy": "claude-701-a",
+    "reviewer": null,
+    "completedBy": null,
     "integratedBy": null,
     "rounds": 3,
     "rejections": 2,
-    "updatedAt": "2026-12-28T00:44:37.951Z",
+    "updatedAt": "2026-12-28T00:58:24.702Z",
     "issue": 35,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "16de1c273adfdcb9a9df848b29f142e7005fef63",
-    "pr": 36,
+    "pr": null,
     "checkpoint": null,
-    "reason": null,
-    "review": "docs/reviews/T-701-r3.md",
+    "reason": "API 26 rosso nella PR: una prova toccava Riproduci prima che il video fosse pronto. Cambiano solo due prove e il report",
+    "review": null,
     "history": [
       {
         "at": "2026-12-27T18:11:39.466Z",
@@ -1620,9 +1620,18 @@
         "to": "PR_OPEN",
         "commit": "16de1c273adfdcb9a9df848b29f142e7005fef63",
         "pr": 36
+      },
+      {
+        "at": "2026-12-28T00:58:24.702Z",
+        "agent": "claude-701-a",
+        "command": "rework",
+        "from": "PR_OPEN",
+        "reason": "API 26 rosso nella PR: una prova toccava Riproduci prima che il video fosse pronto. Cambiano solo due prove e il report",
+        "to": "IN_PROGRESS",
+        "commit": "16de1c273adfdcb9a9df848b29f142e7005fef63"
       }
     ],
-    "status": "PR_OPEN",
+    "status": "IN_PROGRESS",
     "gated": false,
     "id": "T-701",
     "title": "Editor video locale",
