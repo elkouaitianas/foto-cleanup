@@ -2898,18 +2898,18 @@
     "deps": [
       "T-702"
     ],
-    "status": "APPROVED",
+    "status": "PR_OPEN",
     "owner": "claude-704-a",
     "developer": "claude-704-a",
     "reviewer": "claude-704-r5",
     "completedBy": "claude-704-a",
     "integratedBy": null,
     "rounds": 5,
-    "updatedAt": "2026-12-28T15:27:29.254Z",
+    "updatedAt": "2026-12-28T15:27:43.989Z",
     "issue": 40,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "0ec92708fba14600d7e52c377a1ad18c5b441b67",
-    "pr": null,
+    "pr": 41,
     "checkpoint": null,
     "reason": null,
     "review": "docs/reviews/T-704-r5.md",
@@ -3017,6 +3017,15 @@
         "to": "APPROVED",
         "commit": "0ec92708fba14600d7e52c377a1ad18c5b441b67",
         "review": "docs/reviews/T-704-r5.md"
+      },
+      {
+        "at": "2026-12-28T15:27:43.989Z",
+        "agent": "claude-704-a",
+        "command": "pr",
+        "from": "APPROVED",
+        "to": "PR_OPEN",
+        "commit": "0ec92708fba14600d7e52c377a1ad18c5b441b67",
+        "pr": 41
       }
     ],
     "rejections": 4
