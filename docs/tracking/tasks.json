@@ -3085,17 +3085,17 @@
     "deps": [
       "T-204"
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "owner": "claude-205-a",
     "developer": "claude-205-a",
     "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 0,
-    "updatedAt": "2026-12-28T21:40:23.368Z",
+    "updatedAt": "2026-12-28T22:15:20.896Z",
     "issue": 42,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": null,
+    "commit": "394cc6e75c90f148048881a1786645f8452d1932",
     "pr": null,
     "checkpoint": null,
     "reason": null,
@@ -3115,6 +3115,14 @@
         "command": "start",
         "from": "CLAIMED",
         "to": "IN_PROGRESS"
+      },
+      {
+        "at": "2026-12-28T22:15:20.896Z",
+        "agent": "claude-205-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "394cc6e75c90f148048881a1786645f8452d1932"
       }
     ]
   }
