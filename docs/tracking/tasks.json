@@ -1801,12 +1801,12 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-28T23:35:35.225Z",
+    "updatedAt": "2026-12-28T23:49:40.699Z",
     "issue": 39,
     "branch": "claude/t-703-verifica-m7-r2",
     "commit": "6dcbadad10fc2779554c86828e63b34c4354617e",
     "pr": null,
-    "checkpoint": "TS intermittente confermato, cestino e annullamento da interfaccia in corso",
+    "checkpoint": "Video TS salvati illeggibili: conferma su API 30 in corso",
     "reason": null,
     "review": null,
     "history": [
@@ -1970,6 +1970,15 @@
         "to": "IN_PROGRESS",
         "commit": "6dcbadad10fc2779554c86828e63b34c4354617e",
         "checkpoint": "TS intermittente confermato, cestino e annullamento da interfaccia in corso"
+      },
+      {
+        "at": "2026-12-28T23:49:40.699Z",
+        "agent": "claude-703-b",
+        "command": "heartbeat",
+        "from": "IN_PROGRESS",
+        "to": "IN_PROGRESS",
+        "commit": "6dcbadad10fc2779554c86828e63b34c4354617e",
+        "checkpoint": "Video TS salvati illeggibili: conferma su API 30 in corso"
       }
     ],
     "status": "IN_PROGRESS",
