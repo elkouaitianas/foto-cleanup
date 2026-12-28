@@ -2898,21 +2898,21 @@
     "deps": [
       "T-702"
     ],
-    "status": "IN_REVIEW",
+    "status": "IN_PROGRESS",
     "owner": "claude-704-a",
     "developer": "claude-704-a",
-    "reviewer": null,
+    "reviewer": "claude-704-r",
     "completedBy": null,
     "integratedBy": null,
-    "rounds": 0,
-    "updatedAt": "2026-12-28T09:32:34.952Z",
+    "rounds": 1,
+    "updatedAt": "2026-12-28T10:38:45.249Z",
     "issue": 40,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "6077fbddfb3ebafdcd44d1452a73953b9a1eb683",
     "pr": null,
     "checkpoint": null,
-    "reason": null,
-    "review": null,
+    "reason": "B1 audio perso su Android 10, B2 Dolby Vision ricodificato",
+    "review": "docs/reviews/T-704-r1.md",
     "history": [
       {
         "at": "2026-12-28T08:40:04.512Z",
@@ -2936,7 +2936,18 @@
         "from": "IN_PROGRESS",
         "to": "IN_REVIEW",
         "commit": "6077fbddfb3ebafdcd44d1452a73953b9a1eb683"
+      },
+      {
+        "at": "2026-12-28T10:38:45.249Z",
+        "agent": "claude-704-r",
+        "command": "reject",
+        "from": "IN_REVIEW",
+        "reason": "B1 audio perso su Android 10, B2 Dolby Vision ricodificato",
+        "to": "IN_PROGRESS",
+        "commit": "6077fbddfb3ebafdcd44d1452a73953b9a1eb683",
+        "review": "docs/reviews/T-704-r1.md"
       }
-    ]
+    ],
+    "rejections": 1
   }
 ]
