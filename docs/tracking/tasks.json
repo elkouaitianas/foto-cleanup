@@ -3156,21 +3156,21 @@
     "deps": [
       "T-204"
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "owner": "claude-205-a",
     "developer": "claude-205-a",
-    "reviewer": "claude-205-r",
+    "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 1,
-    "updatedAt": "2026-12-29T01:27:11.261Z",
+    "updatedAt": "2026-12-29T01:27:13.542Z",
     "issue": 42,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": "394cc6e75c90f148048881a1786645f8452d1932",
+    "commit": "92683cf2624cf10df1b661fd49fce5c740bb8769",
     "pr": null,
     "checkpoint": null,
-    "reason": "B1 confronto con il cestino senza limite di tempo, B2 secondo file aperto senza ricontrollo",
-    "review": "docs/reviews/T-205-r1.md",
+    "reason": null,
+    "review": null,
     "history": [
       {
         "at": "2026-12-28T21:40:21.391Z",
@@ -3212,6 +3212,14 @@
         "from": "IN_PROGRESS",
         "to": "IN_PROGRESS",
         "commit": "394cc6e75c90f148048881a1786645f8452d1932"
+      },
+      {
+        "at": "2026-12-29T01:27:13.542Z",
+        "agent": "claude-205-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "92683cf2624cf10df1b661fd49fce5c740bb8769"
       }
     ],
     "rejections": 1
