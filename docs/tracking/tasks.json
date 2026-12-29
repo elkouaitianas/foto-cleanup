@@ -1801,10 +1801,10 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-29T00:05:51.168Z",
+    "updatedAt": "2026-12-29T00:07:07.950Z",
     "issue": 39,
     "branch": "claude/t-703-verifica-m7-r2",
-    "commit": "6dcbadad10fc2779554c86828e63b34c4354617e",
+    "commit": "76340d531889bd1cefef33c1f358b135ef32f6a9",
     "pr": null,
     "checkpoint": "Prove finite, scrittura del verbale",
     "reason": null,
@@ -1997,9 +1997,17 @@
         "to": "IN_PROGRESS",
         "commit": "6dcbadad10fc2779554c86828e63b34c4354617e",
         "checkpoint": "Prove finite, scrittura del verbale"
+      },
+      {
+        "at": "2026-12-29T00:07:07.950Z",
+        "agent": "claude-703-b",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "76340d531889bd1cefef33c1f358b135ef32f6a9"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-703",
     "title": "Verifica editor M7",
