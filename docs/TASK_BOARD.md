@@ -50,7 +50,7 @@ Nessun task disponibile.
 | M2 · [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | [#26](https://github.com/elkouaitianas/foto-cleanup/issues/26) | DONE | claude-204-a | [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | media&#95;worker · Risultati M2 completi e aggiornati |
 | M3 · [T-304](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-304.md) | [#33](https://github.com/elkouaitianas/foto-cleanup/issues/33) | DONE | claude-304-a | [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | android&#95;worker · Cestino sicuro nei casi rari e con molti file |
 | M7 · [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md) | [#40](https://github.com/elkouaitianas/foto-cleanup/issues/40) | DONE | claude-704-a | [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | video&#95;worker · Nuovi video con la risoluzione promessa |
-| M2 · [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | [#42](https://github.com/elkouaitianas/foto-cleanup/issues/42) | APPROVED | claude-205-a | [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | media&#95;worker · Ricerca dei duplicati che non si blocca su un file |
+| M2 · [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | [#42](https://github.com/elkouaitianas/foto-cleanup/issues/42) | PR_OPEN | claude-205-a | [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | media&#95;worker · Ricerca dei duplicati che non si blocca su un file |
 
 ## Consegne
 
@@ -82,7 +82,7 @@ Nessun task disponibile.
 | [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | claude-204-a | claude-204-a | claude-204-r | 2 | 1 | claude-204-a | codex-pm | [#27](https://github.com/elkouaitianas/foto-cleanup/pull/27) | 2026-12-26 22:55 |
 | [T-304](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-304.md) | claude-304-a | claude-304-a | claude-304-r | 3 | 2 | claude-304-a | codex-pm | [#34](https://github.com/elkouaitianas/foto-cleanup/pull/34) | 2026-12-27 15:20 |
 | [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md) | claude-704-a | claude-704-a | claude-704-r5 | 5 | 4 | claude-704-a | codex-pm | [#41](https://github.com/elkouaitianas/foto-cleanup/pull/41) | 2026-12-28 21:39 |
-| [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | claude-205-a | claude-205-a | claude-205-r2 | 2 | 1 | claude-205-a | — | — | 2026-12-29 02:08 |
+| [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | claude-205-a | claude-205-a | claude-205-r2 | 2 | 1 | claude-205-a | — | [#43](https://github.com/elkouaitianas/foto-cleanup/pull/43) | 2026-12-29 02:08 |
 
 ## Passaggi di consegne
 
