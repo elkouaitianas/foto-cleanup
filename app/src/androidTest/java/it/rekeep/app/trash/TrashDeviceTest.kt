@@ -87,7 +87,14 @@ class TrashDeviceTest {
     @Test
     fun hiddenLocationsKeepEveryCopy() {
         assertFalse(MediaPermissions.readsLocation(compose.activity))
-        assertEquals(setOf(PHOTOS, VIDEOS, LOCATED), search())
+        val found = search()
+        val unreadable = (model.session.state.value.result as ReviewResult.Ready).leftOut.unreadable
+        if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && unreadable > 0) {
+            // Sometimes Android 10 never finishes to hide a location. Only those photos are left out.
+            assertEquals(setOf(PHOTOS, VIDEOS) to LOCATED.size, found to unreadable)
+        } else {
+            assertEquals(setOf(PHOTOS, VIDEOS, LOCATED), found)
+        }
         val before = files()
         mark("located-a1.jpg", "photo-1.png")
         if (!trash.supported) return unmark()

@@ -11,8 +11,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal data class FileId(val scope: MediaScope, val id: Long)
 
 /**
- * Reads files on threads that can be left behind. A call to the provider cannot be interrupted, and on
- * Android 10 some never end. Not for more than one read at a time.
+ * Reads files on threads that can be left behind, because a call to the provider cannot be interrupted.
+ * On Android 10, without ACCESS_MEDIA_LOCATION, opening a photo with a location sometimes never ends. From then
+ * on the same happens to all the photos with a location, but not to the others. Not for more than one read at a time.
  */
 internal class FileReads(private val limitMs: Long = 10_000) {
     private var buffers = newBuffers()
