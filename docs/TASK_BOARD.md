@@ -1,6 +1,6 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2026-12-28 23:52 UTC · **25/39 integrati** · 0 disponibili · 0 inattivi
+Aggiornamento del 2026-12-29 00:05 UTC · **25/39 integrati** · 0 disponibili · 1 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
@@ -50,7 +50,7 @@ Nessun task disponibile.
 | M2 · [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | [#26](https://github.com/elkouaitianas/foto-cleanup/issues/26) | DONE | claude-204-a | [T-202](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-202.md) | media&#95;worker · Risultati M2 completi e aggiornati |
 | M3 · [T-304](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-304.md) | [#33](https://github.com/elkouaitianas/foto-cleanup/issues/33) | DONE | claude-304-a | [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | android&#95;worker · Cestino sicuro nei casi rari e con molti file |
 | M7 · [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md) | [#40](https://github.com/elkouaitianas/foto-cleanup/issues/40) | DONE | claude-704-a | [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | video&#95;worker · Nuovi video con la risoluzione promessa |
-| M2 · [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | [#42](https://github.com/elkouaitianas/foto-cleanup/issues/42) | IN_PROGRESS | claude-205-a | [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | media&#95;worker · Ricerca dei duplicati che non si blocca su un file |
+| M2 · [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | [#42](https://github.com/elkouaitianas/foto-cleanup/issues/42) | IN_PROGRESS · **STALE** | claude-205-a | [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | media&#95;worker · Ricerca dei duplicati che non si blocca su un file |
 
 ## Consegne
 
@@ -74,7 +74,7 @@ Nessun task disponibile.
 | [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | claude-303-r | claude-303-r | codex-pm | 1 | 0 | claude-303-r | codex-pm | — | 2026-12-27 12:33 |
 | [T-701](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-701.md) | claude-701-a | claude-701-a | claude-701-r | 4 | 2 | claude-701-a | codex-pm | [#36](https://github.com/elkouaitianas/foto-cleanup/pull/36) | 2026-12-28 01:38 |
 | [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | claude-702-a | claude-702-a | claude-702-r | 2 | 1 | claude-702-a | codex-pm | [#38](https://github.com/elkouaitianas/foto-cleanup/pull/38) | 2026-12-28 06:52 |
-| [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md) | claude-703-r → claude-703-b | claude-703-b | — | — | 0 | — | — | — | 2026-12-28 23:52 |
+| [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md) | claude-703-r → claude-703-b | claude-703-b | — | — | 0 | — | — | — | 2026-12-29 00:05 |
 | [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | claude-108-a → claude-108-b | claude-108-b | claude-review-108-a | 1 | 0 | claude-108-b | codex-pm | [#13](https://github.com/elkouaitianas/foto-cleanup/pull/13) | 2026-12-24 14:34 |
 | [T-109](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-109.md) | claude-109-a | claude-109-a | claude-review-109-a | 1 | 0 | claude-109-a | codex-pm | [#16](https://github.com/elkouaitianas/foto-cleanup/pull/16) | 2026-12-25 12:12 |
 | [T-110](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-110.md) | claude-110-a | claude-110-a | claude-110-r | 2 | 1 | claude-110-a | codex-pm | [#18](https://github.com/elkouaitianas/foto-cleanup/pull/18) | 2026-12-26 09:54 |
@@ -106,7 +106,7 @@ Nessun task disponibile.
 | [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | claude/t-303-verifica-m3 | Prove locali superate; percorso completo, sequenze casuali e prove mirate in corso | — |
 | [T-701](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-701.md) | claude/gallant-wright-vhiq9r | — | — |
 | [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | claude/gallant-wright-vhiq9r | — | — |
-| [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md) | claude/t-703-verifica-m7-r2 | Esito preliminare fissato, ultime prove e verbale | — |
+| [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md) | claude/t-703-verifica-m7-r2 | Prove finite, scrittura del verbale | — |
 | [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | claude/gallant-wright-vhiq9r | PASS r1 di claude-review-108-a, sessione Claude scelta dall'utente come eccezione. Esito trascritto da claude-108-b su autorizzazione dell'utente. Sei rilievi bassi aperti | — |
 | [T-109](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-109.md) | claude/gallant-wright-vhiq9r | PASS r1 di claude-review-109-a, sessione Claude scelta dall'utente come eccezione. Esito trascritto da claude-109-a su autorizzazione dell'utente. Dieci rilievi non bloccanti aperti | — |
 | [T-110](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-110.md) | claude/gallant-wright-vhiq9r | Corretti D1-D4 di r1, prove locali riuscite. Suite e collaudo in corso | — |

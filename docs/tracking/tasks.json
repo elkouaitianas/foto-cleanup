@@ -1801,12 +1801,12 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2026-12-28T23:52:21.106Z",
+    "updatedAt": "2026-12-29T00:05:51.168Z",
     "issue": 39,
     "branch": "claude/t-703-verifica-m7-r2",
     "commit": "6dcbadad10fc2779554c86828e63b34c4354617e",
     "pr": null,
-    "checkpoint": "Esito preliminare fissato, ultime prove e verbale",
+    "checkpoint": "Prove finite, scrittura del verbale",
     "reason": null,
     "review": null,
     "history": [
@@ -1988,6 +1988,15 @@
         "to": "IN_PROGRESS",
         "commit": "6dcbadad10fc2779554c86828e63b34c4354617e",
         "checkpoint": "Esito preliminare fissato, ultime prove e verbale"
+      },
+      {
+        "at": "2026-12-29T00:05:51.168Z",
+        "agent": "claude-703-b",
+        "command": "heartbeat",
+        "from": "IN_PROGRESS",
+        "to": "IN_PROGRESS",
+        "commit": "6dcbadad10fc2779554c86828e63b34c4354617e",
+        "checkpoint": "Prove finite, scrittura del verbale"
       }
     ],
     "status": "IN_PROGRESS",
