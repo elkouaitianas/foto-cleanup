@@ -1801,12 +1801,12 @@
     "integratedBy": null,
     "rounds": 1,
     "rejections": 1,
-    "updatedAt": "2027-01-01T17:55:33.662Z",
+    "updatedAt": "2027-01-01T17:59:21.732Z",
     "issue": 39,
     "branch": "claude/t-703-verifica-m7-r3",
     "commit": "76340d531889bd1cefef33c1f358b135ef32f6a9",
     "pr": null,
-    "checkpoint": "Percorso dall'interfaccia riuscito su API 35, lotti in corso",
+    "checkpoint": "Ultimi lotti video su API 30 e 35",
     "reason": null,
     "review": "docs/reviews/T-703-r2.md",
     "history": [
@@ -2088,6 +2088,15 @@
         "to": "IN_PROGRESS",
         "commit": "76340d531889bd1cefef33c1f358b135ef32f6a9",
         "checkpoint": "Percorso dall'interfaccia riuscito su API 35, lotti in corso"
+      },
+      {
+        "at": "2027-01-01T17:59:21.732Z",
+        "agent": "claude-703-c",
+        "command": "heartbeat",
+        "from": "IN_PROGRESS",
+        "to": "IN_PROGRESS",
+        "commit": "76340d531889bd1cefef33c1f358b135ef32f6a9",
+        "checkpoint": "Ultimi lotti video su API 30 e 35"
       }
     ],
     "status": "IN_PROGRESS",
