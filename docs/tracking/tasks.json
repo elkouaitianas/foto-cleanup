@@ -2151,7 +2151,7 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2027-01-01T23:49:48.610Z",
+    "updatedAt": "2027-01-01T23:49:51.129Z",
     "issue": null,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": null,
@@ -2175,9 +2175,16 @@
         "from": "TODO",
         "to": "CLAIMED",
         "branch": "claude/gallant-wright-vhiq9r"
+      },
+      {
+        "at": "2027-01-01T23:49:51.129Z",
+        "agent": "claude-401-a",
+        "command": "start",
+        "from": "CLAIMED",
+        "to": "IN_PROGRESS"
       }
     ],
-    "status": "CLAIMED",
+    "status": "IN_PROGRESS",
     "gated": false,
     "id": "T-401",
     "title": "Raggruppamento foto simili",
