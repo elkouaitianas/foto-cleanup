@@ -3557,21 +3557,21 @@
     "deps": [
       "T-706"
     ],
-    "status": "IN_REVIEW",
+    "status": "IN_PROGRESS",
     "owner": "claude-707-a",
     "developer": "claude-707-a",
-    "reviewer": null,
+    "reviewer": "claude-707-r2",
     "completedBy": null,
     "integratedBy": null,
-    "rounds": 1,
-    "updatedAt": "2027-01-01T20:57:25.797Z",
+    "rounds": 2,
+    "updatedAt": "2027-01-01T22:01:08.755Z",
     "issue": 48,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "ccb977e5f3d3071d4948a82e4d1834460e9c4bac",
     "pr": null,
     "checkpoint": "Suite completa in corso",
-    "reason": null,
-    "review": null,
+    "reason": "Rifiuta video integri con le immagini in ritardo",
+    "review": "docs/reviews/T-707-r2.md",
     "history": [
       {
         "at": "2027-01-01T18:55:09.293Z",
@@ -3621,8 +3621,18 @@
         "from": "IN_PROGRESS",
         "to": "IN_REVIEW",
         "commit": "ccb977e5f3d3071d4948a82e4d1834460e9c4bac"
+      },
+      {
+        "at": "2027-01-01T22:01:08.755Z",
+        "agent": "claude-707-r2",
+        "command": "reject",
+        "from": "IN_REVIEW",
+        "reason": "Rifiuta video integri con le immagini in ritardo",
+        "to": "IN_PROGRESS",
+        "commit": "ccb977e5f3d3071d4948a82e4d1834460e9c4bac",
+        "review": "docs/reviews/T-707-r2.md"
       }
     ],
-    "rejections": 1
+    "rejections": 2
   }
 ]
