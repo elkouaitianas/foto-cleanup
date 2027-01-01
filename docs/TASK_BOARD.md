@@ -1,6 +1,6 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2027-01-01 11:02 UTC · **26/40 integrati** · 0 disponibili · 1 inattivi
+Aggiornamento del 2027-01-01 11:03 UTC · **26/40 integrati** · 0 disponibili · 1 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
@@ -51,7 +51,7 @@ Nessun task disponibile.
 | M3 · [T-304](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-304.md) | [#33](https://github.com/elkouaitianas/foto-cleanup/issues/33) | DONE | claude-304-a | [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md) | android&#95;worker · Cestino sicuro nei casi rari e con molti file |
 | M7 · [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md) | [#40](https://github.com/elkouaitianas/foto-cleanup/issues/40) | DONE | claude-704-a | [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | video&#95;worker · Nuovi video con la risoluzione promessa |
 | M2 · [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | [#42](https://github.com/elkouaitianas/foto-cleanup/issues/42) | DONE | claude-205-a | [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | media&#95;worker · Ricerca dei duplicati che non si blocca su un file |
-| M7 · [T-705](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-705.md) | — | IN_PROGRESS | claude-705-a | [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md), [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | video&#95;worker · Video TS esclusi e permesso sulla posizione su Android 10 |
+| M7 · [T-705](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-705.md) | [#44](https://github.com/elkouaitianas/foto-cleanup/issues/44) | IN_PROGRESS | claude-705-a | [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md), [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | video&#95;worker · Video TS esclusi e permesso sulla posizione su Android 10 |
 
 ## Consegne
 
