@@ -3346,18 +3346,18 @@
     "deps": [
       "T-705"
     ],
-    "status": "APPROVED",
+    "status": "PR_OPEN",
     "owner": "claude-706-a",
     "developer": "claude-706-a",
     "reviewer": "claude-706-r2",
     "completedBy": "claude-706-a",
     "integratedBy": null,
     "rounds": 2,
-    "updatedAt": "2027-01-01T15:17:42.514Z",
+    "updatedAt": "2027-01-01T15:17:47.577Z",
     "issue": 46,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "87663a259c3cfb2d9f863db3db4397b3bd269444",
-    "pr": null,
+    "pr": 47,
     "checkpoint": null,
     "reason": null,
     "review": "docs/reviews/T-706-r2.md",
@@ -3411,6 +3411,15 @@
         "to": "APPROVED",
         "commit": "87663a259c3cfb2d9f863db3db4397b3bd269444",
         "review": "docs/reviews/T-706-r2.md"
+      },
+      {
+        "at": "2027-01-01T15:17:47.577Z",
+        "agent": "claude-706-a",
+        "command": "pr",
+        "from": "APPROVED",
+        "to": "PR_OPEN",
+        "commit": "87663a259c3cfb2d9f863db3db4397b3bd269444",
+        "pr": 47
       }
     ],
     "rejections": 1

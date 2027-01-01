@@ -52,7 +52,7 @@ Nessun task disponibile.
 | M7 · [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md) | [#40](https://github.com/elkouaitianas/foto-cleanup/issues/40) | DONE | claude-704-a | [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | video&#95;worker · Nuovi video con la risoluzione promessa |
 | M2 · [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | [#42](https://github.com/elkouaitianas/foto-cleanup/issues/42) | DONE | claude-205-a | [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | media&#95;worker · Ricerca dei duplicati che non si blocca su un file |
 | M7 · [T-705](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-705.md) | [#44](https://github.com/elkouaitianas/foto-cleanup/issues/44) | DONE | claude-705-a | [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md), [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | video&#95;worker · Video TS esclusi e permesso sulla posizione su Android 10 |
-| M7 · [T-706](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-706.md) | [#46](https://github.com/elkouaitianas/foto-cleanup/issues/46) | APPROVED | claude-706-a | [T-705](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-705.md) | video&#95;worker · Testo sulla posizione e osservazioni di T-705 |
+| M7 · [T-706](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-706.md) | [#46](https://github.com/elkouaitianas/foto-cleanup/issues/46) | PR_OPEN | claude-706-a | [T-705](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-705.md) | video&#95;worker · Testo sulla posizione e osservazioni di T-705 |
 
 ## Consegne
 
@@ -86,7 +86,7 @@ Nessun task disponibile.
 | [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md) | claude-704-a | claude-704-a | claude-704-r5 | 5 | 4 | claude-704-a | codex-pm | [#41](https://github.com/elkouaitianas/foto-cleanup/pull/41) | 2026-12-28 21:39 |
 | [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | claude-205-a | claude-205-a | claude-205-r2 | 2 | 1 | claude-205-a | codex-pm | [#43](https://github.com/elkouaitianas/foto-cleanup/pull/43) | 2027-01-01 11:00 |
 | [T-705](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-705.md) | claude-705-a | claude-705-a | claude-705-r | 1 | 0 | claude-705-a | codex-pm | [#45](https://github.com/elkouaitianas/foto-cleanup/pull/45) | 2027-01-01 13:34 |
-| [T-706](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-706.md) | claude-706-a | claude-706-a | claude-706-r2 | 2 | 1 | claude-706-a | — | — | 2027-01-01 15:17 |
+| [T-706](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-706.md) | claude-706-a | claude-706-a | claude-706-r2 | 2 | 1 | claude-706-a | — | [#47](https://github.com/elkouaitianas/foto-cleanup/pull/47) | 2027-01-01 15:17 |
 
 ## Passaggi di consegne
 
