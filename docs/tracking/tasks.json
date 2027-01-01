@@ -2054,7 +2054,8 @@
       "T-703",
       "T-704",
       "T-205",
-      "T-705"
+      "T-705",
+      "T-706"
     ]
   },
   {
@@ -3336,5 +3337,30 @@
         "commit": "b27ec63e99440864592109f63e30f1623a763def"
       }
     ]
+  },
+  {
+    "id": "T-706",
+    "title": "Testo sulla posizione e osservazioni di T-705",
+    "role": "video_worker",
+    "milestone": "M7",
+    "deps": [
+      "T-705"
+    ],
+    "status": "TODO",
+    "owner": null,
+    "developer": null,
+    "reviewer": null,
+    "completedBy": null,
+    "integratedBy": null,
+    "rounds": 0,
+    "updatedAt": null,
+    "issue": null,
+    "branch": null,
+    "commit": null,
+    "pr": null,
+    "checkpoint": null,
+    "reason": null,
+    "review": null,
+    "history": []
   }
 ]
