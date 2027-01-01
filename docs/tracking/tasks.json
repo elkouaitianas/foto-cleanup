@@ -3557,14 +3557,14 @@
     "deps": [
       "T-706"
     ],
-    "status": "PR_OPEN",
+    "status": "DONE",
     "owner": "claude-707-a",
     "developer": "claude-707-a",
     "reviewer": "claude-707-r3",
     "completedBy": "claude-707-a",
-    "integratedBy": null,
+    "integratedBy": "codex-pm",
     "rounds": 3,
-    "updatedAt": "2027-01-01T23:19:12.290Z",
+    "updatedAt": "2027-01-01T23:48:18.486Z",
     "issue": 48,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "f9f5fcdf7e7cfc13bd2a8282f2f0b75ad61da849",
@@ -3657,6 +3657,14 @@
         "to": "PR_OPEN",
         "commit": "f9f5fcdf7e7cfc13bd2a8282f2f0b75ad61da849",
         "pr": 49
+      },
+      {
+        "at": "2027-01-01T23:48:18.486Z",
+        "agent": "codex-pm",
+        "command": "done",
+        "from": "PR_OPEN",
+        "to": "DONE",
+        "commit": "f9f5fcdf7e7cfc13bd2a8282f2f0b75ad61da849"
       }
     ],
     "rejections": 2
