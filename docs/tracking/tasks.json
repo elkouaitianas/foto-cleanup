@@ -3557,21 +3557,21 @@
     "deps": [
       "T-706"
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "owner": "claude-707-a",
     "developer": "claude-707-a",
-    "reviewer": "claude-707-r",
+    "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 1,
-    "updatedAt": "2027-01-01T20:18:17.541Z",
+    "updatedAt": "2027-01-01T20:57:25.797Z",
     "issue": 48,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": "a811f21adf6b9b4567e79a2feed0e1faad5040fe",
+    "commit": "ccb977e5f3d3071d4948a82e4d1834460e9c4bac",
     "pr": null,
     "checkpoint": "Suite completa in corso",
-    "reason": "D14 risolto solo in parte: difetti 1 e 2",
-    "review": "docs/reviews/T-707-r1.md",
+    "reason": null,
+    "review": null,
     "history": [
       {
         "at": "2027-01-01T18:55:09.293Z",
@@ -3613,6 +3613,14 @@
         "to": "IN_PROGRESS",
         "commit": "a811f21adf6b9b4567e79a2feed0e1faad5040fe",
         "review": "docs/reviews/T-707-r1.md"
+      },
+      {
+        "at": "2027-01-01T20:57:25.797Z",
+        "agent": "claude-707-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "ccb977e5f3d3071d4948a82e4d1834460e9c4bac"
       }
     ],
     "rejections": 1
