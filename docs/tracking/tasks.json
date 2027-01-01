@@ -3346,17 +3346,17 @@
     "deps": [
       "T-705"
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "owner": "claude-706-a",
     "developer": "claude-706-a",
     "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 0,
-    "updatedAt": "2027-01-01T13:35:50.312Z",
+    "updatedAt": "2027-01-01T13:58:56.157Z",
     "issue": 46,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": null,
+    "commit": "b17fa1c6048b335cf8a701a6bdea5a926a98f567",
     "pr": null,
     "checkpoint": null,
     "reason": null,
@@ -3376,6 +3376,14 @@
         "command": "start",
         "from": "CLAIMED",
         "to": "IN_PROGRESS"
+      },
+      {
+        "at": "2027-01-01T13:58:56.157Z",
+        "agent": "claude-706-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "b17fa1c6048b335cf8a701a6bdea5a926a98f567"
       }
     ]
   }
