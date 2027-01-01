@@ -329,9 +329,10 @@ class VideoScreenTest {
         compose.waitForIdle()
         assertTrue(shows(R.string.export_no_sound) && !shows(R.string.export_other_choices))
         tap(R.string.export_without_sound)
-        export = ExportState.Done(1_000_000, 5_000_000)
+        export = ExportState.Done(1_000_000, silent.copy(media = video.copy(id = 99)))
         compose.waitForIdle()
-        assertTrue(shows(R.string.export_done))
+        // Also on the page of another video it says which one it was.
+        assertTrue(shows(R.string.export_done) && shows(R.string.export_which_part))
         tap(R.string.export_dismiss)
         assertEquals(listOf("cancel", silent, "dismiss"), asked.drop(1))
     }
@@ -384,6 +385,9 @@ class VideoScreenTest {
         compose.runOnUiThread { reading = VideoReading.Stream; session.resume() }
         compose.waitForIdle()
         assertTrue(shows(R.string.video_stream))
+        compose.runOnUiThread { reading = VideoReading.Hidden; session.resume() }
+        compose.waitForIdle()
+        assertTrue(shows(R.string.video_hidden))
         tap(R.string.review_back)
         assertEquals(null, session.state.value)
     }

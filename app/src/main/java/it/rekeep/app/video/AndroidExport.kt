@@ -121,7 +121,7 @@ internal class AndroidExportTools(
             override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) =
                 waiting.resumeWithException(
                     if (exportException.errorCode >= ExportException.ERROR_CODE_MUXING_FAILED) MuxingException(exportException)
-                    else UnsupportedVideoException(exportException),
+                    else UnsupportedVideoException(exportException, aboutImages = exportException.codecInfo?.isVideo == true),
                 )
         }).build()
     }

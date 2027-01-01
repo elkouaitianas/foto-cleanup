@@ -117,6 +117,7 @@ internal fun VideoScreen(
                     Announced(stringResource(when (step.why) {
                         VideoReading.Gone -> R.string.video_gone
                         VideoReading.Stream -> R.string.video_stream
+                        VideoReading.Hidden -> R.string.video_hidden
                         else -> R.string.video_unreadable
                     }))
                 is EditorStep.Editing -> Editor(state.media, step, session, open, actions)
@@ -198,7 +199,8 @@ internal fun ExportPanel(state: ExportState, actions: ExportActions, offers: (Ex
                 SecondaryAction(R.string.export_cancel, actions.cancel)
             }
             is ExportState.Done -> {
-                Announced(stringResource(R.string.export_done, sizeText(state.bytes), sizeText(state.originalBytes)))
+                Announced(stringResource(R.string.export_done, sizeText(state.bytes), sizeText(state.request.media.size)))
+                DetailText(state.request.whichPart())
                 DetailText(stringResource(R.string.export_done_original))
                 SecondaryAction(R.string.export_dismiss, actions.dismiss)
             }
