@@ -3346,21 +3346,21 @@
     "deps": [
       "T-705"
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "owner": "claude-706-a",
     "developer": "claude-706-a",
-    "reviewer": "claude-706-r",
+    "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 1,
-    "updatedAt": "2027-01-01T14:38:09.217Z",
+    "updatedAt": "2027-01-01T14:57:15.099Z",
     "issue": 46,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": "b17fa1c6048b335cf8a701a6bdea5a926a98f567",
+    "commit": "87663a259c3cfb2d9f863db3db4397b3bd269444",
     "pr": null,
     "checkpoint": null,
-    "reason": "D1: export_no_location falsa per i video creati da ReKeep",
-    "review": "docs/reviews/T-706-r1.md",
+    "reason": null,
+    "review": null,
     "history": [
       {
         "at": "2027-01-01T13:35:47.880Z",
@@ -3394,6 +3394,14 @@
         "to": "IN_PROGRESS",
         "commit": "b17fa1c6048b335cf8a701a6bdea5a926a98f567",
         "review": "docs/reviews/T-706-r1.md"
+      },
+      {
+        "at": "2027-01-01T14:57:15.099Z",
+        "agent": "claude-706-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "87663a259c3cfb2d9f863db3db4397b3bd269444"
       }
     ],
     "rejections": 1
