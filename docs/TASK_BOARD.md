@@ -53,7 +53,7 @@ Nessun task disponibile.
 | M2 · [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | [#42](https://github.com/elkouaitianas/foto-cleanup/issues/42) | DONE | claude-205-a | [T-204](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-204.md) | media&#95;worker · Ricerca dei duplicati che non si blocca su un file |
 | M7 · [T-705](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-705.md) | [#44](https://github.com/elkouaitianas/foto-cleanup/issues/44) | DONE | claude-705-a | [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md), [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | video&#95;worker · Video TS esclusi e permesso sulla posizione su Android 10 |
 | M7 · [T-706](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-706.md) | [#46](https://github.com/elkouaitianas/foto-cleanup/issues/46) | DONE | claude-706-a | [T-705](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-705.md) | video&#95;worker · Testo sulla posizione e osservazioni di T-705 |
-| M7 · [T-707](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-707.md) | — | CLAIMED | claude-707-a | [T-706](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-706.md) | video&#95;worker · Parte giusta, audio ed esito dei nuovi video |
+| M7 · [T-707](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-707.md) | — | IN_PROGRESS | claude-707-a | [T-706](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-706.md) | video&#95;worker · Parte giusta, audio ed esito dei nuovi video |
 
 ## Consegne
 
