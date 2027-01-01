@@ -215,8 +215,7 @@ private fun rounding(side: Int) = min(16, side / 8)
 internal fun ExportRequest.videoBitrate(): Int? = when {
     quality != Quality.ORIGINAL -> info.bitrate(quality)
     // The first image of a part depends on those before it, so the part has to be encoded again.
-    // A copy would also show again what another app had hidden at the beginning.
-    trim.startMs > 0 || !info.copiesImages || (info.images?.first ?: 0) < 0 -> info.bytes?.let { it * 8_000 / info.durationMs - if (info.hasAudio) AUDIO_BITS else 0 }
+    trim.startMs > 0 || !info.copiesImages -> info.bytes?.let { it * 8_000 / info.durationMs - if (info.hasAudio) AUDIO_BITS else 0 }
         ?: Quality.FULL_HD.bitsPerSecond
     else -> null
 }?.let { min(max(it, 200_000), 100_000_000).toInt() }

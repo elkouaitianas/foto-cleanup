@@ -251,10 +251,6 @@ class VideoExportsTest {
         assertEquals(
             17_205_333, request.copy(info = info.copy(copiesImages = false), quality = Quality.ORIGINAL).videoBitrate(),
         )
-        // Or another app had hidden the beginning, which a copy would show again.
-        val hidden = request.copy(info = info.copy(images = -600L..59_000L), quality = Quality.ORIGINAL)
-        assertEquals(17_205_333, hidden.videoBitrate())
-        assertNull(hidden.copy(info = info.copy(images = 0L..59_000L)).videoBitrate())
         // As much data as before: 130 MB in a minute, without the sound.
         assertEquals(17_205_333, request.copy(quality = Quality.ORIGINAL, trim = Trim(5_000, 30_000)).videoBitrate())
         assertEquals(3_000_000, request.videoBitrate())

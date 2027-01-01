@@ -22,11 +22,10 @@ data class VideoInfo(
     val format: String? = null,
     /** Whether a new file can take the images as they are. */
     val copiesImages: Boolean = true,
-    /**
-     * From the first image to the last one, in the file that is saved. Null when it is not known. Another app can have
-     * hidden the beginning without removing it: those images are before zero.
-     */
+    /** From the first image to the last one, in the file that is saved. Null when it is not known. */
     val images: LongRange? = null,
+    /** Another app cut it, but what it took away is still in the file. Some versions of Android show it again. */
+    val hidesImages: Boolean = false,
 ) {
     val whole get() = Trim(0, durationMs)
 

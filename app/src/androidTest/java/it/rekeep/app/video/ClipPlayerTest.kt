@@ -1,6 +1,5 @@
 package it.rekeep.app.video
 
-import android.graphics.Color
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.Surface
@@ -28,7 +27,6 @@ class ClipPlayerTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val file = File(instrumentation.targetContext.cacheDir, "synthetic-clip.mp4")
     private lateinit var surface: Surface
-    private lateinit var texture: TextureView
     private lateinit var player: ClipPlayer
     private lateinit var info: VideoInfo
 
@@ -42,8 +40,7 @@ class ClipPlayerTest {
             assertTrue("No surface", SystemClock.uptimeMillis() < until)
             SystemClock.sleep(20)
         }
-        texture = view.get()
-        surface = Surface(texture.surfaceTexture)
+        surface = Surface(view.get().surfaceTexture)
     }
 
     private fun open(name: String, change: (VideoInfo) -> VideoInfo = { it }) {
@@ -89,22 +86,6 @@ class ClipPlayerTest {
             SystemClock.sleep(50)
         }
         assertTrue("$seen", seen.min() >= start - 100 && seen.last() >= start + 700)
-    }
-
-    /** Another app cut it without encoding it again. The part is chosen by looking at these images. */
-    @Test
-    fun whatAnotherAppHadHiddenIsNotInThePreview() {
-        open("synthetic-hidden-start.mp4")
-        onMain { player.setTrim(info.whole); player.setSurface(surface) }
-        await { ready }
-        val seen = (0..3).map { second ->
-            onMain { player.setTrim(Trim(second * 1_000L + 500, info.durationMs)) }
-            SystemClock.sleep(3_000)
-            val colour = AtomicReference<Int>()
-            onMain { texture.getBitmap(8, 8)!!.let { colour.set(it.getPixel(4, 4)) } }
-            listOf(Color::red, Color::green, Color::blue).joinToString("") { part -> if (part(colour.get()) > 127) "1" else "0" }
-        }
-        assertEquals("$info", listOf("100", "010", "001", "111"), seen)
     }
 
     /** Paused, or moved, before it was really playing. */

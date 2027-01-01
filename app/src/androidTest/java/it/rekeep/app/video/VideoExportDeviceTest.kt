@@ -109,18 +109,45 @@ class VideoExportDeviceTest {
         assertEquals(listOf(Color.RED, Color.GREEN), listOf(500L, 1_500L).map(new::colour))
     }
 
-    /** Another app cut it without encoding it again: a yellow second is still in the file, before the red one. */
+    /** Neither the preview nor the new video may show again what another app took away. */
     @Test
-    fun whatAnotherAppHadHiddenStaysHidden() {
-        use("synthetic-hidden-start.mp4")
-        assertTrue("$info", info.hasAudio && info.images!!.first < -500)
-        val request = ExportRequest(video, info, Trim(0, 2_000), Quality.ORIGINAL)
-        for (asked in listOf(request, request.copy(withSound = false), request.copy(trim = Trim(1_000, 3_000)))) {
-            val new = export(asked)
-            assertEquals("$new", asked.withSound, new.info.hasAudio)
-            assertTrue("$new", abs(new.info.durationMs - 2_000) < 300)
-            context.contentResolver.delete(new.uri, null, null)
+    fun aVideoWithAHiddenPartCannotBeChanged() {
+        for (part in listOf("start", "start-long", "start-hevc", "start-late", "middle", "end")) {
+            before = instrumentation.context.assets.open("synthetic-hidden-$part.mp4").readBytes()
+            val original = addToTheGallery()
+            assertEquals(part, VideoReading.Hidden, runBlocking { AndroidVideoSource(context).read(indexed(original)) })
+            assertArrayEquals(before, context.contentResolver.openInputStream(original)!!.use { it.readBytes() })
+            context.contentResolver.delete(original, null, null)
         }
+    }
+
+    /** Also when the images or the sound begin late, or the images are not in order. */
+    @Test
+    fun anOrdinaryVideoHidesNothing() {
+        val ordinary = instrumentation.context.assets.list("")!!.filter {
+            it.startsWith("synthetic-") && !it.startsWith("synthetic-hidden-") && !it.endsWith(".ts")
+        }
+        assertTrue("$ordinary", ordinary.size >= 13)
+        for (asset in ordinary) {
+            file.writeBytes(instrumentation.context.assets.open(asset).readBytes())
+            // Dolby Vision or another format can be unknown to a device.
+            read(file)?.let { assertFalse("$asset $it", it.hidesImages) }
+        }
+        use("synthetic-b-frames.mp4")
+        assertTrue("$info", info.copiesImages)
+        colours = emptyList()
+        export(Trim(0, 2_000), Quality.ORIGINAL)
+    }
+
+    /** Emulators cannot decode these images, and giving up the sound would not help. */
+    @Test
+    fun theSoundIsNotBlamedForTheImages() {
+        use("synthetic-mpeg2.mp4")
+        colours = List(4) { Color.RED }
+        assertTrue("$info", info.hasAudio)
+        runOnMain { exports.start(ExportRequest(video, info, Trim(1_000, 3_000), Quality.ORIGINAL)) }
+        val state = outcome()
+        if (state !is ExportState.Done) assertEquals(ExportState.Failed(ExportProblem.UNSUPPORTED), state)
     }
 
     private fun use(asset: String) {

@@ -117,6 +117,7 @@ internal fun VideoScreen(
                     Announced(stringResource(when (step.why) {
                         VideoReading.Gone -> R.string.video_gone
                         VideoReading.Stream -> R.string.video_stream
+                        VideoReading.Hidden -> R.string.video_hidden
                         else -> R.string.video_unreadable
                     }))
                 is EditorStep.Editing -> Editor(state.media, step, session, open, actions)

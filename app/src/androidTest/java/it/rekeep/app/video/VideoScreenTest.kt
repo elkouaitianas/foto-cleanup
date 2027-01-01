@@ -385,6 +385,9 @@ class VideoScreenTest {
         compose.runOnUiThread { reading = VideoReading.Stream; session.resume() }
         compose.waitForIdle()
         assertTrue(shows(R.string.video_stream))
+        compose.runOnUiThread { reading = VideoReading.Hidden; session.resume() }
+        compose.waitForIdle()
+        assertTrue(shows(R.string.video_hidden))
         tap(R.string.review_back)
         assertEquals(null, session.state.value)
     }

@@ -286,6 +286,7 @@
     <string name="video_reading">Leggo il video…</string>
     <string name="video_gone">Il video è cambiato o non è più disponibile. Torna indietro e ripeti la ricerca.</string>
     <string name="video_stream">ReKeep non modifica i video TS, per esempio le registrazioni della TV. Il tuo video resta com’è.</string>
+    <string name="video_hidden">Questo video è già stato tagliato con un’altra app, che ha solo nascosto una parte: nel file c’è ancora. ReKeep non lo modifica, perché quella parte potrebbe tornare visibile. Il tuo video resta com’è.</string>
     <string name="video_unreadable">Questo telefono non riesce a leggere il video.</string>
     <string name="video_no_preview">Questo telefono non riesce a mostrare l’anteprima del video.</string>
     <string name="video_images">Anteprima del video</string>

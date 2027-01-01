@@ -19,6 +19,9 @@ sealed interface VideoReading {
 
     /** A transport stream, as television recordings are. A part copied from it can have no visible images. */
     data object Stream : VideoReading
+
+    /** Another app hid a part of it. The preview and the new video could show that part again, or not the same one. */
+    data object Hidden : VideoReading
 }
 
 internal fun interface VideoSource {
@@ -81,7 +84,7 @@ internal class VideoSession(private val scope: CoroutineScope, private val sourc
                 // The same video keeps the choices.
                 is VideoReading.Found -> (now.step as? EditorStep.Editing)?.takeIf { it.info == found.info }
                     ?: EditorStep.Editing(found.info, found.info.whole, Quality.ORIGINAL)
-                VideoReading.Gone, VideoReading.Unreadable, VideoReading.Stream -> EditorStep.Unavailable(found)
+                VideoReading.Gone, VideoReading.Unreadable, VideoReading.Stream, VideoReading.Hidden -> EditorStep.Unavailable(found)
             })
         }
     }

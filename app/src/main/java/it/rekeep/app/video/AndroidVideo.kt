@@ -39,7 +39,10 @@ internal class AndroidVideoSource(private val context: Context) : VideoSource {
         val reading = try {
             context.openVideo(media).use {
                 if (it.fileDescriptor.isStream()) VideoReading.Stream
-                else context.videoInfo(it.fileDescriptor, media.size)?.let(VideoReading::Found) ?: VideoReading.Unreadable
+                else when (val info = context.videoInfo(it.fileDescriptor, media.size)) {
+                    null -> VideoReading.Unreadable
+                    else -> if (info.hidesImages) VideoReading.Hidden else VideoReading.Found(info)
+                }
             }
         } catch (_: IOException) {
             VideoReading.Unreadable
@@ -85,7 +88,9 @@ internal fun Context.videoInfo(file: FileDescriptor, bytes: Long?): VideoInfo? {
         val rotation = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toInt() ?: 0
         val turned = rotation % 180 != 0
         val images = images(file)
-        val saved = whatIsSaved(file)
+        val tracks = file.mp4Tracks()
+        val main = tracks.firstOrNull { it.kind == "vide" }
+        val saved = whatIsSaved(file, main)
         val hasAudio = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) != null
         return VideoInfo(
             durationMs = duration,
@@ -93,7 +98,7 @@ internal fun Context.videoInfo(file: FileDescriptor, bytes: Long?): VideoInfo? {
             height = if (turned) width else height,
             bytes = bytes?.takeIf { it > 0 },
             hasAudio = hasAudio,
-            hasUnknownAudio = !hasAudio && (saved?.hasAudio == true || file.declaresSound()),
+            hasUnknownAudio = !hasAudio && (saved?.hasAudio == true || tracks.any { it.kind == "soun" }),
             frameRate = images?.frameRate,
             rotation = rotation,
             lastImageMs = images?.lastMs,
@@ -101,6 +106,7 @@ internal fun Context.videoInfo(file: FileDescriptor, bytes: Long?): VideoInfo? {
             // Media3 saves some files that its own reader of formats cannot describe.
             copiesImages = saved?.copiesImages ?: (images != null && images.format.isCopied()),
             images = saved?.images,
+            hidesImages = main?.hidesMiddleOrEnd == true || saved?.hidesBeginning == true,
         )
     } finally {
         retriever.release()
@@ -157,14 +163,17 @@ private fun MediaExtractor.lastImageMs(track: Int, format: MediaFormat): Long? {
     return (last / 1_000).takeIf { last >= 0 }
 }
 
-private class Saved(val format: String?, val copiesImages: Boolean, val images: LongRange?, val hasAudio: Boolean)
+private class Saved(
+    val format: String?, val copiesImages: Boolean, val images: LongRange?, val hasAudio: Boolean,
+    val hidesBeginning: Boolean,
+)
 
 /**
  * What a new file can take, read as Media3 does when it saves. Android up to version 10 does not tell the shape of the
  * pixels, and reads other times when a track begins late. Null when Media3 cannot describe the file.
  */
 @OptIn(UnstableApi::class)
-private fun Context.whatIsSaved(file: FileDescriptor): Saved? {
+private fun Context.whatIsSaved(file: FileDescriptor, mp4: Mp4Track?): Saved? {
     val extractor = MediaExtractorCompat(this)
     return try {
         extractor.setDataSource(file)
@@ -179,6 +188,7 @@ private fun Context.whatIsSaved(file: FileDescriptor): Saved? {
             copiesImages = format.isCopied(),
             images = extractor.rangeMs(track, end),
             hasAudio = formats.any { it.isA("audio/") },
+            hidesBeginning = mp4 != null && extractor.hidesBeginning(track, mp4.waitMs * 1_000),
         )
     } catch (_: IOException) {
         null
@@ -197,6 +207,32 @@ private fun Format.isCopied(): Boolean {
     val taken = DefaultMuxer.Factory().getSupportedSampleMimeTypes(C.TRACK_TYPE_VIDEO)
     return (sampleMimeType in taken || MediaCodecUtil.getAlternativeCodecMimeType(this) in taken) && pixelWidthHeightRatio == 1f
 }
+
+/**
+ * Whether an image ends before the beginning of the video. One that is only partly hidden is shown anyway. The first ones
+ * in the file are enough: no format puts an image further from its place.
+ */
+@OptIn(UnstableApi::class)
+private fun MediaExtractorCompat.hidesBeginning(track: Int, beginningUs: Long): Boolean {
+    selectTrack(track)
+    try {
+        seekTo(0, MediaExtractorCompat.SEEK_TO_PREVIOUS_SYNC)
+        var before = 0
+        var untilThen = 0
+        for (sample in 1..FIRST_SAMPLES) {
+            if (sampleTrackIndex < 0) break
+            if (sampleTime < beginningUs - ROUNDING_US) before++
+            if (sampleTime <= beginningUs + ROUNDING_US) untilThen++
+            if (!advance()) break
+        }
+        return before > 0 && untilThen > 1
+    } finally {
+        unselectTrack(track)
+    }
+}
+
+private const val FIRST_SAMPLES = 64
+private const val ROUNDING_US = 1_000L
 
 /** From the first to the last sample. Reads only the ends, and gives up when the last ones are too many. */
 @OptIn(UnstableApi::class)
