@@ -277,7 +277,7 @@
     </plurals>
     <string name="bin_restore_refused">Nessun file è stato ripristinato.</string>
     <string name="location_title">Posizione nelle foto</string>
-    <string name="location_reason">Android nasconde a ReKeep la posizione salvata nei file. Con il tuo permesso ReKeep la usa solo per confrontare i duplicati per intero. Non la salva e non la invia, perché non usa la rete.</string>
+    <string name="location_reason">Android nasconde a ReKeep la posizione salvata nei file. Con il tuo permesso ReKeep la usa per confrontare i duplicati per intero e la lascia nei nuovi video che crei. Non la salva altrove e non la invia, perché non usa la rete.</string>
     <string name="location_without">Senza permesso il resto dell’app funziona, ma i file che hanno o possono avere una copia non vengono spostati nel cestino.</string>
     <string name="location_left_out">Su Android 10, senza permesso, alcune foto con la posizione possono restare fuori dalla ricerca.</string>
     <string name="location_ask">Consenti di leggere la posizione</string>

@@ -15,7 +15,7 @@ internal data class FileId(val scope: MediaScope, val id: Long)
  * On Android 10, without ACCESS_MEDIA_LOCATION, opening a photo with a location sometimes never ends. From then
  * on the same happens to all the photos with a location, but not to the others. Not for more than one read at a time.
  */
-internal class FileReads(private val limitMs: Long = 10_000, private val isWhole: () -> Boolean = { true }) {
+internal class FileReads(private val limitMs: Long = LIMIT_MS, private val isWhole: () -> Boolean = { true }) {
     private var buffers = newBuffers()
 
     /** What a read is doing now. */
@@ -110,6 +110,7 @@ internal class FileReads(private val limitMs: Long = 10_000, private val isWhole
     companion object {
         const val BLOCK_SIZE = 64 * 1024
         const val MOST_LEFT = 8
+        const val LIMIT_MS = 10_000L
         private const val WAITS = 10
 
         // For the whole app, because what is left behind outlives a search.

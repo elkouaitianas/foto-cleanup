@@ -21,15 +21,25 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.withKeyDown
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -217,6 +227,41 @@ class VideoScreenTest {
         assertEquals(info.durationMs - 1_000, editing.trim.endMs)
     }
 
+    /** They are where the page will show them, but there is no moment to take yet. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun whatNeedsThePreviewDoesNothingBefore() {
+        val anchor = hasText(compose.activity.getString(R.string.video_end_earlier))
+        show()
+        compose.waitUntil(TIMEOUT) { shows(R.string.video_play) }
+        compose.onNode(anchor).performScrollTo()
+        val places = listOf(R.string.video_start_here, R.string.video_end_here).map {
+            compose.onNode(hasText(compose.activity.getString(it))).fetchSemanticsNode().boundsInRoot.center
+        }
+        gate = CountDownLatch(1)
+        try {
+            compose.runOnUiThread { visible = false }
+            compose.waitForIdle()
+            compose.runOnUiThread { visible = true }
+            compose.waitForIdle()
+            assertFalse(shows(R.string.video_play))
+            compose.onNode(anchor).performScrollTo()
+            for (place in places) compose.onRoot().performTouchInput { click(place) }
+            compose.waitForIdle()
+            assertEquals(info.whole, editing.trim)
+            // A keyboard does not stop on them either.
+            InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+            compose.onNode(hasText(compose.activity.getString(R.string.video_start_earlier))).requestFocus()
+            repeat(4) {
+                compose.onNode(isFocused()).performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Tab) } }
+                compose.onNode(isFocused()).assertExists()
+            }
+        } finally {
+            InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+            gate.countDown()
+        }
+    }
+
     @Test
     fun aPartWithOnlySoundsCannotBeSaved() {
         info = info.copy(images = 0L..500L)
@@ -301,8 +346,13 @@ class VideoScreenTest {
     @Test
     fun withoutAPreviewTheVideoCanStillBeCut() {
         file.writeBytes(ByteArray(5_000))
+        gate = CountDownLatch(1)
         show()
+        val button = compose.onNode(hasText(compose.activity.getString(R.string.video_end_earlier))).performScrollTo()
+        val before = button.fetchSemanticsNode().positionInRoot
+        gate.countDown()
         compose.waitUntil(TIMEOUT) { shows(R.string.video_no_preview) }
+        assertEquals(before, button.fetchSemanticsNode().positionInRoot)
         assertFalse(shows(R.string.video_play))
         tap(R.string.video_end_earlier)
         assertEquals(info.durationMs - 1_000, editing.trim.endMs)

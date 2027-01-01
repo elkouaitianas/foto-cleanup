@@ -5,6 +5,7 @@ import it.rekeep.app.media.MediaReadException
 import it.rekeep.app.media.MediaScope
 import it.rekeep.app.trash.FileContents
 import java.io.IOException
+import java.io.InputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
@@ -127,6 +128,33 @@ class FileReadsTest {
         assertEquals(7, reads.read(file(1)) { it.next(file(1)); 7 })
     }
 
+    /** They keep a thread of the provider busy however they were opened. */
+    @Test
+    fun theReadsLeftBehindCountTogetherWithAndWithoutTheLocation() = runBlocking {
+        var whole = false
+        val reads = FileReads(LIMIT_MS) { whole }
+        for (id in 1L until FileReads.MOST_LEFT) {
+            whole = !whole
+            assertStuck(id, reads)
+        }
+        assertProviderFails { reads.stuck(100) }
+    }
+
+    @Test
+    fun theComparisonWithTheBinTriesAgainWithTheLocation() = runBlocking {
+        var whole = false
+        val contents = FileContents(object : MediaContent {
+            override val isWhole get() = whole
+            override fun open(scope: MediaScope, id: Long): InputStream {
+                if (!whole) neverAnswers()
+                return byteArrayOf(1).inputStream()
+            }
+        }, LIMIT_MS)
+        assertEquals(false, contents.opens(file(1)))
+        whole = true
+        assertTrue(contents.opens(file(1)))
+    }
+
     @Test
     fun theComparisonWithTheBinDoesNotWaitForever() = runBlocking {
         val bytes = ByteArray(200_000) { it.toByte() }
@@ -135,7 +163,7 @@ class FileReadsTest {
             if (id == stuck) neverAnswers()
             if (id == 3L) throw IOException()
             bytes.inputStream()
-        }, reads)
+        }, LIMIT_MS)
         assertEquals(true, contents.same(file(1), file(2)))
         assertNull(contents.same(file(1), file(3)))
         assertTrue(contents.opens(file(1)))
@@ -147,7 +175,7 @@ class FileReadsTest {
         assertEquals(1, calls.get())
         // Leaving the page does not wait for the file.
         val opened = CompletableDeferred<Unit>()
-        val slow = FileContents({ _, _ -> opened.complete(Unit); neverAnswers(); bytes.inputStream() }, FileReads(60_000))
+        val slow = FileContents({ _, _ -> opened.complete(Unit); neverAnswers(); bytes.inputStream() }, 60_000)
         val job = launch(Dispatchers.IO) { slow.same(file(8), file(9)) }
         opened.await()
         withTimeout(5_000) { job.cancelAndJoin() }

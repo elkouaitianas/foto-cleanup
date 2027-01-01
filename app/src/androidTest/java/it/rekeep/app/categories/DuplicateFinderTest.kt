@@ -579,7 +579,7 @@ class DuplicateFinderTest {
             val wait: (Long) -> Unit = { if (it == 2L) answer.await() }
             if (whileReading) gallery.beforeRead = wait else gallery.beforeItemOpen = wait
             try {
-                val finder = DuplicateFinder(gallery, gallery, dao, { access }, FileReads(LIMIT_MS))
+                val finder = DuplicateFinder(gallery, gallery, dao, { access }, LIMIT_MS)
                 val report = finder.find()
                 assertEquals(listOf(listOf(1L, 3L, 4L)), ids(report))
                 assertEquals(1, report.unreadable)
@@ -602,6 +602,25 @@ class DuplicateFinderTest {
         }
     }
 
+    /** With the permission Android 10 opens the file in another way. */
+    @Test
+    fun aStuckFileIsTriedAgainWithTheLocation() = runBlocking {
+        gallery.photos(1L to bytes(300), 2L to bytes(300))
+        scan()
+        val answer = CountDownLatch(1)
+        gallery.isWhole = false
+        gallery.beforeItemOpen = { if (!gallery.isWhole) answer.await() }
+        try {
+            val finder = DuplicateFinder(gallery, gallery, dao, { access }, LIMIT_MS)
+            assertEquals(emptyList<List<Long>>(), ids(finder.find()))
+            gallery.isWhole = true
+            assertEquals(listOf(listOf(1L, 2L)), ids(finder.find()))
+        } finally {
+            answer.countDown()
+        }
+        awaitClosed()
+    }
+
     @Test
     fun aProviderThatNeverAnswersStopsTheSearch() = runBlocking {
         gallery.photos(*(1L..20L).map { it to bytes(300) }.toTypedArray())
@@ -609,7 +628,7 @@ class DuplicateFinderTest {
         val answer = CountDownLatch(1)
         gallery.beforeItemOpen = { answer.await() }
         try {
-            DuplicateFinder(gallery, gallery, dao, { access }, FileReads(LIMIT_MS)).find()
+            DuplicateFinder(gallery, gallery, dao, { access }, LIMIT_MS).find()
             fail("Expected to stop")
         } catch (_: MediaReadException.ProviderFailed) {
         } finally {
@@ -634,7 +653,7 @@ class DuplicateFinderTest {
         gallery.photos(1L to bytes(200_000), 2L to bytes(200_000))
         scan()
         gallery.beforeRead = { Thread.sleep(LIMIT_MS / 10) }
-        val finder = DuplicateFinder(gallery, gallery, dao, { access }, FileReads(LIMIT_MS))
+        val finder = DuplicateFinder(gallery, gallery, dao, { access }, LIMIT_MS)
         assertEquals(listOf(listOf(1L, 2L)), ids(finder.find()))
     }
 
@@ -763,6 +782,7 @@ class DuplicateFinderTest {
         var date = emptyMap<Long, Long>()
         var generations = emptyMap<Long, Long>()
         var beforeOpen: () -> Unit = {}
+        override var isWhole = true
         var beforeItemOpen: (Long) -> Unit = {}
         var beforeRead: (Long) -> Unit = {}
         var beforeItem: () -> Unit = {}

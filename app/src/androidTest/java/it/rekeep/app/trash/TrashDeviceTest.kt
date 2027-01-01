@@ -81,7 +81,8 @@ class TrashDeviceTest {
         val scanned = CountDownLatch(paths.size)
         MediaScannerConnection.scanFile(compose.activity, paths, null) { _, _ -> scanned.countDown() }
         assertTrue(scanned.await(60, TimeUnit.SECONDS))
-        assertEquals(NAMES, files().keys)
+        // Without opening them, because on Android 10 that can never end.
+        assertEquals(NAMES, named().values.toSet())
         scan()
     }
 
@@ -93,7 +94,11 @@ class TrashDeviceTest {
         val unreadable = (model.session.state.value.result as ReviewResult.Ready).leftOut.unreadable
         if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && unreadable > 0) {
             // Sometimes Android 10 never finishes to hide a location. Only those photos are left out.
-            assertEquals(setOf(PHOTOS, VIDEOS) to LOCATED.size, found to unreadable)
+            // It can begin after some of them, and the others still look identical.
+            val left = LOCATED.size - unreadable
+            val others = found - setOf(PHOTOS, VIDEOS)
+            assertTrue("$found", found.containsAll(setOf(PHOTOS, VIDEOS)) && LOCATED.containsAll(others.flatten()))
+            assertEquals(if (left > 1) listOf(left) else emptyList(), others.map { it.size })
         } else {
             assertEquals(setOf(PHOTOS, VIDEOS, LOCATED), found)
         }
@@ -115,6 +120,9 @@ class TrashDeviceTest {
     fun asksForTheLocation() {
         mark("photo-1.png")
         if (trash.supported) {
+            // The bin asks, not the duplicates.
+            compose.onNodeWithTag(GRID_TAG).performScrollToNode(text(R.string.about_location))
+            compose.onNode(text(R.string.location_ask)).assertDoesNotExist()
             openBin()
             tap(R.string.location_ask)
         } else {
