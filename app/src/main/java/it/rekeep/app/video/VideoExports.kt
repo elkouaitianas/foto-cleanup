@@ -48,13 +48,15 @@ sealed interface ExportState {
     /** [percent] is null when it is not known. */
     data class Running(val request: ExportRequest, val percent: Int? = null) : ExportState
 
-    data class Done(val bytes: Long, val originalBytes: Long?) : ExportState
+    /** [request] tells which video it was, because the user can be looking at another one. */
+    data class Done(val bytes: Long, val request: ExportRequest) : ExportState
 
     /** [silent] is the same request without sound, when the user can choose it. */
     data class Failed(val problem: ExportProblem, val silent: ExportRequest? = null) : ExportState
 }
 
-internal class UnsupportedVideoException(cause: Throwable) : IOException(cause)
+/** [aboutImages] when it is known that the sound is not the reason. */
+internal class UnsupportedVideoException(cause: Throwable, val aboutImages: Boolean = false) : IOException(cause)
 
 /** The images and the sounds could not be put together. Also when Media3 waits in vain for one of them. */
 internal class MuxingException(cause: Throwable) : IOException(cause)
@@ -147,7 +149,10 @@ internal class VideoExports(
             val result = tools.result()
             if (result == null || !request.isMetBy(result)) {
                 val onlySoundIsMissing = result != null && request.silent().isMetBy(result)
-                return failed(request, if (onlySoundIsMissing) ExportProblem.NO_SOUND else ExportProblem.WRONG_RESULT)
+                return failed(
+                    request, if (onlySoundIsMissing) ExportProblem.NO_SOUND else ExportProblem.WRONG_RESULT,
+                    aboutImages = result != null && !request.hasSidesOf(result),
+                )
             }
             // The original can change while it is read.
             if (!isSame(request)) return ExportState.Failed(ExportProblem.SOURCE_CHANGED)
@@ -155,11 +160,11 @@ internal class VideoExports(
             val job = currentCoroutineContext()[Job]
             withContext(NonCancellable) { tools.publish { job?.isActive != false } }
             onPublished()
-            return ExportState.Done(result.bytes ?: 0, request.media.size)
+            return ExportState.Done(result.bytes ?: 0, request)
         } catch (failure: IOException) {
             return when {
                 tools.freeBytes() < SPARE_BYTES / 2 -> ExportState.Failed(ExportProblem.NO_SPACE)
-                failure is UnsupportedVideoException -> failed(request, ExportProblem.UNSUPPORTED)
+                failure is UnsupportedVideoException -> failed(request, ExportProblem.UNSUPPORTED, failure.aboutImages)
                 failure is MuxingException && request.needsSound() -> failed(request, ExportProblem.NO_SOUND)
                 else -> ExportState.Failed(ExportProblem.NOT_SAVED)
             }
@@ -169,10 +174,10 @@ internal class VideoExports(
     }
 
     /** Often it is the sound that cannot be read or written, but Media3 does not always say it. */
-    private suspend fun failed(request: ExportRequest, problem: ExportProblem) =
+    private suspend fun failed(request: ExportRequest, problem: ExportProblem, aboutImages: Boolean = false) =
         // An original that changes or disappears looks like a video that cannot be read.
         if (!isSame(request)) ExportState.Failed(ExportProblem.SOURCE_CHANGED)
-        else ExportState.Failed(problem, request.silent().takeIf { request.needsSound() })
+        else ExportState.Failed(problem, request.silent().takeIf { request.needsSound() && !aboutImages })
 
     private suspend fun isSame(request: ExportRequest) = source.read(request.media) == VideoReading.Found(request.info)
 
@@ -189,12 +194,14 @@ internal class VideoExports(
 }
 
 /** Length and size as they were asked. Encoders may only round the sides, never choose a smaller video. */
-internal fun ExportRequest.isMetBy(result: VideoInfo): Boolean {
+internal fun ExportRequest.isMetBy(result: VideoInfo): Boolean =
+    abs(result.durationMs - trim.lengthMs) <= max(500, trim.lengthMs / 100) && hasSidesOf(result) &&
+        (result.hasAudio || !needsSound())
+
+private fun ExportRequest.hasSidesOf(result: VideoInfo): Boolean {
     val (width, height) = info.sides(quality)
     val sameShape = abs(result.width.toDouble() / result.height - width.toDouble() / height) < 0.03
-    return abs(result.durationMs - trim.lengthMs) <= max(500, trim.lengthMs / 100) && sameShape &&
-        abs(result.width - width) <= rounding(width) && abs(result.height - height) <= rounding(height) &&
-        (result.hasAudio || !needsSound())
+    return sameShape && abs(result.width - width) <= rounding(width) && abs(result.height - height) <= rounding(height)
 }
 
 private fun ExportRequest.needsSound() = withSound && (info.hasAudio || info.hasUnknownAudio)
@@ -208,7 +215,8 @@ private fun rounding(side: Int) = min(16, side / 8)
 internal fun ExportRequest.videoBitrate(): Int? = when {
     quality != Quality.ORIGINAL -> info.bitrate(quality)
     // The first image of a part depends on those before it, so the part has to be encoded again.
-    trim.startMs > 0 || !info.copiesImages -> info.bytes?.let { it * 8_000 / info.durationMs - if (info.hasAudio) AUDIO_BITS else 0 }
+    // A copy would also show again what another app had hidden at the beginning.
+    trim.startMs > 0 || !info.copiesImages || (info.images?.first ?: 0) < 0 -> info.bytes?.let { it * 8_000 / info.durationMs - if (info.hasAudio) AUDIO_BITS else 0 }
         ?: Quality.FULL_HD.bitsPerSecond
     else -> null
 }?.let { min(max(it, 200_000), 100_000_000).toInt() }

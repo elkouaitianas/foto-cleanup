@@ -10,7 +10,7 @@ data class VideoInfo(
     val height: Int,
     val bytes: Long?,
     val hasAudio: Boolean = true,
-    /** A sound that Android does not know, but Media3 finds in the file. */
+    /** A sound that Android does not know, but that is in the file. */
     val hasUnknownAudio: Boolean = false,
     /** Null when the file does not say it. */
     val frameRate: Float? = null,
@@ -22,7 +22,10 @@ data class VideoInfo(
     val format: String? = null,
     /** Whether a new file can take the images as they are. */
     val copiesImages: Boolean = true,
-    /** From the first image to the last one, in the file that is saved. Null when it is not known. */
+    /**
+     * From the first image to the last one, in the file that is saved. Null when it is not known. Another app can have
+     * hidden the beginning without removing it: those images are before zero.
+     */
     val images: LongRange? = null,
 ) {
     val whole get() = Trim(0, durationMs)

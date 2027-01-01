@@ -93,7 +93,7 @@ internal fun Context.videoInfo(file: FileDescriptor, bytes: Long?): VideoInfo? {
             height = if (turned) width else height,
             bytes = bytes?.takeIf { it > 0 },
             hasAudio = hasAudio,
-            hasUnknownAudio = !hasAudio && saved?.hasAudio == true,
+            hasUnknownAudio = !hasAudio && (saved?.hasAudio == true || file.declaresSound()),
             frameRate = images?.frameRate,
             rotation = rotation,
             lastImageMs = images?.lastMs,

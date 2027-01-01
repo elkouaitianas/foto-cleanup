@@ -198,7 +198,8 @@ internal fun ExportPanel(state: ExportState, actions: ExportActions, offers: (Ex
                 SecondaryAction(R.string.export_cancel, actions.cancel)
             }
             is ExportState.Done -> {
-                Announced(stringResource(R.string.export_done, sizeText(state.bytes), sizeText(state.originalBytes)))
+                Announced(stringResource(R.string.export_done, sizeText(state.bytes), sizeText(state.request.media.size)))
+                DetailText(state.request.whichPart())
                 DetailText(stringResource(R.string.export_done_original))
                 SecondaryAction(R.string.export_dismiss, actions.dismiss)
             }

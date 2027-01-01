@@ -37,7 +37,7 @@ class VideoExportsTest {
     @Test
     fun savesANewVideoAndLooksAtTheGalleryAgain() {
         assertTrue(exports.start(request))
-        assertEquals(ExportState.Done(11_000_000, 130_000_000), state)
+        assertEquals(ExportState.Done(11_000_000, request), state)
         assertEquals(1 to 1, tools.published to scans)
         assertFalse(tools.unfinished)
         exports.dismiss()
@@ -64,7 +64,7 @@ class VideoExportsTest {
         tools.whileEncoding = {}
         tools.result = good.copy(hasAudio = false, width = 360, height = 640)
         exports.start(request)
-        assertFailed(ExportProblem.WRONG_RESULT, silent)
+        assertFailed(ExportProblem.WRONG_RESULT)
         tools.result = good.copy(hasAudio = false)
         exports.start(silent)
         assertEquals(1, tools.published)
@@ -95,8 +95,17 @@ class VideoExportsTest {
         exports.start(request)
         assertFailed(ExportProblem.SOURCE_CHANGED)
         original = VideoReading.Found(info)
+        // The images cannot be decoded or encoded, or the encoder makes them smaller.
+        tools.whileEncoding = { throw UnsupportedVideoException(IOException(), aboutImages = true) }
+        exports.start(request)
+        assertFailed(ExportProblem.UNSUPPORTED)
+        tools.whileEncoding = {}
+        val good = tools.result!!
+        tools.result = good.copy(width = 360, height = 640)
+        exports.start(request)
+        assertFailed(ExportProblem.WRONG_RESULT)
         tools.whileEncoding = { original = VideoReading.Gone }
-        tools.result = tools.result!!.copy(hasAudio = false)
+        tools.result = good.copy(hasAudio = false)
         exports.start(request)
         assertFailed(ExportProblem.SOURCE_CHANGED)
     }
@@ -143,7 +152,7 @@ class VideoExportsTest {
     fun aVisibleVideoIsToldAsSaved() {
         tools.afterPublishing = exports::cancel
         exports.start(request)
-        assertEquals(ExportState.Done(11_000_000, 130_000_000), state)
+        assertEquals(ExportState.Done(11_000_000, request), state)
         assertEquals(1 to 1, tools.published to scans)
     }
 
@@ -242,6 +251,10 @@ class VideoExportsTest {
         assertEquals(
             17_205_333, request.copy(info = info.copy(copiesImages = false), quality = Quality.ORIGINAL).videoBitrate(),
         )
+        // Or another app had hidden the beginning, which a copy would show again.
+        val hidden = request.copy(info = info.copy(images = -600L..59_000L), quality = Quality.ORIGINAL)
+        assertEquals(17_205_333, hidden.videoBitrate())
+        assertNull(hidden.copy(info = info.copy(images = 0L..59_000L)).videoBitrate())
         // As much data as before: 130 MB in a minute, without the sound.
         assertEquals(17_205_333, request.copy(quality = Quality.ORIGINAL, trim = Trim(5_000, 30_000)).videoBitrate())
         assertEquals(3_000_000, request.videoBitrate())

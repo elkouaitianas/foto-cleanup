@@ -35,7 +35,8 @@ La compressione video M7 segue M3. Ogni fase richiede conferma esplicita, anche 
 | M7 | [T-704 · Nuovi video con la risoluzione promessa](tasks/T-704.md) | `video_worker` | T-702 |
 | M7 | [T-705 · Video TS esclusi e permesso sulla posizione su Android 10](tasks/T-705.md) | `video_worker` | T-704, T-205 |
 | M7 | [T-706 · Testo sulla posizione e osservazioni di T-705](tasks/T-706.md) | `video_worker` | T-705 |
-| M4 | [T-401 · Raggruppamento foto simili](tasks/T-401.md) | `media_worker` | T-703, T-704, T-205, T-705, T-706 |
+| M7 | [T-707 · Parte giusta, audio ed esito dei nuovi video](tasks/T-707.md) | `video_worker` | T-706 |
+| M4 | [T-401 · Raggruppamento foto simili](tasks/T-401.md) | `media_worker` | T-703, T-704, T-205, T-705, T-706, T-707 |
 | M4 | [T-402 · Rilevamento mosso e verifica M4](tasks/T-402.md) | `media_worker` | T-401 |
 | M5 | [T-501 · Classificazione AI sul dispositivo](tasks/T-501.md) | `ai_worker` | T-402 |
 | M5 | [T-502 · Verifica AI M5](tasks/T-502.md) | `reviewer` | T-501 |

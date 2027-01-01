@@ -109,6 +109,20 @@ class VideoExportDeviceTest {
         assertEquals(listOf(Color.RED, Color.GREEN), listOf(500L, 1_500L).map(new::colour))
     }
 
+    /** Another app cut it without encoding it again: a yellow second is still in the file, before the red one. */
+    @Test
+    fun whatAnotherAppHadHiddenStaysHidden() {
+        use("synthetic-hidden-start.mp4")
+        assertTrue("$info", info.hasAudio && info.images!!.first < -500)
+        val request = ExportRequest(video, info, Trim(0, 2_000), Quality.ORIGINAL)
+        for (asked in listOf(request, request.copy(withSound = false), request.copy(trim = Trim(1_000, 3_000)))) {
+            val new = export(asked)
+            assertEquals("$new", asked.withSound, new.info.hasAudio)
+            assertTrue("$new", abs(new.info.durationMs - 2_000) < 300)
+            context.contentResolver.delete(new.uri, null, null)
+        }
+    }
+
     private fun use(asset: String) {
         before = instrumentation.context.assets.open(asset).readBytes()
         file.writeBytes(before)
@@ -171,7 +185,7 @@ class VideoExportDeviceTest {
     /** Which sounds a device can read is up to its maker. The user has to know when one is lost, and can go on without. */
     @Test
     fun aSoundThatCannotBeReadIsNotLostInSilence() {
-        for (asset in listOf("synthetic-ac3.mp4", "synthetic-ac3.mkv")) {
+        for (asset in listOf("synthetic-ac3.mp4", "synthetic-ac3.mkv", "synthetic-pcm24.mov")) {
             use(asset)
             colours = List(4) { Color.RED }
             assertTrue("$asset $info", info.hasAudio || info.hasUnknownAudio)

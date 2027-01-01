@@ -334,9 +334,9 @@
     <string name="export_unsupported">Questo telefono non riesce a convertire il video.</string>
     <string name="export_wrong">Il risultato non corrisponde a ciò che hai scelto.</string>
     <string name="export_not_saved">Il salvataggio non è riuscito. Riprova.</string>
-    <string name="export_no_sound">Il salvataggio con l’audio non è riuscito. Può succedere quando nella parte scelta non ci sono suoni.</string>
+    <string name="export_no_sound">Il salvataggio con l’audio non è riuscito. Può succedere quando nella parte scelta non ci sono suoni, o quando il telefono non riconosce l’audio del video.</string>
     <string name="export_which_part">Riguarda il video %1$s, da %2$s a %3$s.</string>
-    <string name="export_try_without_sound">A volte è l’audio a impedire il salvataggio. Puoi provare a salvare la stessa parte senza.</string>
+    <string name="export_try_without_sound">A volte è l’audio a impedire il salvataggio. Se il telefono era molto occupato, riprova prima con l’audio. Altrimenti puoi salvare la stessa parte senza.</string>
     <string name="export_other_choices">Ora le scelte sono diverse. Per salvare senza audio quella parte, sceglila di nuovo.</string>
     <string name="export_without_sound">Salva senza audio</string>
     <string name="export_stopped">Android ha interrotto il lavoro.</string>
