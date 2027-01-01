@@ -2171,7 +2171,8 @@
       "T-704",
       "T-205",
       "T-705",
-      "T-706"
+      "T-706",
+      "T-707"
     ]
   },
   {
@@ -3547,5 +3548,30 @@
       }
     ],
     "rejections": 1
+  },
+  {
+    "id": "T-707",
+    "title": "Parte giusta, audio ed esito dei nuovi video",
+    "role": "video_worker",
+    "milestone": "M7",
+    "deps": [
+      "T-706"
+    ],
+    "status": "TODO",
+    "owner": null,
+    "developer": null,
+    "reviewer": null,
+    "completedBy": null,
+    "integratedBy": null,
+    "rounds": 0,
+    "updatedAt": null,
+    "issue": null,
+    "branch": null,
+    "commit": null,
+    "pr": null,
+    "checkpoint": null,
+    "reason": null,
+    "review": null,
+    "history": []
   }
 ]
