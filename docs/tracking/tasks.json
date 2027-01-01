@@ -2043,7 +2043,8 @@
     "deps": [
       "T-703",
       "T-704",
-      "T-205"
+      "T-205",
+      "T-705"
     ]
   },
   {
@@ -3249,5 +3250,31 @@
       }
     ],
     "rejections": 1
+  },
+  {
+    "id": "T-705",
+    "title": "Video TS esclusi e permesso sulla posizione su Android 10",
+    "role": "video_worker",
+    "milestone": "M7",
+    "deps": [
+      "T-704",
+      "T-205"
+    ],
+    "status": "TODO",
+    "owner": null,
+    "developer": null,
+    "reviewer": null,
+    "completedBy": null,
+    "integratedBy": null,
+    "rounds": 0,
+    "updatedAt": null,
+    "issue": null,
+    "branch": null,
+    "commit": null,
+    "pr": null,
+    "checkpoint": null,
+    "reason": null,
+    "review": null,
+    "history": []
   }
 ]
