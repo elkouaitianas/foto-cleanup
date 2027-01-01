@@ -1796,19 +1796,19 @@
   {
     "owner": "claude-703-b",
     "developer": "claude-703-b",
-    "reviewer": null,
+    "reviewer": "codex-pm",
     "completedBy": null,
     "integratedBy": null,
-    "rounds": 0,
-    "rejections": 0,
-    "updatedAt": "2026-12-29T00:07:07.950Z",
+    "rounds": 1,
+    "rejections": 1,
+    "updatedAt": "2027-01-01T12:28:06.137Z",
     "issue": 39,
     "branch": "claude/t-703-verifica-m7-r2",
     "commit": "76340d531889bd1cefef33c1f358b135ef32f6a9",
     "pr": null,
     "checkpoint": "Prove finite, scrittura del verbale",
-    "reason": null,
-    "review": null,
+    "reason": "Verifica r2 di claude-703-b: M7 non chiudibile per D10 e D11 sui video TS, corretti in T-705",
+    "review": "docs/reviews/T-703-r2.md",
     "history": [
       {
         "at": "2026-12-27T18:11:39.466Z",
@@ -2005,9 +2005,19 @@
         "from": "IN_PROGRESS",
         "to": "IN_REVIEW",
         "commit": "76340d531889bd1cefef33c1f358b135ef32f6a9"
+      },
+      {
+        "at": "2027-01-01T12:28:06.137Z",
+        "agent": "codex-pm",
+        "command": "reject",
+        "from": "IN_REVIEW",
+        "reason": "Verifica r2 di claude-703-b: M7 non chiudibile per D10 e D11 sui video TS, corretti in T-705",
+        "to": "IN_PROGRESS",
+        "commit": "76340d531889bd1cefef33c1f358b135ef32f6a9",
+        "review": "docs/reviews/T-703-r2.md"
       }
     ],
-    "status": "IN_REVIEW",
+    "status": "IN_PROGRESS",
     "gated": false,
     "id": "T-703",
     "title": "Verifica editor M7",
