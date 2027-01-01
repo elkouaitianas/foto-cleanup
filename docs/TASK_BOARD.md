@@ -1,6 +1,6 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2027-01-01 18:55 UTC · **29/42 integrati** · 0 disponibili · 0 inattivi
+Aggiornamento del 2027-01-01 18:58 UTC · **29/42 integrati** · 0 disponibili · 0 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
@@ -88,7 +88,7 @@ Nessun task disponibile.
 | [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | claude-205-a | claude-205-a | claude-205-r2 | 2 | 1 | claude-205-a | codex-pm | [#43](https://github.com/elkouaitianas/foto-cleanup/pull/43) | 2027-01-01 11:00 |
 | [T-705](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-705.md) | claude-705-a | claude-705-a | claude-705-r | 1 | 0 | claude-705-a | codex-pm | [#45](https://github.com/elkouaitianas/foto-cleanup/pull/45) | 2027-01-01 13:34 |
 | [T-706](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-706.md) | claude-706-a | claude-706-a | claude-706-r2 | 2 | 1 | claude-706-a | codex-pm | [#47](https://github.com/elkouaitianas/foto-cleanup/pull/47) | 2027-01-01 15:49 |
-| [T-707](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-707.md) | claude-707-a | claude-707-a | — | — | 0 | — | — | — | 2027-01-01 18:55 |
+| [T-707](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-707.md) | claude-707-a | claude-707-a | — | — | 0 | — | — | — | 2027-01-01 18:58 |
 
 ## Passaggi di consegne
 
@@ -123,7 +123,7 @@ Nessun task disponibile.
 | [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md) | claude/gallant-wright-vhiq9r | — | — |
 | [T-705](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-705.md) | claude/gallant-wright-vhiq9r | — | — |
 | [T-706](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-706.md) | claude/gallant-wright-vhiq9r | — | — |
-| [T-707](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-707.md) | claude/gallant-wright-vhiq9r | — | — |
+| [T-707](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-707.md) | claude/gallant-wright-vhiq9r | Suite completa in corso | — |
 
 ## Attività per agente
 
