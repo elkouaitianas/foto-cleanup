@@ -8,7 +8,7 @@ import java.io.FileDescriptor
 internal class Mp4Track(
     /** "vide" or "soun", or something else. */
     val kind: String?,
-    /** How long the track is in the file, including what is hidden. */
+    /** How long its images or sounds last in the file, including what is hidden and without the wait. */
     val lengthMs: Long,
     /** Which parts of it are shown, in order. None when it is shown whole. */
     val edits: List<Edit>,
@@ -66,13 +66,25 @@ private class Mp4Reader(private val read: (Long, Int) -> ByteArray?) {
     private fun track(box: Box, movieScale: Long?): Mp4Track {
         val parts = boxes(box.from, box.to).toList()
         val media = parts.firstOrNull { it.name == "mdia" }?.let { boxes(it.from, it.to).toList() }.orEmpty()
-        val (scale, length) = media.firstOrNull { it.name == "mdhd" }?.let(::scaleAndLength) ?: (null to 0L)
+        val (scale, told) = media.firstOrNull { it.name == "mdhd" }?.let(::scaleAndLength) ?: (null to 0L)
         val list = parts.firstOrNull { it.name == "edts" }?.let { edits -> boxes(edits.from, edits.to).firstOrNull { it.name == "elst" } }
+        val edits = if (list == null || scale == null || movieScale == null) emptyList() else edits(list, scale, movieScale)
+        // Some writers, as Android since version 11, tell a length that includes the wait. The samples do not.
+        val length = media.firstOrNull { it.name == "minf" }?.let(::samplesLength)
         return Mp4Track(
             kind = media.firstOrNull { it.name == "hdlr" }?.part(8, 4)?.let { String(it, Charsets.ISO_8859_1) },
-            lengthMs = if (scale == null) 0 else length.toMs(scale),
-            edits = if (list == null || scale == null || movieScale == null) emptyList() else edits(list, scale, movieScale),
+            lengthMs = if (scale == null) 0 else (length ?: told).toMs(scale),
+            edits = edits,
         )
+    }
+
+    /** The sum of how long each sample lasts. Null when the file does not say it here. */
+    private fun samplesLength(information: Box): Long? {
+        val table = boxes(information.from, information.to).firstOrNull { it.name == "stbl" } ?: return null
+        val times = boxes(table.from, table.to).firstOrNull { it.name == "stts" } ?: return null
+        val count = times.part(4, 4)?.number(0, 4)?.takeIf { it in 1..MOST_TIMES } ?: return null
+        val runs = times.part(8, count.toInt() * 8) ?: return null
+        return (0 until count.toInt()).sumOf { runs.number(it * 8, 4) * runs.number(it * 8 + 4, 4) }.takeIf { it > 0 }
     }
 
     private fun edits(box: Box, scale: Long, movieScale: Long): List<Mp4Track.Edit> {
@@ -121,6 +133,9 @@ private class Mp4Reader(private val read: (Long, Int) -> ByteArray?) {
         /** More than any real file needs before its tracks. A damaged one ends here. */
         const val MOST_BOXES = 10_000
         const val MOST_EDITS = 1_000L
+
+        /** Hours of images with different durations, in 4 MB. */
+        const val MOST_TIMES = 500_000L
     }
 }
 

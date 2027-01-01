@@ -12,6 +12,7 @@ import android.media.MediaCodecInfo
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
+import android.media.MediaMuxer
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
@@ -112,7 +113,7 @@ class VideoExportDeviceTest {
     /** Neither the preview nor the new video may show again what another app took away. */
     @Test
     fun aVideoWithAHiddenPartCannotBeChanged() {
-        for (part in listOf("start", "start-long", "start-hevc", "start-late", "middle", "end")) {
+        for (part in listOf("start", "start-long", "start-still", "start-hevc", "start-late", "middle", "cover-middle", "end", "late-end")) {
             before = instrumentation.context.assets.open("synthetic-hidden-$part.mp4").readBytes()
             val original = addToTheGallery()
             assertEquals(part, VideoReading.Hidden, runBlocking { AndroidVideoSource(context).read(indexed(original)) })
@@ -127,7 +128,7 @@ class VideoExportDeviceTest {
         val ordinary = instrumentation.context.assets.list("")!!.filter {
             it.startsWith("synthetic-") && !it.startsWith("synthetic-hidden-") && !it.endsWith(".ts")
         }
-        assertTrue("$ordinary", ordinary.size >= 13)
+        assertTrue("$ordinary", ordinary.size >= 14)
         for (asset in ordinary) {
             file.writeBytes(instrumentation.context.assets.open(asset).readBytes())
             // Dolby Vision or another format can be unknown to a device.
@@ -137,6 +138,52 @@ class VideoExportDeviceTest {
         assertTrue("$info", info.copiesImages)
         colours = emptyList()
         export(Trim(0, 2_000), Quality.ORIGINAL)
+    }
+
+    /** As a recorder that receives the first image late. Android writes it in another way than the other programs. */
+    @Test
+    fun imagesThatBeginLateAreNotAHiddenPart() {
+        val source = File(context.cacheDir, "synthetic-source.mp4")
+        try {
+            source.writeBytes(before)
+            for (wait in listOf(400_000L, 700_000L, 1_500_000L)) {
+                file.delete()
+                copyWithLateImages(source, wait)
+                before = file.readBytes()
+                info = requireNotNull(read(file))
+                assertFalse("$wait $info", info.hidesImages)
+            }
+            colours = emptyList()
+            export(Trim(0, 4_000), Quality.ORIGINAL)
+        } finally {
+            source.delete()
+        }
+    }
+
+    private fun copyWithLateImages(source: File, waitUs: Long) {
+        val muxer = MediaMuxer(file.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(source.path)
+            val formats = (0 until extractor.trackCount).map(extractor::getTrackFormat)
+            val tracks = formats.map(muxer::addTrack)
+            muxer.start()
+            formats.indices.forEach(extractor::selectTrack)
+            val buffer = ByteBuffer.allocate(1 shl 20)
+            while (true) {
+                val size = extractor.readSampleData(buffer, 0)
+                if (size < 0) break
+                val track = extractor.sampleTrackIndex
+                val late = if (formats[track].getString(MediaFormat.KEY_MIME)!!.startsWith("video/")) waitUs else 0
+                val key = if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+                muxer.writeSampleData(tracks[track], buffer, MediaCodec.BufferInfo().apply { set(0, size, extractor.sampleTime + late, key) })
+                extractor.advance()
+            }
+            muxer.stop()
+        } finally {
+            extractor.release()
+            muxer.release()
+        }
     }
 
     /** Emulators cannot decode these images, and giving up the sound would not help. */

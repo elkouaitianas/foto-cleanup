@@ -29,7 +29,7 @@ class Mp4TracksTest {
     })
 
     /** The movie counts thousandths, the track counts 12,800 in a second. */
-    private fun track(kind: String, vararg edits: Pair<Long, Long>, wide: Boolean = false, length: Long = 64_000): ByteArray {
+    private fun track(kind: String, vararg edits: Pair<Long, Long>, wide: Boolean = false, length: Long = 64_000, samples: Long? = null): ByteArray {
         val list = box("elst", bytes {
             writeInt(if (wide) 1 shl 24 else 0)
             writeInt(edits.size)
@@ -38,7 +38,11 @@ class Mp4TracksTest {
                 writeInt(1 shl 16)
             }
         })
-        val media = box("mdia", times("mdhd", 12_800, length, wide), box("hdlr", ByteArray(8), kind.toByteArray(), ByteArray(13)))
+        // The last one lasts longer than the others.
+        val table = if (samples == null) ByteArray(0) else box("minf", box("vmhd", ByteArray(12)), box("stbl", box("stsd", ByteArray(8)), box("stts", bytes {
+            for (number in listOf(0, 2, 9, 512, 1, samples.toInt() - 9 * 512)) writeInt(number)
+        })))
+        val media = box("mdia", times("mdhd", 12_800, length, wide), box("hdlr", ByteArray(8), kind.toByteArray(), ByteArray(13)), table)
         return if (edits.isEmpty()) box("trak", box("tkhd", ByteArray(84)), media)
         else box("trak", box("tkhd", ByteArray(84)), box("edts", list), media)
     }
@@ -88,9 +92,21 @@ class Mp4TracksTest {
         }
     }
 
+    /** Android since version 11 counts the wait in the length of the track, and ffmpeg does not. */
+    @Test
+    fun aWaitIsNotAHiddenEnd() {
+        fun video(told: Long, samples: Long, shownMs: Long) =
+            tracks(movie(track("vide", 1_500L to -1L, shownMs to 0L, length = told, samples = samples))).single()
+        for (told in listOf(64_000L, 64_000L + 19_200)) {
+            assertFalse(video(told, 64_000, 5_000).hidesMiddleOrEnd)
+            assertEquals(5_000L to 1_500L, video(told, 64_000, 5_000).run { lengthMs to waitMs })
+            assertTrue(video(told, 64_000, 4_000).hidesMiddleOrEnd)
+        }
+    }
+
     @Test
     fun aDamagedFileEndsTheSearch() {
-        val whole = movie(track("vide", 1_000L to 0L, 2_000L to 38_400L), track("soun", 5_000L to 1_024L, wide = true))
+        val whole = movie(track("vide", 1_000L to 0L, 2_000L to 38_400L, samples = 64_000), track("soun", 5_000L to 1_024L, wide = true))
         for (end in whole.indices) tracks(whole.copyOf(end), whole.size.toLong())
         for (at in whole.indices) for (value in listOf(0, 1, 0x7f, 0xff)) tracks(whole.copyOf().also { it[at] = value.toByte() })
         // Very many boxes.
