@@ -1796,19 +1796,19 @@
   {
     "owner": "claude-703-c",
     "developer": "claude-703-c",
-    "reviewer": "codex-pm",
+    "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 1,
     "rejections": 1,
-    "updatedAt": "2027-01-01T18:42:07.403Z",
+    "updatedAt": "2027-01-01T18:52:35.667Z",
     "issue": 39,
     "branch": "claude/t-703-verifica-m7-r3",
-    "commit": "76340d531889bd1cefef33c1f358b135ef32f6a9",
+    "commit": "f530f3586d483a3ce16a8eeb750be8295ca96f6a",
     "pr": null,
     "checkpoint": "Ultime prove su MP4 con edit list",
     "reason": null,
-    "review": "docs/reviews/T-703-r2.md",
+    "review": null,
     "history": [
       {
         "at": "2026-12-27T18:11:39.466Z",
@@ -2106,9 +2106,17 @@
         "to": "IN_PROGRESS",
         "commit": "76340d531889bd1cefef33c1f358b135ef32f6a9",
         "checkpoint": "Ultime prove su MP4 con edit list"
+      },
+      {
+        "at": "2027-01-01T18:52:35.667Z",
+        "agent": "claude-703-c",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "f530f3586d483a3ce16a8eeb750be8295ca96f6a"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-703",
     "title": "Verifica editor M7",
