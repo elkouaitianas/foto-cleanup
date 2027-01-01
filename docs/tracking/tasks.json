@@ -3270,14 +3270,14 @@
       "T-704",
       "T-205"
     ],
-    "status": "PR_OPEN",
+    "status": "DONE",
     "owner": "claude-705-a",
     "developer": "claude-705-a",
     "reviewer": "claude-705-r",
     "completedBy": "claude-705-a",
-    "integratedBy": null,
+    "integratedBy": "codex-pm",
     "rounds": 1,
-    "updatedAt": "2027-01-01T13:18:20.486Z",
+    "updatedAt": "2027-01-01T13:34:19.084Z",
     "issue": 44,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": "b27ec63e99440864592109f63e30f1623a763def",
@@ -3326,6 +3326,14 @@
         "to": "PR_OPEN",
         "commit": "b27ec63e99440864592109f63e30f1623a763def",
         "pr": 45
+      },
+      {
+        "at": "2027-01-01T13:34:19.084Z",
+        "agent": "codex-pm",
+        "command": "done",
+        "from": "PR_OPEN",
+        "to": "DONE",
+        "commit": "b27ec63e99440864592109f63e30f1623a763def"
       }
     ]
   }
