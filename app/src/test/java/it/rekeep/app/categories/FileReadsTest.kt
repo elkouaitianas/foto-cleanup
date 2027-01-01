@@ -115,6 +115,18 @@ class FileReadsTest {
         assertEquals(7, reads.read(file(1)) { 7 })
     }
 
+    /** Android 10 opens a file in another way after the user lets ReKeep read the location. */
+    @Test
+    fun aStuckFileIsTriedAgainWithTheLocation() = runBlocking {
+        var whole = false
+        val reads = FileReads(LIMIT_MS) { whole }
+        assertStuck(1, reads)
+        assertStuck(1, reads)
+        assertEquals(1, calls.get())
+        whole = true
+        assertEquals(7, reads.read(file(1)) { it.next(file(1)); 7 })
+    }
+
     @Test
     fun theComparisonWithTheBinDoesNotWaitForever() = runBlocking {
         val bytes = ByteArray(200_000) { it.toByte() }

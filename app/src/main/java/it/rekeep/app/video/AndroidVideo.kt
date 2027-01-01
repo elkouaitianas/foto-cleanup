@@ -36,16 +36,19 @@ internal class AndroidVideoSource(private val context: Context) : VideoSource {
 
     override suspend fun read(media: IndexedMedia): VideoReading = withContext(Dispatchers.IO) {
         if (!isAsIndexed(media)) return@withContext VideoReading.Gone
-        val info = try {
-            context.openVideo(media).use { context.videoInfo(it.fileDescriptor, media.size) }
+        val reading = try {
+            context.openVideo(media).use {
+                if (it.fileDescriptor.isStream()) VideoReading.Stream
+                else context.videoInfo(it.fileDescriptor, media.size)?.let(VideoReading::Found) ?: VideoReading.Unreadable
+            }
         } catch (_: IOException) {
-            null
+            VideoReading.Unreadable
         } catch (_: RuntimeException) {
             // The provider and the parser run in other processes.
-            null
+            VideoReading.Unreadable
         }
         // What was read has to belong to the video that the user chose.
-        if (!isAsIndexed(media)) VideoReading.Gone else info?.let { VideoReading.Found(it) } ?: VideoReading.Unreadable
+        if (isAsIndexed(media)) reading else VideoReading.Gone
     }
 
     /** Not the generation, which changes also when the user makes the file a favourite. */
@@ -56,6 +59,17 @@ internal class AndroidVideoSource(private val context: Context) : VideoSource {
         false
     } catch (_: RuntimeException) {
         false
+    }
+}
+
+/** Told from the content, because the name and the gallery can say something else. */
+internal fun FileDescriptor.isStream(): Boolean {
+    val retriever = MediaMetadataRetriever()
+    try {
+        retriever.setDataSource(this)
+        return retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_MIMETYPE) == "video/mp2ts"
+    } finally {
+        retriever.release()
     }
 }
 

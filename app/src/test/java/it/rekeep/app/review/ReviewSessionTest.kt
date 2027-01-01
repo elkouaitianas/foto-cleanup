@@ -51,6 +51,26 @@ class ReviewSessionTest {
         assertEquals(source.missing, ready.missing)
     }
 
+    /** Also while the first search goes on, because it can be waiting for the files that need the permission. */
+    @Test
+    fun theAccessToTheLocationBeginsANewSearch() {
+        source.location = false
+        source.gate = CompletableDeferred()
+        session.open(ReviewCategory.DUPLICATES)
+        session.resume()
+        assertEquals(listOf("find"), source.calls)
+        source.location = true
+        session.resume()
+        assertEquals(listOf("find", "find"), source.calls)
+        source.gate!!.complete(Unit)
+        assertEquals(2, ready.groups.size)
+        session.resume()
+        assertEquals("recheck", source.calls.last())
+        source.location = false
+        session.resume()
+        assertEquals("find", source.calls.last())
+    }
+
     @Test
     fun categoriesAreListedAgainAndNotKept() {
         for (category in listOf(ReviewCategory.SCREENSHOTS, ReviewCategory.WHATSAPP, ReviewCategory.VIDEOS)) {
@@ -370,6 +390,7 @@ class ReviewSessionTest {
         var gate: CompletableDeferred<Unit>? = null
         var hidden = emptySet<Long>()
         var deaf = false
+        var location = true
         var late: Exception? = null
 
         private fun report() = DuplicateReport(groups.map { DuplicateGroup(10, it) }, 5, 0, 0, 0, 0, missing)
@@ -411,7 +432,7 @@ class ReviewSessionTest {
             return VideoReport(emptyList(), 0, missing)
         }
 
-        override fun readsLocation() = true
+        override fun readsLocation() = location
 
         override fun epoch() = epoch
     }

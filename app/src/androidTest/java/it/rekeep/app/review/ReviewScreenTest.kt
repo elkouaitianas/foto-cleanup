@@ -57,6 +57,7 @@ import it.rekeep.app.media.MediaKind
 import it.rekeep.app.media.MediaReadException
 import it.rekeep.app.media.MediaScope
 import it.rekeep.app.work.ScanAccess
+import it.rekeep.app.trash.LocationAccess
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -81,6 +82,7 @@ class ReviewScreenTest {
     private val source = Source()
     private lateinit var session: ReviewSession
     private var fontScale by mutableStateOf(1f)
+    private var location by mutableStateOf<LocationAccess?>(null)
     private val edited = mutableListOf<IndexedMedia>()
     private var narrow by mutableStateOf(false)
 
@@ -101,7 +103,7 @@ class ReviewScreenTest {
                                 // The last one has no preview.
                                 if (media.id == 5L) null else Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
                             }
-                            ReviewScreen(state, session, preview, {}) { edited += it }
+                            ReviewScreen(state, session, preview, {}, location) { edited += it }
                         }
                     }
                 }
@@ -267,6 +269,33 @@ class ReviewScreenTest {
         for (id in listOf(R.string.review_incomplete, R.string.missing_outdated, R.string.missing_videos, R.string.missing_detached)) {
             inGrid(text(id))
         }
+    }
+
+    /** On Android 10, which has no bin that asks for it. */
+    @Test
+    fun theDuplicatesAskForTheLocation() {
+        val asked = mutableListOf<String>()
+        fun access(granted: Boolean, refused: Boolean) = LocationAccess(granted, refused, { asked += "ask" }, { asked += "settings" })
+        open(ReviewCategory.DUPLICATES)
+        compose.onNodeWithText(text(R.string.review_start)).assertExists()
+        compose.onNodeWithText(text(R.string.location_ask)).assertDoesNotExist()
+        on { location = access(granted = false, refused = false) }
+        clickInGrid(text(R.string.location_ask))
+        on { location = access(granted = false, refused = true) }
+        clickInGrid(text(R.string.access_settings))
+        assertEquals(listOf("ask", "settings"), asked)
+        on { location = access(granted = true, refused = false) }
+        compose.onNodeWithText(text(R.string.location_ask)).assertDoesNotExist()
+
+        // It can be why the search failed.
+        on { location = access(granted = false, refused = false) }
+        source.failure = MediaReadException.VolumeUnavailable()
+        on { session.searchAgain() }
+        click(R.string.location_ask)
+        assertEquals(3, asked.size)
+        source.failure = null
+        open(ReviewCategory.VIDEOS)
+        compose.onNodeWithText(text(R.string.location_ask)).assertDoesNotExist()
     }
 
     @Test

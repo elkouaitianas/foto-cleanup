@@ -50,14 +50,17 @@ class VideoSessionTest {
     fun aVideoThatCannotBeUsedIsTold() {
         answer = { VideoReading.Gone }
         session.open(video)
-        assertEquals(EditorStep.Unavailable(gone = true), step)
+        assertEquals(EditorStep.Unavailable(VideoReading.Gone), step)
         // Nothing to edit.
         session.move(Edge.START, 5)
         session.choose(Quality.SD)
-        assertEquals(EditorStep.Unavailable(gone = true), step)
+        assertEquals(EditorStep.Unavailable(VideoReading.Gone), step)
         answer = { VideoReading.Unreadable }
         session.resume()
-        assertEquals(EditorStep.Unavailable(gone = false), step)
+        assertEquals(EditorStep.Unavailable(VideoReading.Unreadable), step)
+        answer = { VideoReading.Stream }
+        session.resume()
+        assertEquals(EditorStep.Unavailable(VideoReading.Stream), step)
     }
 
     @Test
@@ -70,7 +73,7 @@ class VideoSessionTest {
         // Removed while another app was on screen.
         answer = { VideoReading.Gone }
         session.resume()
-        assertEquals(EditorStep.Unavailable(gone = true), step)
+        assertEquals(EditorStep.Unavailable(VideoReading.Gone), step)
 
         answer = { VideoReading.Found(info) }
         session.resume()

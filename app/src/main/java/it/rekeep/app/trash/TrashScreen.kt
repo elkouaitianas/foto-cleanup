@@ -47,6 +47,14 @@ import it.rekeep.app.review.sizeText
 /** The access to the location inside the files, which the system asks for on its own. */
 internal class LocationAccess(val granted: Boolean, val refused: Boolean, val ask: () -> Unit, val openSettings: () -> Unit)
 
+@Composable
+internal fun LocationPanel(location: LocationAccess, @StringRes without: Int) = InfoPanel(stringResource(R.string.location_title)) {
+    DetailText(stringResource(R.string.location_reason))
+    DetailText(stringResource(without))
+    SecondaryAction(R.string.location_ask, location.ask)
+    if (location.refused) SecondaryAction(R.string.access_settings, location.openSettings)
+}
+
 /** On the home screen, when there is something to move or to restore. */
 @Composable
 internal fun TrashPanel(marked: List<IndexedMedia>, state: TrashState, open: () -> Unit) {
@@ -219,12 +227,7 @@ private fun Marks(
         return
     }
     MarkedCount(marked)
-    if (!location.granted) InfoPanel(stringResource(R.string.location_title)) {
-        DetailText(stringResource(R.string.location_reason))
-        DetailText(stringResource(R.string.location_without))
-        SecondaryAction(R.string.location_ask, location.ask)
-        if (location.refused) SecondaryAction(R.string.access_settings, location.openSettings)
-    }
+    if (!location.granted) LocationPanel(location, R.string.location_without)
     DetailText(stringResource(R.string.bin_hint))
     if (marked.size > TrashSession.MAX_ITEMS) Batches()
     val ready = (step as? TrashStep.Checked)?.marks?.leaving?.isNotEmpty() == true

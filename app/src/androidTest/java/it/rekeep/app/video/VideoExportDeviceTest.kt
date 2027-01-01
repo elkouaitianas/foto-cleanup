@@ -55,6 +55,9 @@ class VideoExportDeviceTest {
     private val unfinished = File(context.cacheDir, "video-export.mp4")
     private val tools = AndroidExportTools(context, { Uri.fromFile(file) })
     private lateinit var before: ByteArray
+
+    /** Of each second of the original. */
+    private var colours = listOf(Color.RED, Color.GREEN, Color.BLUE, Color.WHITE)
     private lateinit var info: VideoInfo
     private lateinit var exports: VideoExports
     private lateinit var gallery: Set<Uri>
@@ -169,12 +172,15 @@ class VideoExportDeviceTest {
     fun aSoundThatCannotBeReadIsNotLostInSilence() {
         for (asset in listOf("synthetic-ac3.mp4", "synthetic-ac3.mkv")) {
             use(asset)
+            colours = List(4) { Color.RED }
             assertTrue("$asset $info", info.hasAudio || info.hasUnknownAudio)
             val request = ExportRequest(video, info, Trim(0, 2_000), Quality.ORIGINAL)
             runOnMain { exports.start(request) }
             val state = outcome()
             if (state is ExportState.Done) {
-                assertTrue(asset, New((videos() - gallery).single()).info.hasAudio)
+                val new = New((videos() - gallery).single())
+                assertTrue(asset, new.info.hasAudio)
+                assertImages(new, request.trim)
             } else {
                 assertEquals("$asset $state", request.copy(withSound = false), (state as ExportState.Failed).silent)
                 assertNothingNew()
@@ -184,14 +190,16 @@ class VideoExportDeviceTest {
         }
     }
 
-    /** Media3 saves this kind of file, but cannot describe its tracks. */
+    /** A copied part of it can have no visible images. The name does not matter. */
     @Test
-    fun aTelevisionRecordingIsCopied() {
-        use("synthetic-stream.ts")
-        assertTrue("$info", info.copiesImages)
-        val new = export(Trim(0, 2_000), Quality.ORIGINAL)
-        assertTrue("$new", new.info.hasAudio)
-        assertEquals("$new", 320 to 240, new.info.width to new.info.height)
+    fun aTelevisionRecordingCannotBeChanged() {
+        before = instrumentation.context.assets.open("synthetic-stream.ts").readBytes()
+        for (name in listOf("synthetic-original.ts", "synthetic-original.mp4")) {
+            val original = addToTheGallery(name)
+            assertEquals(name, VideoReading.Stream, runBlocking { AndroidVideoSource(context).read(indexed(original)) })
+            assertArrayEquals(before, context.contentResolver.openInputStream(original)!!.use { it.readBytes() })
+            context.contentResolver.delete(original, null, null)
+        }
     }
 
     /** These images are copied, not encoded, so this does not depend on the encoders of the device. */
@@ -348,11 +356,7 @@ class VideoExportDeviceTest {
     fun savesAVideoOfTheGallery() {
         val resolver = context.contentResolver
         val original = addToTheGallery()
-        val modified = resolver.query(original, arrayOf(MediaStore.Video.Media.DATE_MODIFIED), null, null, null)!!
-            .use { it.moveToFirst(); it.getLong(0) }
-        val media = IndexedMedia(
-            VOLUME, ContentUris.parseId(original), MediaKind.VIDEO, before.size.toLong(), modified, 1, "",
-        )
+        val media = indexed(original)
         val reading = runBlocking { AndroidVideoSource(context).read(media) }
         assertTrue("$reading", reading is VideoReading.Found)
 
@@ -373,6 +377,7 @@ class VideoExportDeviceTest {
         assertTrue("Never in the foreground", foreground)
         val new = New((videos() - gallery).single { ContentUris.parseId(it) != ContentUris.parseId(original) })
         assertTrue("$new", abs(new.info.durationMs - 3_000) < 300)
+        assertImages(new, Trim(1_000, 4_000))
         assertArrayEquals(before, resolver.openInputStream(original)!!.use { it.readBytes() })
         runOnMain { shared.dismiss(); activity.finish() }
     }
@@ -393,26 +398,33 @@ class VideoExportDeviceTest {
     }
 
     /** A video of the gallery that is not one of ReKeep's results. */
-    private fun addToTheGallery(): Uri {
+    private fun addToTheGallery(name: String = "synthetic-original.mp4"): Uri {
+        val type = if (name.endsWith(".ts")) "video/mp2ts" else "video/mp4"
         val resolver = context.contentResolver
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
             @Suppress("DEPRECATION")
-            val movie = File(Environment.getExternalStorageDirectory(), "Movies/synthetic-original.mp4")
+            val movie = File(Environment.getExternalStorageDirectory(), "Movies/$name")
             movie.writeBytes(before)
             val added = LinkedBlockingQueue<Uri>()
-            MediaScannerConnection.scanFile(context, arrayOf(movie.path), arrayOf("video/mp4")) { _, uri -> added.put(uri) }
+            MediaScannerConnection.scanFile(context, arrayOf(movie.path), arrayOf(type)) { _, uri -> added.put(uri) }
             val id = ContentUris.parseId(requireNotNull(added.poll(TIMEOUT, TimeUnit.MILLISECONDS)))
             return ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
         }
         val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val original = requireNotNull(resolver.insert(collection, ContentValues().apply {
-            put(MediaStore.Video.Media.DISPLAY_NAME, "synthetic-original.mp4")
-            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+            put(MediaStore.Video.Media.DISPLAY_NAME, name)
+            put(MediaStore.Video.Media.MIME_TYPE, type)
             put(MediaStore.Video.Media.IS_PENDING, 1)
         }))
         resolver.openOutputStream(original)!!.use { it.write(before) }
         resolver.update(original, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
         return original
+    }
+
+    private fun indexed(video: Uri): IndexedMedia {
+        val modified = context.contentResolver.query(video, arrayOf(MediaStore.Video.Media.DATE_MODIFIED), null, null, null)!!
+            .use { it.moveToFirst(); it.getLong(0) }
+        return IndexedMedia(VOLUME, ContentUris.parseId(video), MediaKind.VIDEO, before.size.toLong(), modified, 1, "")
     }
 
     /** First it has to say that there is no sound, and save nothing. */
@@ -433,7 +445,14 @@ class VideoExportDeviceTest {
         assertTrue("$state", state is ExportState.Done)
         assertArrayEquals("The original changed", before, file.readBytes())
         assertFalse(unfinished.exists())
-        return New((videos() - gallery).single())
+        return New((videos() - gallery).single()).also { assertImages(it, request.trim) }
+    }
+
+    /** In the middle of each second of the original. Right sizes and sounds do not tell that the images can be seen. */
+    private fun assertImages(new: New, trim: Trim) {
+        val moments = (0..3).filter { it * 1_000L + 500 in trim.startMs + 100..trim.endMs - 100 }
+        assertTrue("$trim", moments.isNotEmpty())
+        assertEquals("$new", moments.map(colours::get), moments.map { new.colour(it * 1_000L + 500 - trim.startMs) })
     }
 
     private fun assertNothingNew() {

@@ -39,6 +39,7 @@ import it.rekeep.app.index.IndexedMedia
 import it.rekeep.app.index.MediaKind
 import java.io.File
 import java.io.FileNotFoundException
+import java.util.concurrent.CountDownLatch
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +68,7 @@ class VideoScreenTest {
     private lateinit var session: VideoSession
     private var reading: VideoReading? = null
     private val opened = mutableListOf<ParcelFileDescriptor>()
+    private var gate = CountDownLatch(0)
     private var visible by mutableStateOf(true)
     private var export by mutableStateOf<ExportState>(ExportState.Idle)
     private val asked = mutableListOf<Any>()
@@ -199,6 +201,22 @@ class VideoScreenTest {
         assertTrue(shows(R.string.export_encoded_again) && !shows(R.string.export_same_images))
     }
 
+    /** Otherwise a touch would miss what it was about to reach. */
+    @Test
+    fun openingThePreviewDoesNotMoveThePage() {
+        gate = CountDownLatch(1)
+        show()
+        assertFalse(shows(R.string.video_play))
+        val button = compose.onNode(hasText(compose.activity.getString(R.string.video_end_earlier))).performScrollTo()
+        val before = button.fetchSemanticsNode().positionInRoot
+        gate.countDown()
+        compose.waitUntil(TIMEOUT) { shows(R.string.video_play) }
+        assertEquals(before, button.fetchSemanticsNode().positionInRoot)
+        button.performClick()
+        compose.waitForIdle()
+        assertEquals(info.durationMs - 1_000, editing.trim.endMs)
+    }
+
     @Test
     fun aPartWithOnlySoundsCannotBeSaved() {
         info = info.copy(images = 0L..500L)
@@ -298,6 +316,9 @@ class VideoScreenTest {
         compose.runOnUiThread { reading = VideoReading.Unreadable; session.resume() }
         compose.waitForIdle()
         assertTrue(shows(R.string.video_unreadable))
+        compose.runOnUiThread { reading = VideoReading.Stream; session.resume() }
+        compose.waitForIdle()
+        assertTrue(shows(R.string.video_stream))
         tap(R.string.review_back)
         assertEquals(null, session.state.value)
     }
@@ -315,6 +336,7 @@ class VideoScreenTest {
     private fun show() {
         session = VideoSession(CoroutineScope(Dispatchers.Main.immediate)) { reading ?: VideoReading.Found(info) }
         val open: OpenVideo = {
+            gate.await()
             if (!file.exists()) throw FileNotFoundException()
             ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).also { opened += it }
         }
@@ -405,12 +427,7 @@ class VideoScreenTest {
         return compose.onAllNodes(hasText(label, substring = true)).fetchSemanticsNodes().isNotEmpty()
     }
 
-    /** Not while the preview is opening: it moves what is below, and the touch would miss it. */
     private fun tap(@StringRes id: Int) {
-        compose.waitUntil(TIMEOUT) {
-            export is ExportState.Running || session.state.value?.step !is EditorStep.Editing ||
-                shows(R.string.video_play) || shows(R.string.video_pause) || shows(R.string.video_no_preview)
-        }
         compose.onNode(hasText(compose.activity.getString(id))).performScrollTo().performClick()
         compose.waitForIdle()
     }
