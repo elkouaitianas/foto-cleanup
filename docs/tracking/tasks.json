@@ -1798,10 +1798,10 @@
     "developer": "claude-703-c",
     "reviewer": "codex-pm",
     "completedBy": "claude-703-c",
-    "integratedBy": null,
+    "integratedBy": "codex-pm",
     "rounds": 2,
     "rejections": 1,
-    "updatedAt": "2027-01-01T18:53:17.080Z",
+    "updatedAt": "2027-01-01T18:53:19.719Z",
     "issue": 39,
     "branch": "claude/t-703-verifica-m7-r3",
     "commit": "f530f3586d483a3ce16a8eeb750be8295ca96f6a",
@@ -2123,9 +2123,17 @@
         "to": "APPROVED",
         "commit": "f530f3586d483a3ce16a8eeb750be8295ca96f6a",
         "review": "docs/reviews/T-703-r3.md"
+      },
+      {
+        "at": "2027-01-01T18:53:19.719Z",
+        "agent": "codex-pm",
+        "command": "done",
+        "from": "APPROVED",
+        "to": "DONE",
+        "commit": "f530f3586d483a3ce16a8eeb750be8295ca96f6a"
       }
     ],
-    "status": "APPROVED",
+    "status": "DONE",
     "gated": false,
     "id": "T-703",
     "title": "Verifica editor M7",
