@@ -290,7 +290,8 @@ private fun Images(info: VideoInfo, player: ClipPlayer?, failed: Boolean) {
             },
             modifier = room.semantics { contentDescription = description },
         ) }
-        if (failed) Announced(stringResource(R.string.video_no_preview))
+        // With large text it can be taller than the images.
+        Box(if (failed) Modifier else Modifier.unseen()) { Announced(stringResource(R.string.video_no_preview)) }
     }
 }
 
@@ -380,8 +381,9 @@ private fun Trimming(step: EditorStep.Editing, clip: ClipState, session: VideoSe
 }
 
 /** What needs the preview takes its room even without it, or what is below would move away from the finger. */
-private fun room(clip: ClipState) = if (clip.ready) Modifier
-else Modifier.alpha(0f).focusProperties { canFocus = false }.clearAndSetSemantics {}
+private fun room(clip: ClipState) = if (clip.ready) Modifier else Modifier.unseen()
+
+private fun Modifier.unseen() = alpha(0f).focusProperties { canFocus = false }.clearAndSetSemantics {}
 
 @Composable
 private fun Small(@StringRes label: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {

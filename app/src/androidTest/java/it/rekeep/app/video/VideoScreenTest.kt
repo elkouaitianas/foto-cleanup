@@ -9,19 +9,22 @@ import android.os.SystemClock
 import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
+import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -31,6 +34,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -80,6 +84,7 @@ class VideoScreenTest {
     private val opened = mutableListOf<ParcelFileDescriptor>()
     private var gate = CountDownLatch(0)
     private var visible by mutableStateOf(true)
+    private var fontScale by mutableStateOf(1f)
     private var export by mutableStateOf<ExportState>(ExportState.Idle)
     private val asked = mutableListOf<Any>()
     private val actions = ExportActions({ asked += it }, { asked += "cancel" }, { asked += "dismiss" })
@@ -251,6 +256,7 @@ class VideoScreenTest {
             assertEquals(info.whole, editing.trim)
             // A keyboard does not stop on them either.
             InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
             compose.onNode(hasText(compose.activity.getString(R.string.video_start_earlier))).requestFocus()
             repeat(4) {
                 compose.onNode(isFocused()).performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Tab) } }
@@ -346,13 +352,22 @@ class VideoScreenTest {
     @Test
     fun withoutAPreviewTheVideoCanStillBeCut() {
         file.writeBytes(ByteArray(5_000))
-        gate = CountDownLatch(1)
-        show()
-        val button = compose.onNode(hasText(compose.activity.getString(R.string.video_end_earlier))).performScrollTo()
-        val before = button.fetchSemanticsNode().positionInRoot
-        gate.countDown()
-        compose.waitUntil(TIMEOUT) { shows(R.string.video_no_preview) }
-        assertEquals(before, button.fetchSemanticsNode().positionInRoot)
+        val usual = info
+        // With a very wide video and large text the message is taller than the images.
+        for (wide in listOf(true, false)) {
+            info = if (wide) usual.copy(width = 3840, height = 240) else usual
+            fontScale = if (wide) 2f else 1f
+            gate = CountDownLatch(1)
+            visible = false
+            show()
+            compose.runOnUiThread { visible = true }
+            val button = compose.onNode(hasText(compose.activity.getString(R.string.video_end_earlier))).performScrollTo()
+            val before = button.fetchSemanticsNode().positionInRoot
+            assertFalse(shows(R.string.video_no_preview))
+            gate.countDown()
+            compose.waitUntil(TIMEOUT) { shows(R.string.video_no_preview) }
+            assertEquals(before, button.fetchSemanticsNode().positionInRoot)
+        }
         assertFalse(shows(R.string.video_play))
         tap(R.string.video_end_earlier)
         assertEquals(info.durationMs - 1_000, editing.trim.endMs)
@@ -394,7 +409,9 @@ class VideoScreenTest {
             session.open(video)
             activity.setContent {
                 val state by session.state.collectAsState(context = Dispatchers.Main.immediate)
-                MaterialTheme { if (visible) state?.let { VideoScreen(it, session, open, export, actions) } }
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                    MaterialTheme { if (visible) state?.let { VideoScreen(it, session, open, export, actions) } }
+                }
             }
         }
         compose.waitForIdle()

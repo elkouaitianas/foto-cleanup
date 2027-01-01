@@ -95,6 +95,7 @@ class TrashDeviceTest {
         if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && unreadable > 0) {
             // Sometimes Android 10 never finishes to hide a location. Only those photos are left out.
             // It can begin after some of them, and the others still look identical.
+            assertTrue("$unreadable", unreadable <= LOCATED.size)
             val left = LOCATED.size - unreadable
             val others = found - setOf(PHOTOS, VIDEOS)
             assertTrue("$found", found.containsAll(setOf(PHOTOS, VIDEOS)) && LOCATED.containsAll(others.flatten()))
