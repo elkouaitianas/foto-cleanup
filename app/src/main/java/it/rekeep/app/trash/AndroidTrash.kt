@@ -12,6 +12,7 @@ import android.provider.MediaStore
 import android.provider.MediaStore.MediaColumns
 import androidx.annotation.RequiresApi
 import it.rekeep.app.categories.DuplicateFinder
+import it.rekeep.app.categories.FileId
 import it.rekeep.app.categories.MediaStoreContent
 import it.rekeep.app.categories.scope
 import it.rekeep.app.index.IndexDao
@@ -27,13 +28,7 @@ import it.rekeep.app.review.MediaKey
 import it.rekeep.app.review.key
 import it.rekeep.app.work.ScanAccess
 import it.rekeep.app.work.coverage
-import java.io.IOException
-import java.io.InputStream
-import java.nio.ByteBuffer
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 internal class AndroidTrashSource(private val context: Context) : TrashSource {
@@ -90,17 +85,19 @@ internal class AndroidTrashSource(private val context: Context) : TrashSource {
 
     override suspend fun withCopyInBin(items: List<IndexedMedia>): Set<MediaKey> = withContext(Dispatchers.IO) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || items.isEmpty()) return@withContext emptySet()
+        val contents = FileContents(content)
         val bin = binned(items.mapNotNullTo(mutableSetOf()) { it.size })
         items.filter { item ->
             // What cannot be compared can be a copy.
-            bin[item.size].orEmpty().any { (scope, id) -> sameContent(item.scope(), item.id, scope, id) != false }
+            bin[item.size].orEmpty().any { (scope, id) -> contents.same(item.file(), FileId(scope, id)) != false }
         }.mapTo(mutableSetOf()) { it.key }
     }
 
     override suspend fun copyOf(binned: IndexedMedia): IndexedMedia? = withIndex { dao ->
         val size = binned.size ?: return@withIndex null
+        val contents = FileContents(content)
         dao.ofSize(media.volumes(), size).firstOrNull { item ->
-            isAsIndexed(item) && sameContent(item.scope(), item.id, binned.scope(), binned.id) == true && isAsIndexed(item)
+            isAsIndexed(item) && contents.same(item.file(), binned.file()) == true && isAsIndexed(item)
         }
     }
 
@@ -119,18 +116,6 @@ internal class AndroidTrashSource(private val context: Context) : TrashSource {
             rows.use { while (it.moveToNext()) found.getOrPut(it.getLong(1)) { mutableListOf() } += scope to it.getLong(0) }
         }
         return found
-    }
-
-    /** Null when one of them cannot be read. */
-    private suspend fun sameContent(scope: MediaScope, id: Long, other: MediaScope, otherId: Long): Boolean? = try {
-        content.open(scope, id).use { a -> content.open(other, otherId).use { b -> sameBytes(a, b) } }
-    } catch (stop: CancellationException) {
-        throw stop
-    } catch (_: IOException) {
-        null
-    } catch (_: RuntimeException) {
-        // The provider runs in another process.
-        null
     }
 
     /** Size and place of each file, also of those in the bin. */
@@ -155,13 +140,8 @@ internal class AndroidTrashSource(private val context: Context) : TrashSource {
 
     override suspend fun opens(media: IndexedMedia): Boolean = withContext(Dispatchers.IO) {
         try {
-            isAsIndexed(media) && content.open(media.scope(), media.id).use { it.read() >= 0 }
-        } catch (_: IOException) {
-            false
+            isAsIndexed(media) && FileContents(content).opens(media.file())
         } catch (_: MediaReadException) {
-            false
-        } catch (_: RuntimeException) {
-            // The provider runs in another process.
             false
         }
     }
@@ -185,6 +165,8 @@ internal class AndroidTrashSource(private val context: Context) : TrashSource {
         return row != null && row.size == item.size && row.dateModified == item.dateModified
     }
 
+    private fun IndexedMedia.file() = FileId(scope(), id)
+
     private class Found(val size: Long?, val modified: Long?, val place: Place)
 
     private companion object {
@@ -192,31 +174,6 @@ internal class AndroidTrashSource(private val context: Context) : TrashSource {
         const val MAX_IDS = 500
     }
 }
-
-/** Reads both to the end or to the first difference. */
-internal suspend fun sameBytes(first: InputStream, second: InputStream): Boolean {
-    val left = ByteArray(BLOCK_SIZE)
-    val right = ByteArray(BLOCK_SIZE)
-    while (true) {
-        currentCoroutineContext().ensureActive()
-        val count = first.fill(left)
-        if (second.fill(right) != count || ByteBuffer.wrap(left, 0, count) != ByteBuffer.wrap(right, 0, count)) return false
-        if (count < BLOCK_SIZE) return true
-    }
-}
-
-/** Fills the block unless the file ends first, because a stream can return less than asked. */
-private fun InputStream.fill(block: ByteArray): Int {
-    var count = 0
-    while (count < block.size) {
-        val read = read(block, count, block.size - count)
-        if (read < 0) break
-        count += read
-    }
-    return count
-}
-
-private const val BLOCK_SIZE = 64 * 1024
 
 /** The only way ReKeep moves a file: Android shows the files, and the user agrees or not. */
 @RequiresApi(Build.VERSION_CODES.R)

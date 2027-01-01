@@ -63,6 +63,13 @@ run registersTheFixtures
 run hiddenLocationsKeepEveryCopy
 run asksForTheLocation
 run comparesTheLocation
+if ((api <= 30)); then
+  # Opening a file sometimes never ended on Android 10. The complete suite runs on other versions.
+  result=$(adb shell am instrument -w -r -e class "$app.categories.DuplicateFinderTest" \
+    "$app.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r')
+  printf '%s\n' "$result" | grep -v '^INSTRUMENTATION_STATUS: \(class\|current\|id\|numtests\)='
+  grep -Eq '^OK \([0-9]+ tests\)$' <<< "$result" || failed
+fi
 if ((api < 30)); then
   run offersNothingWithoutASystemBin
   # Android 10 has its own way to hide a video that is not finished. One test is only for Android 8 and 9.

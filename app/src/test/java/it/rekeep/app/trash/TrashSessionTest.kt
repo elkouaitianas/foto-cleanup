@@ -586,7 +586,7 @@ class TrashSessionTest {
     }
 
     @Test
-    fun bytesAreComparedToTheEnd() = kotlinx.coroutines.runBlocking {
+    fun bytesAreComparedToTheEnd() {
         val bytes = ByteArray(200_000) { (it % 251).toByte() }
         // A stream that returns less than asked.
         fun slow(of: ByteArray) = object : java.io.ByteArrayInputStream(of) {

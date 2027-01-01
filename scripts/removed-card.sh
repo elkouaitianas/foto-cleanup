@@ -47,3 +47,8 @@ if ! tr -d '\r' <<< "$result" | grep -Fx 'OK (1 test)' ||
   adb logcat -d | grep -E 'WM-WorkerWrapper|AndroidRuntime|MediaProvider|MediaScanner' | tail -n 60 >&2 || true
   exit 1
 fi
+
+# This job is the only one with Android 9.
+result=$(adb shell am instrument -w -e class "$app.categories.DuplicateFinderTest" "$app.test/androidx.test.runner.AndroidJUnitRunner")
+printf '%s\n' "$result"
+tr -d '\r' <<< "$result" | grep -Eq '^OK \([0-9]+ tests\)$'

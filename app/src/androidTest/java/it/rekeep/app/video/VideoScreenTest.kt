@@ -405,7 +405,12 @@ class VideoScreenTest {
         return compose.onAllNodes(hasText(label, substring = true)).fetchSemanticsNodes().isNotEmpty()
     }
 
+    /** Not while the preview is opening: it moves what is below, and the touch would miss it. */
     private fun tap(@StringRes id: Int) {
+        compose.waitUntil(TIMEOUT) {
+            export is ExportState.Running || session.state.value?.step !is EditorStep.Editing ||
+                shows(R.string.video_play) || shows(R.string.video_pause) || shows(R.string.video_no_preview)
+        }
         compose.onNode(hasText(compose.activity.getString(id))).performScrollTo().performClick()
         compose.waitForIdle()
     }

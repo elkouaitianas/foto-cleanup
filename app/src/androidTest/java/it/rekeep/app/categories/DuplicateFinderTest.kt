@@ -33,6 +33,10 @@ import java.io.FileNotFoundException
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
@@ -555,11 +559,103 @@ class DuplicateFinderTest {
         gallery.afterRead = { count ->
             read += count
             if (read > 1_000_000) job.cancel()
+            // The cancellation comes from another thread.
+            Thread.sleep(5)
         }
         job.join()
         assertTrue(job.isCancelled)
+        // The thread that reads closes the files by itself.
+        awaitClosed()
         assertTrue("Read $read bytes", read < 1_500_000)
-        assertEquals(0, gallery.open)
+    }
+
+    /** On Android 10 opening a file sometimes never ends. */
+    @Test
+    fun aFileThatNeverAnswersIsLeftOut() = runBlocking {
+        for (whileReading in listOf(false, true)) {
+            gallery.photos(*(1L..4L).map { it to bytes(200_000) }.toTypedArray())
+            scan()
+            val answer = CountDownLatch(1)
+            val wait: (Long) -> Unit = { if (it == 2L) answer.await() }
+            if (whileReading) gallery.beforeRead = wait else gallery.beforeItemOpen = wait
+            try {
+                val finder = DuplicateFinder(gallery, gallery, dao, { access }, FileReads(LIMIT_MS))
+                val report = finder.find()
+                assertEquals(listOf(listOf(1L, 3L, 4L)), ids(report))
+                assertEquals(1, report.unreadable)
+                // It still does not answer, so it is not opened again.
+                gallery.opened.clear()
+                assertEquals(listOf(listOf(1L, 3L, 4L)), ids(finder.find()))
+                assertTrue(2L !in gallery.opened)
+                // Nobody can say whether it has copies.
+                val all = (1L..4L).map { dao.item("synthetic", it)!! }
+                val copies = finder.copiesOf(all)
+                assertEquals(listOf(2L), copies.unreadable.map { it.id })
+                assertEquals(listOf(listOf(1L, 3L, 4L)), copies.groups.map { group -> group.map { it.id } })
+            } finally {
+                answer.countDown()
+            }
+            awaitClosed()
+            gallery.beforeRead = {}
+            gallery.beforeItemOpen = {}
+            assertReport(listOf(listOf(1L, 2L, 3L, 4L)))
+        }
+    }
+
+    @Test
+    fun aProviderThatNeverAnswersStopsTheSearch() = runBlocking {
+        gallery.photos(*(1L..20L).map { it to bytes(300) }.toTypedArray())
+        scan()
+        val answer = CountDownLatch(1)
+        gallery.beforeItemOpen = { answer.await() }
+        try {
+            DuplicateFinder(gallery, gallery, dao, { access }, FileReads(LIMIT_MS)).find()
+            fail("Expected to stop")
+        } catch (_: MediaReadException.ProviderFailed) {
+        } finally {
+            answer.countDown()
+        }
+        assertEquals(FileReads.MOST_LEFT, gallery.opened.size)
+        awaitClosed()
+    }
+
+    /** Opening the first file can take long. */
+    @Test
+    fun doesNotOpenWhatLeftWhileTheOtherOneOpened() = runBlocking {
+        gallery.photos(1L to bytes(300), 2L to bytes(300))
+        scan()
+        gallery.beforeOpen = { if (gallery.opened.size == 2) gallery.hidden = setOf(2) }
+        assertReport(emptyList(), changed = 1)
+        assertEquals(listOf(1L, 2L, 1L), gallery.opened)
+    }
+
+    @Test
+    fun aSlowFileIsStillRead() = runBlocking {
+        gallery.photos(1L to bytes(200_000), 2L to bytes(200_000))
+        scan()
+        gallery.beforeRead = { Thread.sleep(LIMIT_MS / 10) }
+        val finder = DuplicateFinder(gallery, gallery, dao, { access }, FileReads(LIMIT_MS))
+        assertEquals(listOf(listOf(1L, 2L)), ids(finder.find()))
+    }
+
+    @Test
+    fun cancellingDoesNotWaitForAFile() = runBlocking<Unit> {
+        gallery.photos(1L to bytes(300), 2L to bytes(300))
+        scan()
+        val answer = CountDownLatch(1)
+        val waiting = CompletableDeferred<Unit>()
+        gallery.beforeItemOpen = { waiting.complete(Unit); answer.await() }
+        try {
+            val job = launch(Dispatchers.IO) { finder.find() }
+            waiting.await()
+            // Much less than the limit of ten seconds.
+            withTimeout(5_000) { job.cancelAndJoin() }
+        } finally {
+            answer.countDown()
+        }
+        awaitClosed()
+        gallery.beforeItemOpen = {}
+        assertReport(listOf(listOf(1L, 2L)))
     }
 
     /** With the real check, which dissolves a group of two when one of them changes or is missing. */
@@ -641,6 +737,9 @@ class DuplicateFinderTest {
         return report
     }
 
+    /** What is left behind closes its files when it ends. */
+    private suspend fun awaitClosed() = withTimeout(5_000) { while (gallery.open > 0 || gallery.waiting > 0) delay(10) }
+
     private suspend fun scan() {
         gallery.generation++
         IndexScanner(gallery, dao, { access }).scan {}
@@ -664,6 +763,8 @@ class DuplicateFinderTest {
         var date = emptyMap<Long, Long>()
         var generations = emptyMap<Long, Long>()
         var beforeOpen: () -> Unit = {}
+        var beforeItemOpen: (Long) -> Unit = {}
+        var beforeRead: (Long) -> Unit = {}
         var beforeItem: () -> Unit = {}
         var beforePage: () -> Unit = {}
         var failItem: MediaReadException? = null
@@ -674,9 +775,12 @@ class DuplicateFinderTest {
         var actual: (ByteArray) -> ByteArray = { it }
         var failOpen: (id: Long, time: Int) -> Exception? = { _, _ -> null }
         var failRead: Long? = null
-        val opened = mutableListOf<Long>()
+        val opened: MutableList<Long> = Collections.synchronizedList(mutableListOf<Long>())
         val times = mutableMapOf<Long, Int>()
-        var open = 0
+        private val streams = AtomicInteger()
+        private val calls = AtomicInteger()
+        val open get() = streams.get()
+        val waiting get() = calls.get()
 
         fun photos(vararg items: Pair<Long, ByteArray>) { files = files + (MediaKind.IMAGE to items.toMap()) }
         fun videos(vararg items: Pair<Long, ByteArray>) { files = files + (MediaKind.VIDEO to items.toMap()) }
@@ -712,12 +816,19 @@ class DuplicateFinderTest {
             opened += id
             val time = times.merge(id, 1, Int::plus)!!
             failOpen(id, time)?.let { throw it }
-            open++
+            calls.incrementAndGet()
+            try {
+                beforeItemOpen(id)
+                streams.incrementAndGet()
+            } finally {
+                calls.decrementAndGet()
+            }
             return object : FilterInputStream(actual(files.getValue(scope.kind).getValue(id)).inputStream()) {
                 private var total = 0
 
                 /** Returns less than asked, as a real provider can. */
                 override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                    beforeRead(id)
                     if (id == failRead && total > 70_000) throw IOException()
                     return super.read(buffer, offset, minOf(length, 7_001)).also {
                         total += it
@@ -726,7 +837,7 @@ class DuplicateFinderTest {
                 }
 
                 override fun close() {
-                    open--
+                    streams.decrementAndGet()
                     super.close()
                     failClose?.let { throw it }
                 }
@@ -735,6 +846,7 @@ class DuplicateFinderTest {
     }
 
     private companion object {
+        const val LIMIT_MS = 1_000L
         val FULL = MediaAccess(true, true, false, MediaAccessStatus.GRANTED)
         val SELECTED = MediaAccess(false, false, true, MediaAccessStatus.PARTIAL)
         val NONE = MediaAccess(false, false, false, MediaAccessStatus.REVOKED)
