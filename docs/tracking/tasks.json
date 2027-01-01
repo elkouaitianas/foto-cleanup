@@ -1794,20 +1794,20 @@
     ]
   },
   {
-    "owner": "claude-703-b",
-    "developer": "claude-703-b",
+    "owner": "claude-703-c",
+    "developer": "claude-703-c",
     "reviewer": "codex-pm",
     "completedBy": null,
     "integratedBy": null,
     "rounds": 1,
     "rejections": 1,
-    "updatedAt": "2027-01-01T12:28:06.137Z",
+    "updatedAt": "2027-01-01T15:50:29.640Z",
     "issue": 39,
-    "branch": "claude/t-703-verifica-m7-r2",
+    "branch": "claude/t-703-verifica-m7-r3",
     "commit": "76340d531889bd1cefef33c1f358b135ef32f6a9",
     "pr": null,
     "checkpoint": "Prove finite, scrittura del verbale",
-    "reason": "Verifica r2 di claude-703-b: M7 non chiudibile per D10 e D11 sui video TS, corretti in T-705",
+    "reason": null,
     "review": "docs/reviews/T-703-r2.md",
     "history": [
       {
@@ -2015,9 +2015,21 @@
         "to": "IN_PROGRESS",
         "commit": "76340d531889bd1cefef33c1f358b135ef32f6a9",
         "review": "docs/reviews/T-703-r2.md"
+      },
+      {
+        "at": "2027-01-01T15:50:29.640Z",
+        "agent": "codex-pm",
+        "command": "reassign",
+        "from": "IN_PROGRESS",
+        "approval": "OK-M7-2026-12-27",
+        "reason": "Terzo round con una sessione nuova, dopo T-705 e T-706",
+        "assignee": "claude-703-c",
+        "to": "CLAIMED",
+        "branch": "claude/t-703-verifica-m7-r3",
+        "commit": "76340d531889bd1cefef33c1f358b135ef32f6a9"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "CLAIMED",
     "gated": false,
     "id": "T-703",
     "title": "Verifica editor M7",
