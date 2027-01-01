@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,10 +45,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -110,7 +113,11 @@ internal fun VideoScreen(
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
                 is EditorStep.Unavailable ->
-                    Announced(stringResource(if (step.gone) R.string.video_gone else R.string.video_unreadable))
+                    Announced(stringResource(when (step.why) {
+                        VideoReading.Gone -> R.string.video_gone
+                        VideoReading.Stream -> R.string.video_stream
+                        else -> R.string.video_unreadable
+                    }))
                 is EditorStep.Editing -> Editor(state.media, step, session, open, actions)
             }
         }
@@ -124,11 +131,14 @@ private fun Editor(media: IndexedMedia, step: EditorStep.Editing, session: Video
     val clip = player?.state?.collectAsState(context = Dispatchers.Main.immediate)?.value ?: ClipState(failed = closed)
     if (clip.playing) KeepScreenOn()
     LaunchedEffect(player, step.trim) { player?.setTrim(step.trim) }
-    Images(step.info, player)
-    if (clip.failed) Announced(stringResource(R.string.video_no_preview)) else if (clip.ready) {
+    if (player != null || !clip.failed) Images(step.info, player)
+    if (clip.failed) Announced(stringResource(R.string.video_no_preview)) else Column(
+        room(clip),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         // One button, so that TalkBack stays on it.
         Action(if (clip.playing) R.string.video_pause else R.string.video_play) {
-            if (clip.playing) player?.pause() else player?.play()
+            if (clip.playing) player?.pause() else if (clip.ready) player?.play()
         }
         if (clip.silenced) {
             Announced(stringResource(R.string.video_silenced))
@@ -272,12 +282,12 @@ private fun rememberPlayer(media: IndexedMedia, info: VideoInfo, open: OpenVideo
 private fun Images(info: VideoInfo, player: ClipPlayer?) {
     val description = stringResource(R.string.video_images)
     Box(Modifier.fillMaxWidth().heightIn(max = 360.dp), Alignment.Center) {
-        if (player != null) key(player) { AndroidView(
+        val room = Modifier.aspectRatio(info.width.toFloat() / info.height, matchHeightConstraintsFirst = info.height > info.width)
+        if (player == null) Spacer(room) else key(player) { AndroidView(
             factory = { context ->
                 TextureView(context).apply { surfaceTextureListener = SurfaceTo(player, this, info.rotation) }
             },
-            modifier = Modifier.aspectRatio(info.width.toFloat() / info.height, matchHeightConstraintsFirst = info.height > info.width)
-                .semantics { contentDescription = description },
+            modifier = room.semantics { contentDescription = description },
         ) }
     }
 }
@@ -356,9 +366,9 @@ private fun Trimming(step: EditorStep.Editing, clip: ClipState, session: VideoSe
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (clip.ready) {
-                Small(R.string.video_start_here) { session.move(Edge.START, clip.positionMs) }
-                Small(R.string.video_end_here) { session.move(Edge.END, clip.positionMs) }
+            if (!clip.failed) {
+                Small(R.string.video_start_here, room(clip)) { if (clip.ready) session.move(Edge.START, clip.positionMs) }
+                Small(R.string.video_end_here, room(clip)) { if (clip.ready) session.move(Edge.END, clip.positionMs) }
             }
             Small(R.string.video_start_earlier) { session.move(Edge.START, trim.startMs - STEP_MS) }
             Small(R.string.video_start_later) { session.move(Edge.START, trim.startMs + STEP_MS) }
@@ -369,9 +379,12 @@ private fun Trimming(step: EditorStep.Editing, clip: ClipState, session: VideoSe
     }
 }
 
+/** What needs the preview takes its room before it is ready, or what is below would move away from the finger. */
+private fun room(clip: ClipState) = if (clip.ready) Modifier else Modifier.alpha(0f).clearAndSetSemantics {}
+
 @Composable
-private fun Small(@StringRes label: Int, onClick: () -> Unit) {
-    OutlinedButton(onClick, Modifier.heightIn(min = 48.dp)) { Text(stringResource(label)) }
+private fun Small(@StringRes label: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    OutlinedButton(onClick, modifier.heightIn(min = 48.dp)) { Text(stringResource(label)) }
 }
 
 @Composable

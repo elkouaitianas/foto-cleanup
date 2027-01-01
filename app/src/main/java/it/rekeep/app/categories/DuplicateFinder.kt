@@ -62,7 +62,7 @@ internal class DuplicateFinder(
     private val content: MediaContent,
     private val dao: IndexDao,
     private val access: () -> MediaAccess,
-    private val reads: FileReads = FileReads(),
+    private val reads: FileReads = FileReads { content.isWhole },
 ) {
     private val current = CurrentIndex(source, dao, access)
 

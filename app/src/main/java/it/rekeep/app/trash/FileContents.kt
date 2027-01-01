@@ -13,7 +13,10 @@ import kotlinx.coroutines.CancellationException
  * Reads files that can also be in the bin. Fails with a [MediaReadException] if the provider does not answer.
  * Not for more than one read at a time.
  */
-internal class FileContents(private val content: MediaContent, private val reads: FileReads = FileReads()) {
+internal class FileContents(
+    private val content: MediaContent,
+    private val reads: FileReads = FileReads { content.isWhole },
+) {
     /** Null when one of them cannot be read, or does not answer in time. */
     suspend fun same(first: FileId, second: FileId): Boolean? = orNull {
         reads.read(first, second) {

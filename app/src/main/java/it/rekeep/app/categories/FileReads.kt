@@ -15,11 +15,11 @@ internal data class FileId(val scope: MediaScope, val id: Long)
  * On Android 10, without ACCESS_MEDIA_LOCATION, opening a photo with a location sometimes never ends. From then
  * on the same happens to all the photos with a location, but not to the others. Not for more than one read at a time.
  */
-internal class FileReads(private val limitMs: Long = 10_000) {
+internal class FileReads(private val limitMs: Long = 10_000, private val isWhole: () -> Boolean = { true }) {
     private var buffers = newBuffers()
 
     /** What a read is doing now. */
-    class Progress(val left: ByteArray, val right: ByteArray) {
+    class Progress(val left: ByteArray, val right: ByteArray, val isWhole: Boolean = true) {
         @Volatile var file: FileId? = null
             private set
         @Volatile var steps = 0
@@ -47,7 +47,7 @@ internal class FileReads(private val limitMs: Long = 10_000) {
      */
     suspend fun <T> read(vararg files: FileId, block: (Progress) -> T): T {
         files.forEach { awaitEarlier(it) }
-        val progress = buffers.let { (left, right) -> Progress(left, right) }
+        val progress = buffers.let { (left, right) -> Progress(left, right, isWhole()) }
         val result = CompletableDeferred<Result<T>>()
         running += progress
         threads.execute {
@@ -81,10 +81,12 @@ internal class FileReads(private val limitMs: Long = 10_000) {
 
     /**
      * A cancelled read of the same file that has not ended yet. Another one would only wait as well, and take
-     * one more thread of the provider.
+     * one more thread of the provider. With the permission given meanwhile the provider opens the file in another
+     * way, which can work.
      */
     private suspend fun awaitEarlier(file: FileId) {
-        fun earlier() = running.filter { it.isLeft && it.file == file }
+        val whole = isWhole()
+        fun earlier() = running.filter { it.isLeft && it.file == file && it.isWhole == whole }
         if (earlier().any { it.isStuck }) throw Stuck(file)
         repeat(WAITS) {
             if (earlier().isEmpty()) return

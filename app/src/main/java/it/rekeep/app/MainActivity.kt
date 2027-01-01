@@ -201,10 +201,8 @@ class MainActivity : ComponentActivity() {
                 val marked = remember(state.choices) { state.choices.marked() }
                 val screens = rememberSaveableStateHolder()
                 if (state.category == null) SideEffect { screens.removeState(REVIEW) }
+                val location = LocationAccess(readsLocation, locationRefused, { askLocation() }, scanActions.openSettings)
                 if (trash.open) {
-                    val location = LocationAccess(
-                        readsLocation, locationRefused, { askLocation() }, scanActions.openSettings,
-                    )
                     TrashScreen(trash, marked, review.trash, location, review.session::unmark, review.previews::load)
                     return@MaterialTheme
                 }
@@ -217,7 +215,11 @@ class MainActivity : ComponentActivity() {
                     BackHandler { review.session.back() }
                     // The grid stays where it was while the editor or the bin is open.
                     screens.SaveableStateProvider(REVIEW) {
-                        ReviewScreen(state, review.session, review.previews::load, review.trash::open, review.video::open)
+                        ReviewScreen(
+                            state, review.session, review.previews::load, review.trash::open,
+                            // Later versions have the bin, which asks when it needs it.
+                            location.takeIf { Build.VERSION.SDK_INT == Build.VERSION_CODES.Q }, review.video::open,
+                        )
                     }
                     return@MaterialTheme
                 }

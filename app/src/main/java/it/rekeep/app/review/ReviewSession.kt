@@ -145,7 +145,9 @@ internal class ReviewSession(
 
     /** Files can change while the app is not on screen, so nothing found earlier is shown before a new check. */
     fun resume() {
-        if (state.value.category != null && loading?.isActive != true) load()
+        if (state.value.category == null) return
+        // With the access to the location the files are read in another way, so a search has to begin again.
+        if (loading?.isActive != true || source.readsLocation() != readLocation) load()
     }
 
     /** Call it when the access may have changed. */
@@ -290,14 +292,14 @@ internal class ReviewSession(
 
     private fun load() {
         val mine = stopLoading()
+        if (source.readsLocation() != readLocation) duplicates = null
+        readLocation = source.readsLocation()
         mutable.update { it.copy(result = ReviewResult.Working()) }
         loading = scope.launch {
             val category = state.value.category ?: return@launch
             try {
                 val now = followEpoch()
                 restore(now)
-                if (source.readsLocation() != readLocation) duplicates = null
-                readLocation = source.readsLocation()
                 val again = duplicates != null
                 val result = read(category, mine)
                 if (mine != turn) return@launch

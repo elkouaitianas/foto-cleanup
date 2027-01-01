@@ -16,6 +16,9 @@ sealed interface VideoReading {
 
     /** It is there, but nothing on this device can read it as a video. */
     data object Unreadable : VideoReading
+
+    /** A transport stream, as television recordings are. A part copied from it can have no visible images. */
+    data object Stream : VideoReading
 }
 
 internal fun interface VideoSource {
@@ -25,7 +28,7 @@ internal fun interface VideoSource {
 sealed interface EditorStep {
     data object Reading : EditorStep
 
-    data class Unavailable(val gone: Boolean) : EditorStep
+    data class Unavailable(val why: VideoReading) : EditorStep
 
     data class Editing(val info: VideoInfo, val trim: Trim, val quality: Quality) : EditorStep
 }
@@ -78,8 +81,7 @@ internal class VideoSession(private val scope: CoroutineScope, private val sourc
                 // The same video keeps the choices.
                 is VideoReading.Found -> (now.step as? EditorStep.Editing)?.takeIf { it.info == found.info }
                     ?: EditorStep.Editing(found.info, found.info.whole, Quality.ORIGINAL)
-                VideoReading.Gone -> EditorStep.Unavailable(gone = true)
-                VideoReading.Unreadable -> EditorStep.Unavailable(gone = false)
+                VideoReading.Gone, VideoReading.Unreadable, VideoReading.Stream -> EditorStep.Unavailable(found)
             })
         }
     }

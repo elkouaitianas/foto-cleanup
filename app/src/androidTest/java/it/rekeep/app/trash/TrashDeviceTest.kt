@@ -24,9 +24,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import it.rekeep.app.MainActivity
 import it.rekeep.app.R
 import it.rekeep.app.index.IndexedMedia
+import it.rekeep.app.index.MediaKind
 import it.rekeep.app.index.ReKeepIndexDatabase
 import it.rekeep.app.permissions.MediaPermissions
 import it.rekeep.app.review.Choice
+import it.rekeep.app.review.GRID_TAG
 import it.rekeep.app.review.ReviewCategory
 import it.rekeep.app.review.ReviewResult
 import it.rekeep.app.review.ReviewViewModel
@@ -95,9 +97,10 @@ class TrashDeviceTest {
         } else {
             assertEquals(setOf(PHOTOS, VIDEOS, LOCATED), found)
         }
-        val before = files()
         mark("located-a1.jpg", "photo-1.png")
         if (!trash.supported) return unmark()
+        // Not before, because on Android 10 reading those photos can never end.
+        val before = files()
         openBin()
         tap(R.string.bin_move)
         await { step is TrashStep.Checked }
@@ -111,17 +114,27 @@ class TrashDeviceTest {
     @Test
     fun asksForTheLocation() {
         mark("photo-1.png")
-        openBin()
-        if (trash.supported) tap(R.string.location_ask) else {
-            // Android 10 has no bin, and so no question. The comparison must still be right with the permission.
-            instrumentation.uiAutomation.grantRuntimePermission(
-                compose.activity.packageName, android.Manifest.permission.ACCESS_MEDIA_LOCATION,
-            )
+        if (trash.supported) {
+            openBin()
+            tap(R.string.location_ask)
+        } else {
+            // Android 10 has no bin, so the duplicates ask.
+            compose.waitForIdle()
+            compose.onNodeWithTag(GRID_TAG).performScrollToNode(text(R.string.location_ask))
+            compose.onNode(text(R.string.location_ask)).performClick()
         }
         await {
             // Android can also agree by itself, because the photos are already allowed.
             press("permission_allow_button")
             MediaPermissions.readsLocation(compose.activity)
+        }
+        if (!trash.supported) {
+            // The search begins again by itself, and now every photo answers.
+            await {
+                val result = model.session.state.value.result as? ReviewResult.Ready
+                result?.groups.orEmpty().any { it.size == 2 && it.first().kind == MediaKind.IMAGE }
+            }
+            assertEquals(0, (model.session.state.value.result as ReviewResult.Ready).leftOut.unreadable)
         }
         unmark()
     }
@@ -289,7 +302,7 @@ class TrashDeviceTest {
             val database = ReKeepIndexDatabase.open(compose.activity)
             try {
                 MediaStore.getExternalVolumeNames(compose.activity).flatMap { volume ->
-                    it.rekeep.app.index.MediaKind.entries.flatMap { database.indexDao().collection(volume, it) }
+                    MediaKind.entries.flatMap { database.indexDao().collection(volume, it) }
                 }
             } finally {
                 database.close()

@@ -90,6 +90,8 @@ import it.rekeep.app.permissions.MediaPermissions
 import it.rekeep.app.trash.marked
 import it.rekeep.app.work.ScanIssue
 import it.rekeep.app.work.coverage
+import it.rekeep.app.trash.LocationAccess
+import it.rekeep.app.trash.LocationPanel
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -115,9 +117,11 @@ internal fun ReviewScreen(
     session: ReviewSession,
     preview: LoadPreview,
     openBin: () -> Unit,
+    location: LocationAccess? = null,
     editVideo: (IndexedMedia) -> Unit,
 ) {
     val category = state.category ?: return
+    val asking = location?.takeIf { category == ReviewCategory.DUPLICATES && !it.granted }
     // It outlives the grid, which leaves the screen while one item is shown or the results are checked.
     val grid = key(category, state.order) { rememberLazyGridState() }
     Box(
@@ -125,14 +129,18 @@ internal fun ReviewScreen(
         contentAlignment = Alignment.TopCenter,
     ) {
         when (val result = state.result) {
-            is ReviewResult.Working -> Page(category, session) { Working(result) }
+            is ReviewResult.Working -> Page(category, session) {
+                Working(result)
+                if (asking != null) LocationPanel(asking, R.string.location_left_out)
+            }
             is ReviewResult.Failed -> Page(category, session) {
                 Announced(stringResource(result.issue.text()))
                 Action(R.string.review_retry, session::searchAgain)
+                if (asking != null) LocationPanel(asking, R.string.location_left_out)
             }
             is ReviewResult.Ready -> when (val position = state.position) {
                 null -> Column(Modifier.fillMaxSize()) {
-                    ResultGrid(category, state, result, session, preview, grid, Modifier.weight(1f))
+                    ResultGrid(category, state, result, session, preview, grid, asking, Modifier.weight(1f))
                     Outcome(state, session, openBin)
                 }
                 result.items.size -> Page(category, session) { Summary(state, result, session, openBin) }
@@ -202,6 +210,7 @@ private fun ResultGrid(
     session: ReviewSession,
     preview: LoadPreview,
     grid: LazyGridState,
+    asking: LocationAccess?,
     modifier: Modifier,
 ) {
     // The text inside a cell needs more room when it is larger.
@@ -226,6 +235,7 @@ private fun ResultGrid(
                 if (category == ReviewCategory.VIDEOS) Orders(state.order, session::sort)
             }
         }
+        if (asking != null) item(span = whole) { LocationPanel(asking, R.string.location_left_out) }
         item(span = whole) { About(category, result, session) }
         if (result.groups.isEmpty()) {
             itemsIndexed(result.items, key = { _, item -> item.media.itemKey() }) { index, item ->
