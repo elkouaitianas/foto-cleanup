@@ -133,8 +133,7 @@ private fun Editor(media: IndexedMedia, step: EditorStep.Editing, session: Video
     LaunchedEffect(player, step.trim) { player?.setTrim(step.trim) }
     if (player != null || !clip.failed) Images(step.info, player)
     if (clip.failed) Announced(stringResource(R.string.video_no_preview)) else Column(
-        // Takes its room before it can be used, or what is below would move away from the finger.
-        if (clip.ready) Modifier else Modifier.alpha(0f).clearAndSetSemantics {},
+        room(clip),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // One button, so that TalkBack stays on it.
@@ -367,9 +366,9 @@ private fun Trimming(step: EditorStep.Editing, clip: ClipState, session: VideoSe
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (clip.ready) {
-                Small(R.string.video_start_here) { session.move(Edge.START, clip.positionMs) }
-                Small(R.string.video_end_here) { session.move(Edge.END, clip.positionMs) }
+            if (!clip.failed) {
+                Small(R.string.video_start_here, room(clip)) { if (clip.ready) session.move(Edge.START, clip.positionMs) }
+                Small(R.string.video_end_here, room(clip)) { if (clip.ready) session.move(Edge.END, clip.positionMs) }
             }
             Small(R.string.video_start_earlier) { session.move(Edge.START, trim.startMs - STEP_MS) }
             Small(R.string.video_start_later) { session.move(Edge.START, trim.startMs + STEP_MS) }
@@ -380,9 +379,12 @@ private fun Trimming(step: EditorStep.Editing, clip: ClipState, session: VideoSe
     }
 }
 
+/** What needs the preview takes its room before it is ready, or what is below would move away from the finger. */
+private fun room(clip: ClipState) = if (clip.ready) Modifier else Modifier.alpha(0f).clearAndSetSemantics {}
+
 @Composable
-private fun Small(@StringRes label: Int, onClick: () -> Unit) {
-    OutlinedButton(onClick, Modifier.heightIn(min = 48.dp)) { Text(stringResource(label)) }
+private fun Small(@StringRes label: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    OutlinedButton(onClick, modifier.heightIn(min = 48.dp)) { Text(stringResource(label)) }
 }
 
 @Composable

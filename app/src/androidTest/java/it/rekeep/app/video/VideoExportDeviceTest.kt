@@ -24,6 +24,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import it.rekeep.app.index.IndexedMedia
 import it.rekeep.app.index.MediaKind
 import java.io.File
+import java.nio.ByteBuffer
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
@@ -56,7 +57,7 @@ class VideoExportDeviceTest {
     private val tools = AndroidExportTools(context, { Uri.fromFile(file) })
     private lateinit var before: ByteArray
 
-    /** Of each second of the original. */
+    /** Of each second of the original. Empty when this device cannot show them. */
     private var colours = listOf(Color.RED, Color.GREEN, Color.BLUE, Color.WHITE)
     private lateinit var info: VideoInfo
     private lateinit var exports: VideoExports
@@ -207,7 +208,14 @@ class VideoExportDeviceTest {
     fun dolbyVisionIsCopied() {
         use("synthetic-dolby-vision.mp4")
         assertTrue("$info", info.copiesImages)
+        // Emulators do not decode 10-bit images, so the data are compared.
+        colours = emptyList()
         val new = export(Trim(0, 2_000), Quality.ORIGINAL)
+        val original = images { it.setDataSource(file.path) }
+        val copied = images { it.setDataSource(context, new.uri, null) }
+        assertArrayEquals("The decoder would not start", original.first(), copied.first())
+        assertEquals(21, copied.size)
+        for (index in copied.indices) assertArrayEquals("$index", original[index], copied[index])
         assertEquals("$new", MediaFormat.MIMETYPE_VIDEO_HEVC, new.info.format)
         assertEquals("$new", 320 to 240, new.info.width to new.info.height)
     }
@@ -448,8 +456,32 @@ class VideoExportDeviceTest {
         return New((videos() - gallery).single()).also { assertImages(it, request.trim) }
     }
 
+    /** What the decoder needs to start, and then each image as it is in the file. */
+    private fun images(open: (MediaExtractor) -> Unit): List<ByteArray> {
+        val extractor = MediaExtractor()
+        try {
+            open(extractor)
+            val track = (0 until extractor.trackCount).first {
+                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)!!.startsWith("video/")
+            }
+            extractor.selectTrack(track)
+            val start = requireNotNull(extractor.getTrackFormat(track).getByteBuffer("csd-0"))
+            val found = mutableListOf(ByteArray(start.remaining()).also(start::get))
+            val buffer = ByteBuffer.allocate(1 shl 20)
+            while (true) {
+                val size = extractor.readSampleData(buffer, 0)
+                if (size < 0) return found
+                found += ByteArray(size).also { buffer.position(0); buffer.get(it) }
+                extractor.advance()
+            }
+        } finally {
+            extractor.release()
+        }
+    }
+
     /** In the middle of each second of the original. Right sizes and sounds do not tell that the images can be seen. */
     private fun assertImages(new: New, trim: Trim) {
+        if (colours.isEmpty()) return
         val moments = (0..3).filter { it * 1_000L + 500 in trim.startMs + 100..trim.endMs - 100 }
         assertTrue("$trim", moments.isNotEmpty())
         assertEquals("$new", moments.map(colours::get), moments.map { new.colour(it * 1_000L + 500 - trim.startMs) })
