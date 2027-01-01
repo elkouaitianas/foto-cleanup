@@ -1,12 +1,12 @@
 # ReKeep · Coordinamento
 
-Aggiornamento del 2027-01-01 23:49 UTC · **30/42 integrati** · 1 disponibili · 0 inattivi
+Aggiornamento del 2027-01-01 23:49 UTC · **30/42 integrati** · 0 disponibili · 0 inattivi
 
 Questo file è generato. Prima di scegliere un task esegui `npm run agent -- list`. Un task inattivo resta assegnato.
 
 ## Disponibili
 
-- **[T-401](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-401.md)** · media&#95;worker · Raggruppamento foto simili
+Nessun task disponibile.
 
 ## Piano
 
@@ -31,7 +31,7 @@ Questo file è generato. Prima di scegliere un task esegui `npm run agent -- lis
 | M7 · [T-701](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-701.md) | [#35](https://github.com/elkouaitianas/foto-cleanup/issues/35) | DONE | claude-701-a | [T-303](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-303.md), [T-304](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-304.md) | video&#95;worker · Editor video locale |
 | M7 · [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | [#37](https://github.com/elkouaitianas/foto-cleanup/issues/37) | DONE | claude-702-a | [T-701](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-701.md) | video&#95;worker · Compressione ed esportazione video |
 | M7 · [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md) | [#39](https://github.com/elkouaitianas/foto-cleanup/issues/39) | DONE | claude-703-c | [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | reviewer · Verifica editor M7 |
-| M4 · [T-401](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-401.md) | — | TODO | — | [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md), [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md), [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md), [T-705](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-705.md), [T-706](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-706.md), [T-707](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-707.md) | media&#95;worker · Raggruppamento foto simili |
+| M4 · [T-401](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-401.md) | — | CLAIMED | claude-401-a | [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md), [T-704](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-704.md), [T-205](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-205.md), [T-705](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-705.md), [T-706](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-706.md), [T-707](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-707.md) | media&#95;worker · Raggruppamento foto simili |
 | M4 · [T-402](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-402.md) | — | TODO | — | [T-401](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-401.md) | media&#95;worker · Rilevamento mosso e verifica M4 |
 | M5 · [T-501](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-501.md) | — | TODO · **APPROVAL PENDING** | — | [T-402](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-402.md) | ai&#95;worker · Classificazione AI sul dispositivo |
 | M5 · [T-502](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-502.md) | — | TODO · **APPROVAL PENDING** | — | [T-501](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-501.md) | reviewer · Verifica AI M5 |
@@ -78,7 +78,7 @@ Questo file è generato. Prima di scegliere un task esegui `npm run agent -- lis
 | [T-701](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-701.md) | claude-701-a | claude-701-a | claude-701-r | 4 | 2 | claude-701-a | codex-pm | [#36](https://github.com/elkouaitianas/foto-cleanup/pull/36) | 2026-12-28 01:38 |
 | [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | claude-702-a | claude-702-a | claude-702-r | 2 | 1 | claude-702-a | codex-pm | [#38](https://github.com/elkouaitianas/foto-cleanup/pull/38) | 2026-12-28 06:52 |
 | [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md) | claude-703-r → claude-703-b → claude-703-c | claude-703-c | codex-pm | 2 | 1 | claude-703-c | codex-pm | — | 2027-01-01 18:53 |
-| [T-401](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-401.md) | — | — | — | — | 0 | — | — | — | 2027-01-01 23:49 |
+| [T-401](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-401.md) | claude-401-a | claude-401-a | — | — | 0 | — | — | — | 2027-01-01 23:49 |
 | [T-402](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-402.md) | — | — | — | — | 0 | — | — | — | 2027-01-01 23:49 |
 | [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | claude-108-a → claude-108-b | claude-108-b | claude-review-108-a | 1 | 0 | claude-108-b | codex-pm | [#13](https://github.com/elkouaitianas/foto-cleanup/pull/13) | 2026-12-24 14:34 |
 | [T-109](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-109.md) | claude-109-a | claude-109-a | claude-review-109-a | 1 | 0 | claude-109-a | codex-pm | [#16](https://github.com/elkouaitianas/foto-cleanup/pull/16) | 2026-12-25 12:12 |
@@ -115,6 +115,7 @@ Questo file è generato. Prima di scegliere un task esegui `npm run agent -- lis
 | [T-701](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-701.md) | claude/gallant-wright-vhiq9r | — | — |
 | [T-702](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-702.md) | claude/gallant-wright-vhiq9r | — | — |
 | [T-703](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-703.md) | claude/t-703-verifica-m7-r3 | Ultime prove su MP4 con edit list | — |
+| [T-401](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-401.md) | claude/gallant-wright-vhiq9r | — | — |
 | [T-108](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-108.md) | claude/gallant-wright-vhiq9r | PASS r1 di claude-review-108-a, sessione Claude scelta dall'utente come eccezione. Esito trascritto da claude-108-b su autorizzazione dell'utente. Sei rilievi bassi aperti | — |
 | [T-109](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-109.md) | claude/gallant-wright-vhiq9r | PASS r1 di claude-review-109-a, sessione Claude scelta dall'utente come eccezione. Esito trascritto da claude-109-a su autorizzazione dell'utente. Dieci rilievi non bloccanti aperti | — |
 | [T-110](https://github.com/elkouaitianas/foto-cleanup/blob/main/docs/tasks/T-110.md) | claude/gallant-wright-vhiq9r | Corretti D1-D4 di r1, prove locali riuscite. Suite e collaudo in corso | — |
@@ -160,6 +161,7 @@ Questo file è generato. Prima di scegliere un task esegui `npm run agent -- lis
 | claude-303-r | 0 | 1 | 0 | 1 | 0 |
 | claude-304-a | 0 | 1 | 0 | 1 | 0 |
 | claude-304-r | 0 | 0 | 1 | 0 | 0 |
+| claude-401-a | 1 | 1 | 0 | 0 | 0 |
 | claude-701-a | 0 | 1 | 0 | 1 | 0 |
 | claude-701-r | 0 | 0 | 1 | 0 | 0 |
 | claude-702-a | 0 | 1 | 0 | 1 | 0 |
