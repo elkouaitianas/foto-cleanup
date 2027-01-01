@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -131,8 +132,8 @@ private fun Editor(media: IndexedMedia, step: EditorStep.Editing, session: Video
     val clip = player?.state?.collectAsState(context = Dispatchers.Main.immediate)?.value ?: ClipState(failed = closed)
     if (clip.playing) KeepScreenOn()
     LaunchedEffect(player, step.trim) { player?.setTrim(step.trim) }
-    if (player != null || !clip.failed) Images(step.info, player)
-    if (clip.failed) Announced(stringResource(R.string.video_no_preview)) else Column(
+    Images(step.info, player, clip.failed)
+    Column(
         room(clip),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -279,16 +280,18 @@ private fun rememberPlayer(media: IndexedMedia, info: VideoInfo, open: OpenVideo
 }
 
 @Composable
-private fun Images(info: VideoInfo, player: ClipPlayer?) {
+private fun Images(info: VideoInfo, player: ClipPlayer?, failed: Boolean) {
     val description = stringResource(R.string.video_images)
     Box(Modifier.fillMaxWidth().heightIn(max = 360.dp), Alignment.Center) {
         val room = Modifier.aspectRatio(info.width.toFloat() / info.height, matchHeightConstraintsFirst = info.height > info.width)
-        if (player == null) Spacer(room) else key(player) { AndroidView(
+        if (player == null || failed) Spacer(room) else key(player) { AndroidView(
             factory = { context ->
                 TextureView(context).apply { surfaceTextureListener = SurfaceTo(player, this, info.rotation) }
             },
             modifier = room.semantics { contentDescription = description },
         ) }
+        // With large text it can be taller than the images.
+        Box(if (failed) Modifier else Modifier.unseen()) { Announced(stringResource(R.string.video_no_preview)) }
     }
 }
 
@@ -366,10 +369,8 @@ private fun Trimming(step: EditorStep.Editing, clip: ClipState, session: VideoSe
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (!clip.failed) {
-                Small(R.string.video_start_here, room(clip)) { if (clip.ready) session.move(Edge.START, clip.positionMs) }
-                Small(R.string.video_end_here, room(clip)) { if (clip.ready) session.move(Edge.END, clip.positionMs) }
-            }
+            Small(R.string.video_start_here, room(clip)) { if (clip.ready) session.move(Edge.START, clip.positionMs) }
+            Small(R.string.video_end_here, room(clip)) { if (clip.ready) session.move(Edge.END, clip.positionMs) }
             Small(R.string.video_start_earlier) { session.move(Edge.START, trim.startMs - STEP_MS) }
             Small(R.string.video_start_later) { session.move(Edge.START, trim.startMs + STEP_MS) }
             Small(R.string.video_end_earlier) { session.move(Edge.END, trim.endMs - STEP_MS) }
@@ -379,8 +380,10 @@ private fun Trimming(step: EditorStep.Editing, clip: ClipState, session: VideoSe
     }
 }
 
-/** What needs the preview takes its room before it is ready, or what is below would move away from the finger. */
-private fun room(clip: ClipState) = if (clip.ready) Modifier else Modifier.alpha(0f).clearAndSetSemantics {}
+/** What needs the preview takes its room even without it, or what is below would move away from the finger. */
+private fun room(clip: ClipState) = if (clip.ready) Modifier else Modifier.unseen()
+
+private fun Modifier.unseen() = alpha(0f).focusProperties { canFocus = false }.clearAndSetSemantics {}
 
 @Composable
 private fun Small(@StringRes label: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {

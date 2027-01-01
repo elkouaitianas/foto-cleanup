@@ -62,8 +62,9 @@ internal class DuplicateFinder(
     private val content: MediaContent,
     private val dao: IndexDao,
     private val access: () -> MediaAccess,
-    private val reads: FileReads = FileReads { content.isWhole },
+    limitMs: Long = FileReads.LIMIT_MS,
 ) {
+    private val reads = FileReads(limitMs) { content.isWhole }
     private val current = CurrentIndex(source, dao, access)
 
     /** Fails with a [MediaReadException] if the access, a volume or MediaStore is lost before the end. */

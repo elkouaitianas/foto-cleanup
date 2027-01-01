@@ -772,8 +772,8 @@ jobs:
             exit 1
           fi
           if [[ "${{ matrix.api }}" == 29 ]]; then
-            # This emulator sets its memory limit just after Android starts. Android sometimes misses it,
-            # keeps 16 MB and later crashes. Start Android again now that the limit is there.
+            # Twice Android crashed with a limit of 16 MB instead of 512. This emulator sets the limit just after
+            # Android starts, so probably Android missed it. Start Android again now that the limit is there.
             adb root
             adb wait-for-device
             [[ $(adb shell getprop dalvik.vm.heapsize | tr -d '\r') == 512m ]]

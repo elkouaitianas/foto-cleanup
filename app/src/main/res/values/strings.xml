@@ -96,7 +96,7 @@
         <item quantity="other">%1$,d elementi di origine sconosciuta, perché mancano la cartella o il nome.</item>
     </plurals>
     <string name="about_duplicates">«Identici» riguarda il contenuto dei file, non nome, data o cartella. I file vuoti sono esclusi.</string>
-    <string name="about_location">Attenzione: Android nasconde a ReKeep la posizione salvata nei file. Due copie possono sembrare identiche anche se solo una contiene la posizione.</string>
+    <string name="about_location">Attenzione: Android nasconde a ReKeep la posizione salvata nei file delle altre app. Due copie possono sembrare identiche anche se solo una contiene la posizione.</string>
     <string name="about_location_bin">Prima di spostarle nel cestino, ReKeep ti chiede il permesso di confrontarla.</string>
     <string name="about_last_copy">In ogni gruppo almeno una copia resta sempre protetta.</string>
     <string name="about_origin">«Probabile» si basa sulla cartella o sull’app che ha salvato il file. «Incerto» si basa solo sul nome. Alcuni elementi possono mancare, per esempio se il nome è tradotto.</string>
@@ -276,8 +276,8 @@
         <item quantity="other">Di %1$,d file ReKeep non sa se sono stati ripristinati. Controlla il cestino di Android.</item>
     </plurals>
     <string name="bin_restore_refused">Nessun file è stato ripristinato.</string>
-    <string name="location_title">Posizione nelle foto</string>
-    <string name="location_reason">Android nasconde a ReKeep la posizione salvata nei file. Con il tuo permesso ReKeep la usa solo per confrontare i duplicati per intero. Non la salva e non la invia, perché non usa la rete.</string>
+    <string name="location_title">Posizione nei file</string>
+    <string name="location_reason">Android nasconde a ReKeep la posizione salvata nei file delle altre app. Con il tuo permesso ReKeep la usa per confrontare i duplicati per intero e può conservarla nei nuovi video che crei. Non la salva altrove e non la invia, perché non usa la rete.</string>
     <string name="location_without">Senza permesso il resto dell’app funziona, ma i file che hanno o possono avere una copia non vengono spostati nel cestino.</string>
     <string name="location_left_out">Su Android 10, senza permesso, alcune foto con la posizione possono restare fuori dalla ricerca.</string>
     <string name="location_ask">Consenti di leggere la posizione</string>
@@ -314,7 +314,7 @@
     <string name="export_start">Salva come nuovo video</string>
     <string name="export_nothing">Scegli una parte o una qualità più bassa per salvare un nuovo video.</string>
     <string name="export_location">Se l’originale contiene la posizione, il nuovo video può conservarla.</string>
-    <string name="export_no_location">Il nuovo video non contiene la posizione, perché ReKeep non può leggerla.</string>
+    <string name="export_no_location">ReKeep non ha il permesso di leggere la posizione, quindi di solito il nuovo video non la contiene. Se l’originale è stato creato da ReKeep, può contenerla.</string>
     <string name="export_only_sounds">In questa parte ci sono solo suoni. Per salvare un nuovo video scegline una con delle immagini.</string>
     <string name="export_same_images">Le immagini restano come nell’originale, senza perdita di qualità.</string>
     <string name="export_encoded_again">Le immagini vengono ricodificate: la risoluzione resta la stessa, ma si perde un po’ di qualità.</string>

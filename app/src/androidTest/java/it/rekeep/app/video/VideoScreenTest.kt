@@ -9,27 +9,41 @@ import android.os.SystemClock
 import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
+import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.withKeyDown
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -70,6 +84,7 @@ class VideoScreenTest {
     private val opened = mutableListOf<ParcelFileDescriptor>()
     private var gate = CountDownLatch(0)
     private var visible by mutableStateOf(true)
+    private var fontScale by mutableStateOf(1f)
     private var export by mutableStateOf<ExportState>(ExportState.Idle)
     private val asked = mutableListOf<Any>()
     private val actions = ExportActions({ asked += it }, { asked += "cancel" }, { asked += "dismiss" })
@@ -217,6 +232,42 @@ class VideoScreenTest {
         assertEquals(info.durationMs - 1_000, editing.trim.endMs)
     }
 
+    /** They are where the page will show them, but there is no moment to take yet. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun whatNeedsThePreviewDoesNothingBefore() {
+        val anchor = hasText(compose.activity.getString(R.string.video_end_earlier))
+        show()
+        compose.waitUntil(TIMEOUT) { shows(R.string.video_play) }
+        compose.onNode(anchor).performScrollTo()
+        val places = listOf(R.string.video_start_here, R.string.video_end_here).map {
+            compose.onNode(hasText(compose.activity.getString(it))).fetchSemanticsNode().boundsInRoot.center
+        }
+        gate = CountDownLatch(1)
+        try {
+            compose.runOnUiThread { visible = false }
+            compose.waitForIdle()
+            compose.runOnUiThread { visible = true }
+            compose.waitForIdle()
+            assertFalse(shows(R.string.video_play))
+            compose.onNode(anchor).performScrollTo()
+            for (place in places) compose.onRoot().performTouchInput { click(place) }
+            compose.waitForIdle()
+            assertEquals(info.whole, editing.trim)
+            // A keyboard does not stop on them either.
+            InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+            compose.onNode(hasText(compose.activity.getString(R.string.video_start_earlier))).requestFocus()
+            repeat(4) {
+                compose.onNode(isFocused()).performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Tab) } }
+                compose.onNode(isFocused()).assertExists()
+            }
+        } finally {
+            InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+            gate.countDown()
+        }
+    }
+
     @Test
     fun aPartWithOnlySoundsCannotBeSaved() {
         info = info.copy(images = 0L..500L)
@@ -301,8 +352,22 @@ class VideoScreenTest {
     @Test
     fun withoutAPreviewTheVideoCanStillBeCut() {
         file.writeBytes(ByteArray(5_000))
-        show()
-        compose.waitUntil(TIMEOUT) { shows(R.string.video_no_preview) }
+        val usual = info
+        // With a very wide video and large text the message is taller than the images.
+        for (wide in listOf(true, false)) {
+            info = if (wide) usual.copy(width = 3840, height = 240) else usual
+            fontScale = if (wide) 2f else 1f
+            gate = CountDownLatch(1)
+            visible = false
+            show()
+            compose.runOnUiThread { visible = true }
+            val button = compose.onNode(hasText(compose.activity.getString(R.string.video_end_earlier))).performScrollTo()
+            val before = button.fetchSemanticsNode().positionInRoot
+            assertFalse(shows(R.string.video_no_preview))
+            gate.countDown()
+            compose.waitUntil(TIMEOUT) { shows(R.string.video_no_preview) }
+            assertEquals(before, button.fetchSemanticsNode().positionInRoot)
+        }
         assertFalse(shows(R.string.video_play))
         tap(R.string.video_end_earlier)
         assertEquals(info.durationMs - 1_000, editing.trim.endMs)
@@ -344,7 +409,9 @@ class VideoScreenTest {
             session.open(video)
             activity.setContent {
                 val state by session.state.collectAsState(context = Dispatchers.Main.immediate)
-                MaterialTheme { if (visible) state?.let { VideoScreen(it, session, open, export, actions) } }
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                    MaterialTheme { if (visible) state?.let { VideoScreen(it, session, open, export, actions) } }
+                }
             }
         }
         compose.waitForIdle()
