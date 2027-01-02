@@ -133,6 +133,8 @@ class ReviewSessionTest {
                 source.groups = listOfNotNull(all.drop(away).takeIf { it.size > 1 }, items.drop(3))
                 session.open(ReviewCategory.SIMILAR)
             }
+            val saved = state.choices
+            assertEquals(saved.gone, decodeChoices(saved.encode("e"), "e")?.gone)
             runBlocking { session.moved(keys.take(away).toSet(), back = keys.take(away).toSet()) }
             source.groups = listOf(items.drop(3))
             session.open(ReviewCategory.DUPLICATES)

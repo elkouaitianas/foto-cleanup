@@ -147,6 +147,11 @@ class FingerprintTest {
         assertSimilar(code(even, marks = 256), code(place(1), marks = 256))
         assertDifferent(code(even, marks = 256), code(place(2), marks = 256))
         assertSimilar(code(even), code(place(2)))
+        // A pencil: no place is far from the other, but all together they are another writing.
+        val weak = even.map { it * 2 / 3 }
+        val another = weak.mapIndexed { index, value -> if (index % 2 == 0) value + 1 else value }
+        assertSimilar(code(weak), code(another))
+        assertDifferent(code(weak, marks = 256), code(another, marks = 256))
     }
 
     /** What comes first is like both the others, which are not like each other. */

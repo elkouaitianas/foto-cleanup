@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import it.rekeep.app.similarity.Fingerprint
 import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -182,7 +183,7 @@ class IndexDatabaseTest {
         suspend fun fill(): ScanCheckpoint {
             dao.forget(first.volume, MediaKind.IMAGE)
             return complete(dao, first, listOf(row(first, 1, 10), row(first, 2, null))).also {
-                for (id in 1L..2L) dao.saveFingerprint(first.volume, id, if (id == 1L) 10 else null, null, 10, 1, byteArrayOf(id.toByte()))
+                for (id in 1L..2L) dao.saveFingerprint(first.volume, id, if (id == 1L) 10 else null, null, 10, Fingerprint.VERSION, byteArrayOf(id.toByte()))
                 assertEquals(listOf(1L, 2L), dao.saved())
             }
         }
@@ -216,21 +217,21 @@ class IndexDatabaseTest {
         val first = scan("external_primary", "first")
         val done = complete(dao, first, listOf(row(first, 1, 10), row(first, 2, 20), row(first, 3, 30)))
         // Changed, or no longer there, while it was read.
-        dao.saveFingerprint(first.volume, 1, 11, null, 10, 1, byteArrayOf(1))
-        dao.saveFingerprint(first.volume, 1, 10, null, 9, 1, byteArrayOf(1))
-        dao.saveFingerprint(first.volume, 9, 10, null, 10, 1, byteArrayOf(1))
+        dao.saveFingerprint(first.volume, 1, 11, null, 10, Fingerprint.VERSION, byteArrayOf(1))
+        dao.saveFingerprint(first.volume, 1, 10, null, 9, Fingerprint.VERSION, byteArrayOf(1))
+        dao.saveFingerprint(first.volume, 9, 10, null, 10, Fingerprint.VERSION, byteArrayOf(1))
         assertEquals(emptyList<Long>(), dao.saved())
 
-        for (id in 1L..3L) dao.saveFingerprint(first.volume, id, id * 10, null, 10, if (id == 3L) 2 else 1, byteArrayOf(1))
+        for (id in 1L..3L) dao.saveFingerprint(first.volume, id, id * 10, null, 10, if (id == 3L) Fingerprint.VERSION - 1 else Fingerprint.VERSION, byteArrayOf(1))
         val again = first.copy(reconciliationToken = "again")
         assertTrue(dao.begin(done, again))
         assertTrue(dao.applyPage(again, listOf(row(again, 1, 12))))
-        dao.deleteOldFingerprints(1)
+        dao.deleteOldFingerprints(Fingerprint.VERSION)
         assertEquals(listOf(2L), dao.saved())
-        assertEquals(emptyList<Long>(), dao.fingerprints(first.volume, 2).map { it.id })
+        assertEquals(emptyList<Long>(), dao.fingerprints(first.volume, Fingerprint.VERSION - 1).map { it.id })
     }
 
-    private suspend fun IndexDao.saved() = fingerprints("external_primary", 1).map { it.id }.sorted()
+    private suspend fun IndexDao.saved() = fingerprints("external_primary", Fingerprint.VERSION).map { it.id }.sorted()
 
     private fun scan(volume: String, token: String, kind: MediaKind = MediaKind.IMAGE) =
         ScanCheckpoint(

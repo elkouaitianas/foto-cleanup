@@ -193,7 +193,7 @@ class SimilarFinderTest {
                 val y = index / SIDE / SIDE.toDouble()
                 val thing = things.lastOrNull { (x - it[0]) * (x - it[0]) + (y - it[1]) * (y - it[1]) < 0.05 * it[2] }
                 fun channel(number: Int) =
-                    (if (photo.plain || thing == null) 100.0 else thing[number] * 200 * photo.light).toInt().coerceIn(0, 255)
+                    ((if (photo.plain || thing == null) 100.0 else thing[number] * 200) * photo.light).toInt().coerceIn(0, 255)
                 (0xFF shl 24) or (channel(3) shl 16) or (channel(4) shl 8) or channel(5)
             }
             return Pixels(argb, SIDE, SIDE)
