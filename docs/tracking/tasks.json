@@ -2146,19 +2146,19 @@
   {
     "owner": "claude-401-a",
     "developer": "claude-401-a",
-    "reviewer": "claude-401-r1",
+    "reviewer": null,
     "completedBy": null,
     "integratedBy": null,
     "rounds": 1,
     "rejections": 1,
-    "updatedAt": "2027-01-02T03:20:10.544Z",
+    "updatedAt": "2027-01-02T05:13:02.145Z",
     "issue": 50,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": "5380e5c6dce46515f2fa51cd0f7c949e917f0481",
+    "commit": "bad4c62c33afe68747270449414a4418c341acca",
     "pr": null,
     "checkpoint": "Terza suite avviata",
-    "reason": "Documenti diversi uniti; avviso del gruppo perso dopo la chiusura",
-    "review": "docs/reviews/T-401-r1.md",
+    "reason": null,
+    "review": null,
     "history": [
       {
         "at": "2027-01-01T23:49:46.455Z",
@@ -2216,9 +2216,17 @@
         "to": "IN_PROGRESS",
         "commit": "5380e5c6dce46515f2fa51cd0f7c949e917f0481",
         "review": "docs/reviews/T-401-r1.md"
+      },
+      {
+        "at": "2027-01-02T05:13:02.145Z",
+        "agent": "claude-401-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "bad4c62c33afe68747270449414a4418c341acca"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-401",
     "title": "Raggruppamento foto simili",
