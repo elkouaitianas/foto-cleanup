@@ -173,6 +173,18 @@ class FingerprintTest {
         }
     }
 
+    /** Lines far from each other, so that the ground between them is not a line too. */
+    @Test
+    fun thinLinesAreFoundLighterAndDarkerThanTheGround() {
+        for ((ground, ink) in listOf(40 to 220, 220 to 40)) {
+            val lines: Scene = { x, y ->
+                if (x in 0.1..0.9 && abs(y * 5 % 1 - 0.5) < 0.02 || y > 0.95) rgb(ink, ink, ink) else rgb(ground, ground, ground)
+            }
+            val marks = Fingerprint.Photo(smooth(lines, 360, 480)).marks
+            assertTrue("$ink on $ground: $marks", marks >= 40)
+        }
+    }
+
     /** With a few words on a dark or coloured ground, an image is as strict as a sheet only if it is not a photo. */
     @Test
     fun theEvenGroundOfAScreenIsFound() {
@@ -261,6 +273,10 @@ class FingerprintTest {
         fun paper(points: List<Double>) = code(points, marks = 256, isPaper = true)
         assertSimilar(paper(even), paper(place(1)))
         assertDifferent(paper(even), paper(place(2)))
+        // With few marks a part of the places can change a lot, because it is often somebody who moves.
+        val moved = List(one.size) { even[it] + if (it / 48 < 6 && it % 48 in 12 until 15 && it % 2 == 0) 3 else 0 }
+        assertSimilar(code(even, marks = 12), code(moved, marks = 12))
+        assertDifferent(code(even, marks = 64), code(moved, marks = 64))
         // On paper less is enough, also if only one of the two looks like paper.
         assertSimilar(first, code(turned(0.85), marks = 5, isPaper = true))
         assertDifferent(first, code(turned(0.85), marks = 6, isPaper = true))

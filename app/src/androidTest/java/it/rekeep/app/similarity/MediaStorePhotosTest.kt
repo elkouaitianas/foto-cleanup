@@ -92,7 +92,9 @@ class MediaStorePhotosTest {
                 val expected = code()
                 for (part in listOf(1f, 0.9f, 1_600f / page.height, 0.67f, 0.5f, 0.35f)) {
                     val size = (page.width * part).roundToInt() to (page.height * part).roundToInt()
-                    save(Bitmap.createScaledBitmap(page, size.first, size.second, true), quality = 75)
+                    // Below a half this would skip pixels: the copy itself would have lost part of the letters.
+                    val half = if (part < 0.5f) Bitmap.createScaledBitmap(page, page.width / 2, page.height / 2, true) else page
+                    save(Bitmap.createScaledBitmap(half, size.first, size.second, true), quality = 75)
                     assertNotEquals("$name $seed $part", Fingerprint.DIFFERENT, distance(expected, code()))
                 }
                 expected
