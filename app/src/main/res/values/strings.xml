@@ -45,7 +45,8 @@
         <item quantity="other">%1$,d video</item>
     </plurals>
     <string name="privacy_title">Privacy sul dispositivo</string>
-    <string name="privacy_status">L’indice conserva solo identificativo, dimensione e data di foto e video. Se cerchi le foto simili, conserva anche un’impronta di ogni foto: un codice numerico che ne riassume forme, luci e colori. L’impronta resta su questo dispositivo e si cancella con l’accesso alla foto. Durante la revisione ReKeep legge anche contenuto, cartella e nome dei file, senza salvarli. Se lo consenti, il contenuto comprende la posizione.</string>
+    <string name="privacy_status">L’indice conserva solo identificativo, dimensione e data di foto e video. Durante la revisione ReKeep legge anche contenuto, cartella e nome dei file, senza salvarli. Se lo consenti, il contenuto comprende la posizione.</string>
+    <string name="privacy_similar">Se cerchi le foto simili, l’indice conserva anche un’impronta di ogni foto: un codice numerico che ne riassume forme, luci e colori. L’impronta resta su questo dispositivo e si cancella con l’accesso alla foto.</string>
     <string name="privacy_files">Le tue scelte restano su questo dispositivo, come l’elenco dei file che sposti, che contiene gli stessi dati dell’indice. L’app non usa la rete e non elimina file. Li sposta nel cestino di Android solo quando lo chiedi e lo confermi.</string>
     <string name="review_title">Rivedi</string>
     <string name="review_hint">Tu scegli che cosa conservare e che cosa segnare per il cestino. Segnare non sposta nulla: i file vanno nel cestino di Android solo quando lo chiedi e lo confermi.</string>

@@ -341,6 +341,7 @@ internal fun HomeScreen(
             }
             InfoPanel(stringResource(R.string.privacy_title)) {
                 DetailText(stringResource(R.string.privacy_status))
+                DetailText(stringResource(R.string.privacy_similar))
                 DetailText(stringResource(R.string.privacy_files))
             }
             Surface(

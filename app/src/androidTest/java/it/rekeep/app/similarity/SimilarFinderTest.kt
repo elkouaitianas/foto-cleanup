@@ -200,7 +200,10 @@ class SimilarFinderTest {
 
         override fun volumes() = setOf("synthetic")
         override fun snapshot(scope: MediaScope) =
-            MediaSnapshot("v", 1, access.coverage(scope.kind) ?: throw MediaReadException.AccessChanged())
+            MediaSnapshot(
+                "v", photos.values.maxOfOrNull { it.generation } ?: 1,
+                access.coverage(scope.kind) ?: throw MediaReadException.AccessChanged(),
+            )
         override fun count(scope: MediaScope) = visible(scope).size.toLong()
         override fun readGrantedUri(uri: Uri): GrantedMedia? = null
 

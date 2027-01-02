@@ -47,6 +47,8 @@ class DiagnosticsTest {
         ).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(activity.getString(R.string.privacy_status))
             .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(activity.getString(R.string.privacy_similar))
+            .performScrollTo().assertIsDisplayed()
     }
 
     @Test
