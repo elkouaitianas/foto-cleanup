@@ -1,6 +1,7 @@
 package it.rekeep.app.index
 
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
 
 /**
@@ -44,5 +45,35 @@ data class ScanCheckpoint(
     val pending: Boolean = true,
     val full: Boolean,
 )
+
+/**
+ * What a photo looks like, for the version of it described by [size], [dateModified] and [generation]. It leaves
+ * the index together with the row of the photo. An empty [code] means that there is too little to compare.
+ */
+@Entity(
+    tableName = "photo_fingerprint",
+    primaryKeys = ["volume", "id"],
+    foreignKeys = [
+        ForeignKey(
+            entity = IndexedMedia::class,
+            parentColumns = ["volume", "id"],
+            childColumns = ["volume", "id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+class PhotoFingerprint(
+    val volume: String,
+    val id: Long,
+    val size: Long?,
+    val dateModified: Long?,
+    val generation: Long?,
+    /** How [code] was made. */
+    val version: Int,
+    val code: ByteArray,
+) {
+    fun isOf(media: IndexedMedia) = volume == media.volume && id == media.id && size == media.size &&
+        dateModified == media.dateModified && generation == media.generation
+}
 
 data class MediaTotal(val kind: MediaKind, val count: Long, val bytes: Long)

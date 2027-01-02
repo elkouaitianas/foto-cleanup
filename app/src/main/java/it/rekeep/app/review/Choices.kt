@@ -48,6 +48,9 @@ class Choices private constructor(
 
     fun of(media: IndexedMedia): Choice? = marks.choiceOf(media)
 
+    /** Whether all of these are marked for the bin. */
+    fun marksAll(items: List<IndexedMedia>): Boolean = items.all { of(it) == Choice.BIN }
+
     fun refusal(media: IndexedMedia): Refusal? = marks.refusal(media)
 
     /** Null removes the choice. Check [refusal] before marking for the bin. */

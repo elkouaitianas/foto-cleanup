@@ -61,6 +61,7 @@ import it.rekeep.app.trash.LocationAccess
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import it.rekeep.app.similarity.SimilarReport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -248,6 +249,28 @@ class ReviewScreenTest {
         assertNull(choice(0))
     }
 
+    /** Before the bin, wherever the user looks. */
+    @Test
+    fun aWholeGroupOfSimilarPhotosIsMarkedWithAWarning() {
+        open(ReviewCategory.SIMILAR)
+        val warning = compose.activity.resources.getQuantityString(R.plurals.similar_groups_marked, 1, 1)
+        inGrid(text(R.string.about_similar))
+        inGrid(text(R.string.about_similar_choice))
+        inGrid(compose.activity.resources.getQuantityString(R.plurals.left_out_plain, 7, 7))
+        cell(0).assert(hasContentDescription(compose.activity.getString(R.string.review_similar, 1, 3, 1), substring = true))
+        for (index in 0..1) act(cell(index), R.string.choice_bin)
+        compose.onNodeWithText(text(R.string.similar_all_marked)).assertDoesNotExist()
+        act(cell(2), R.string.choice_bin)
+        assertEquals(List(3) { Choice.BIN }, (0..2).map(::choice))
+        shows(R.string.message_marked_group)
+        inGrid(text(R.string.similar_all_marked))
+        on { session.show(5) }
+        compose.onNodeWithText(warning).performScrollTo().assertIsDisplayed()
+        click(R.string.choice_undo)
+        on { session.show(5) }
+        compose.onNodeWithText(warning).assertDoesNotExist()
+    }
+
     @Test
     fun uncertainItemsLookAndSoundDifferent() {
         open(ReviewCategory.SCREENSHOTS)
@@ -431,6 +454,9 @@ class ReviewScreenTest {
         }
 
         override suspend fun recheck(report: DuplicateReport) = duplicates { _, _ -> }
+
+        override suspend fun similar(onProgress: suspend (Int, Int) -> Unit) =
+            SimilarReport(listOf(items.take(3), items.drop(3)), 1, 2, 7, missing)
 
         override suspend fun provenance(): ProvenanceReport {
             val found = listOf(CategoryItem(items[0], Evidence.PROBABLE), CategoryItem(items[1], Evidence.UNCERTAIN))

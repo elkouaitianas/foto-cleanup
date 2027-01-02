@@ -14,6 +14,8 @@ import it.rekeep.app.index.IndexDao
 import it.rekeep.app.index.ReKeepIndexDatabase
 import it.rekeep.app.media.MediaStoreSource
 import it.rekeep.app.permissions.MediaPermissions
+import it.rekeep.app.similarity.MediaStorePhotos
+import it.rekeep.app.similarity.SimilarFinder
 import it.rekeep.app.trash.AndroidTrashSource
 import it.rekeep.app.trash.FileTrashLog
 import it.rekeep.app.trash.Marked
@@ -64,6 +66,9 @@ internal class IndexReviewSource(private val context: Context) : ReviewSource {
     override suspend fun provenance() = withIndex { categories(it).provenance() }
 
     override suspend fun videos(order: VideoOrder) = withIndex { categories(it).videos(order) }
+
+    override suspend fun similar(onProgress: suspend (done: Int, total: Int) -> Unit) =
+        withIndex { SimilarFinder(media, MediaStorePhotos(context), it, access::grants).find(onProgress) }
 
     override fun readsLocation() = MediaPermissions.readsLocation(context)
 

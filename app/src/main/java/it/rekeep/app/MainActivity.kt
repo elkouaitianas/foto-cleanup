@@ -203,7 +203,7 @@ class MainActivity : ComponentActivity() {
                 if (state.category == null) SideEffect { screens.removeState(REVIEW) }
                 val location = LocationAccess(readsLocation, locationRefused, { askLocation() }, scanActions.openSettings)
                 if (trash.open) {
-                    TrashScreen(trash, marked, review.trash, location, review.session::unmark, review.previews::load)
+                    TrashScreen(trash, marked, review.trash, location, review.session::unmark, review.previews::load, state.wholeGroups)
                     return@MaterialTheme
                 }
                 video?.let { editing ->

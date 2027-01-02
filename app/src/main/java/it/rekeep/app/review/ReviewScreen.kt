@@ -90,6 +90,7 @@ import it.rekeep.app.permissions.MediaPermissions
 import it.rekeep.app.trash.marked
 import it.rekeep.app.work.ScanIssue
 import it.rekeep.app.work.coverage
+import it.rekeep.app.trash.KeepScreenOn
 import it.rekeep.app.trash.LocationAccess
 import it.rekeep.app.trash.LocationPanel
 import kotlin.math.abs
@@ -121,7 +122,7 @@ internal fun ReviewScreen(
     editVideo: (IndexedMedia) -> Unit,
 ) {
     val category = state.category ?: return
-    val asking = location?.takeIf { category == ReviewCategory.DUPLICATES && !it.granted }
+    val asking = location?.takeIf { category in COMPARED && !it.granted }
     // It outlives the grid, which leaves the screen while one item is shown or the results are checked.
     val grid = key(category, state.order) { rememberLazyGridState() }
     Box(
@@ -130,7 +131,7 @@ internal fun ReviewScreen(
     ) {
         when (val result = state.result) {
             is ReviewResult.Working -> Page(category, session) {
-                Working(result)
+                Working(category, result)
                 if (asking != null) LocationPanel(asking, R.string.location_left_out)
             }
             is ReviewResult.Failed -> Page(category, session) {
@@ -188,18 +189,26 @@ internal fun Announced(text: String) {
     )
 }
 
+/** What the user can still change. */
+@Composable
+internal fun Warning(text: String) {
+    Text(text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+}
+
 /** A no-break space tells an outcome from an equal one before it. Otherwise TalkBack would not read it again. */
 @Composable
 private fun ReviewState.outcome(): String? =
     message?.let { stringResource(it.text()) + if (messages % 2 == 0) "\u00A0" else "" }
 
 @Composable
-private fun Working(result: ReviewResult.Working) {
+private fun Working(category: ReviewCategory, result: ReviewResult.Working) {
+    if (category == ReviewCategory.SIMILAR) KeepScreenOn()
     Announced(stringResource(R.string.review_working))
     if (result.total == 0) LinearProgressIndicator(Modifier.fillMaxWidth()) else {
         LinearProgressIndicator({ result.done.toFloat() / result.total }, Modifier.fillMaxWidth())
         DetailText(stringResource(R.string.review_comparing, result.done, result.total))
     }
+    if (category == ReviewCategory.SIMILAR) DetailText(stringResource(R.string.similar_working))
 }
 
 @Composable
@@ -239,16 +248,16 @@ private fun ResultGrid(
         item(span = whole) { About(category, result, session) }
         if (result.groups.isEmpty()) {
             itemsIndexed(result.items, key = { _, item -> item.media.itemKey() }) { index, item ->
-                Cell(item, index, result, state.choices, session, preview)
+                Cell(category, item, index, result, state.choices, session, preview)
             }
         } else {
             var first = 0
             result.groups.forEachIndexed { number, group ->
                 val start = first
                 first += group.size
-                item(key = "group-$number", span = whole) { GroupHeader(number, group, state.choices, session) }
+                item(key = "group-$number", span = whole) { GroupHeader(category, number, group, state.choices, session) }
                 itemsIndexed(group, key = { _, media -> media.itemKey() }) { index, _ ->
-                    Cell(result.items[start + index], start + index, result, state.choices, session, preview)
+                    Cell(category, result.items[start + index], start + index, result, state.choices, session, preview)
                 }
             }
         }
@@ -322,15 +331,18 @@ private fun Orders(current: VideoOrder, sort: (VideoOrder) -> Unit) {
 }
 
 @Composable
-private fun GroupHeader(number: Int, group: List<IndexedMedia>, choices: Choices, session: ReviewSession) {
+private fun GroupHeader(category: ReviewCategory, number: Int, group: List<IndexedMedia>, choices: Choices, session: ReviewSession) {
     Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-            pluralStringResource(
+            if (category == ReviewCategory.SIMILAR) pluralStringResource(
+                R.plurals.similar_title, group.size, group.size, number + 1, sizeText(group.sumOf { it.size ?: 0 }),
+            ) else pluralStringResource(
                 R.plurals.group_title, group.size, group.size, number + 1, sizeText(group.first().size),
             ),
             Modifier.semantics { heading() }, MaterialTheme.colorScheme.onBackground,
             style = MaterialTheme.typography.titleMedium,
         )
+        if (category == ReviewCategory.SIMILAR && choices.marksAll(group)) Warning(stringResource(R.string.similar_all_marked))
         val protected = group.all { choices.of(it) == Choice.KEEP }
         OutlinedButton({ session.protect(group, !protected) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text(stringResource(if (protected) R.string.group_release else R.string.group_protect, number + 1))
@@ -340,6 +352,7 @@ private fun GroupHeader(number: Int, group: List<IndexedMedia>, choices: Choices
 
 @Composable
 private fun Cell(
+    category: ReviewCategory,
     item: ReviewItem,
     index: Int,
     result: ReviewResult.Ready,
@@ -349,7 +362,7 @@ private fun Cell(
 ) {
     val colors = MaterialTheme.colorScheme
     val choice = choices.of(item.media)
-    val description = description(item, index, result)
+    val description = description(category, item, index, result)
     val state = stringResource(choice.text())
     val commands = commands(item.media, choice, session)
     Box(
@@ -397,7 +410,7 @@ private fun SingleItem(
     val item = result.items[position]
     val media = item.media
     val choice = state.choices.of(media)
-    val description = description(item, position, result)
+    val description = description(requireNotNull(state.category), item, position, result)
     val stateText = stringResource(choice.text())
     val commands = commands(media, choice, session)
     key(media.key) {
@@ -466,6 +479,7 @@ private fun Summary(state: ReviewState, result: ReviewResult.Ready, session: Rev
         state.outcome(), stringResource(R.string.review_finished),
     ).joinToString("\n"))
     Totals(state.choices, result)
+    WholeGroups(state.wholeGroups)
     DetailText(stringResource(R.string.review_hint))
     if (state.choices.marked().isNotEmpty()) Action(R.string.bin_open, openBin)
     SecondaryAction(R.string.review_grid) { session.back() }
@@ -491,6 +505,12 @@ internal fun Preview(media: IndexedMedia, pixels: Int, scale: ContentScale, load
 
 private class Loaded(val bitmap: Bitmap?)
 
+/** Said before the bin, because nothing protects one photo of a similar group. */
+@Composable
+internal fun WholeGroups(count: Int) {
+    if (count > 0) Warning(countText(R.plurals.similar_groups_marked, count.toLong()))
+}
+
 /** The same commands as the gestures, in the TalkBack menu. */
 @Composable
 private fun commands(media: IndexedMedia, choice: Choice?, session: ReviewSession): List<CustomAccessibilityAction> {
@@ -506,11 +526,11 @@ private fun commands(media: IndexedMedia, choice: Choice?, session: ReviewSessio
 
 /** Position, kind, copy, date, size and evidence. Everything that the image and the badges show. */
 @Composable
-private fun description(item: ReviewItem, index: Int, result: ReviewResult.Ready): String {
+private fun description(category: ReviewCategory, item: ReviewItem, index: Int, result: ReviewResult.Ready): String {
     val media = item.media
     val group = item.group?.let { number ->
         val copies = result.groups[number]
-        stringResource(R.string.review_copy, copies.indexOfFirst { it.key == media.key } + 1, copies.size, number + 1)
+        stringResource(if (category == ReviewCategory.SIMILAR) R.string.review_similar else R.string.review_copy, copies.indexOfFirst { it.key == media.key } + 1, copies.size, number + 1)
     }
     return listOfNotNull(
         stringResource(if (media.kind == IndexKind.VIDEO) R.string.kind_video else R.string.kind_photo) + " " +
@@ -555,6 +575,7 @@ internal fun leftOutTexts(leftOut: LeftOut): List<Pair<Int, Int>> = listOf(
     R.plurals.left_out_alone to leftOut.alone,
     R.plurals.left_out_unknown_size to leftOut.unknownSize,
     R.plurals.left_out_unknown_origin to leftOut.unknownOrigin,
+    R.plurals.left_out_plain to leftOut.plain,
 ).filter { (_, count) -> count > 0 }
 
 internal fun aboutTexts(category: ReviewCategory, readsLocation: Boolean, hasBin: Boolean): List<Int> = when (category) {
@@ -564,6 +585,7 @@ internal fun aboutTexts(category: ReviewCategory, readsLocation: Boolean, hasBin
         R.string.about_location_bin.takeIf { !readsLocation && hasBin },
         R.string.about_last_copy,
     )
+    ReviewCategory.SIMILAR -> listOf(R.string.about_similar, R.string.about_similar_choice, R.string.about_similar_limits)
     ReviewCategory.SCREENSHOTS, ReviewCategory.WHATSAPP -> listOf(R.string.about_origin)
     ReviewCategory.VIDEOS -> emptyList()
 }
@@ -571,6 +593,7 @@ internal fun aboutTexts(category: ReviewCategory, readsLocation: Boolean, hasBin
 @StringRes
 internal fun ReviewCategory.title(): Int = when (this) {
     ReviewCategory.DUPLICATES -> R.string.category_duplicates
+    ReviewCategory.SIMILAR -> R.string.category_similar
     ReviewCategory.SCREENSHOTS -> R.string.category_screenshots
     ReviewCategory.WHATSAPP -> R.string.category_whatsapp
     ReviewCategory.VIDEOS -> R.string.category_videos
@@ -587,6 +610,7 @@ internal fun ScanIssue.text(): Int = when (this) {
 internal fun ReviewMessage.text(): Int = when (this) {
     ReviewMessage.KEPT -> R.string.message_kept
     ReviewMessage.MARKED -> R.string.message_marked
+    ReviewMessage.MARKED_GROUP -> R.string.message_marked_group
     ReviewMessage.CLEARED -> R.string.message_cleared
     ReviewMessage.UNDONE -> R.string.message_undone
     ReviewMessage.REFUSED_KEPT -> R.string.message_refused_kept
@@ -613,6 +637,9 @@ internal fun VideoOrder.text(): Int = when (this) {
 internal val PAGE_PADDING = PaddingValues(horizontal = 20.dp, vertical = 20.dp)
 private const val CELL_PIXELS = 320
 private const val CARD_PIXELS = 1_080
+
+/** Categories for which the files are opened. */
+private val COMPARED = setOf(ReviewCategory.DUPLICATES, ReviewCategory.SIMILAR)
 private val HAS_BIN = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 internal const val GRID_TAG = "review-grid"
 internal const val CARD_TAG = "review-card"

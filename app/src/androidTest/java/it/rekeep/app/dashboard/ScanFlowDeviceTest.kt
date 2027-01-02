@@ -40,6 +40,7 @@ import it.rekeep.app.categories.DuplicateFinder
 import it.rekeep.app.categories.Evidence
 import it.rekeep.app.categories.MediaCategories
 import it.rekeep.app.categories.MediaStoreContent
+import it.rekeep.app.categories.MissingMedia
 import it.rekeep.app.categories.VideoOrder
 import it.rekeep.app.index.ReKeepIndexDatabase
 import it.rekeep.app.media.MediaStoreSource
@@ -50,6 +51,9 @@ import it.rekeep.app.review.GRID_TAG
 import it.rekeep.app.review.Previews
 import it.rekeep.app.review.ReviewResult
 import it.rekeep.app.review.ReviewViewModel
+import it.rekeep.app.similarity.MediaStorePhotos
+import it.rekeep.app.similarity.SimilarFinder
+import it.rekeep.app.similarity.SimilarReport
 import it.rekeep.app.video.AndroidVideoSource
 import it.rekeep.app.video.VideoInfo
 import it.rekeep.app.video.VideoReading
@@ -63,6 +67,7 @@ import java.io.File
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.withLock
@@ -426,6 +431,21 @@ class ScanFlowDeviceTest {
             assertEquals(listOf(0, 0, 0, 0), listOf(report.unreadable, report.changed, report.alone, report.unknownSize))
             assertTrue("${report.missing}", report.missing.isEmpty())
             assertTrue("Only ${report.compared} files share their size", report.compared > 500)
+
+            // Every photo is of one colour. The second search reads nothing, and no file changes.
+            val before = files()
+            val photos = MediaStorePhotos(compose.activity)
+            val read = AtomicInteger()
+            val finder = SimilarFinder(
+                MediaStoreSource(compose.activity), { scope, id -> read.incrementAndGet(); photos.read(scope, id) },
+                database.indexDao(), { MediaPermissions.read(compose.activity) },
+            )
+            val count = before.values.count { ".png " in it }
+            repeat(2) {
+                assertEquals(SimilarReport(emptyList(), 0, 0, count, MissingMedia()), runBlocking { finder.find() })
+                assertEquals(count, read.get())
+            }
+            assertEquals(before, files())
         } finally {
             database.close()
         }

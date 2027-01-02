@@ -152,6 +152,79 @@ class IndexDatabaseTest {
         assertEquals(null, dao.checkpoint(video.volume, MediaKind.VIDEO))
     }
 
+    /** The tables of the app before the fingerprints, as in app/schemas/it.rekeep.app.index.ReKeepIndexDatabase/1.json. */
+    @Test
+    fun theIndexOfAnEarlierVersionStays() = runBlocking {
+        database.close()
+        context.deleteDatabase(name)
+        context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { old ->
+            for (sql in VERSION_1) old.execSQL(sql)
+            old.execSQL("INSERT INTO indexed_media VALUES ('card', 7, 'IMAGE', 30, 5, 2, 'old')")
+            old.execSQL("INSERT INTO scan_checkpoint VALUES ('card', 'IMAGE', 'FULL', 'v', 2, 2, 'old', 7, 0, 1)")
+            old.version = 1
+        }
+        open()
+        val dao = database.indexDao()
+        assertEquals(IndexedMedia("card", 7, MediaKind.IMAGE, 30, 5, 2, "old"), dao.item("card", 7))
+        assertEquals(
+            ScanCheckpoint("card", MediaKind.IMAGE, "FULL", "v", 2, 2, "old", 7, pending = false, full = true),
+            dao.checkpoint("card", MediaKind.IMAGE),
+        )
+        dao.saveFingerprint("card", 7, 30, 5, 2, 1, byteArrayOf(1, 2))
+        assertEquals(listOf(7L), dao.fingerprints("card", 1).map { it.id })
+    }
+
+    /** Whatever removes the photo from the index. */
+    @Test
+    fun aFingerprintLeavesWithItsPhoto() = runBlocking {
+        val dao = database.indexDao()
+        val first = scan("external_primary", "first")
+        suspend fun fill(): ScanCheckpoint {
+            dao.forget(first.volume, MediaKind.IMAGE)
+            return complete(dao, first, listOf(row(first, 1, 10), row(first, 2, null))).also {
+                for (id in 1L..2L) dao.saveFingerprint(first.volume, id, if (id == 1L) 10 else null, null, 10, 1, byteArrayOf(id.toByte()))
+                assertEquals(listOf(1L, 2L), dao.saved())
+            }
+        }
+        fill()
+        dao.keepSelection(first.volume, MediaKind.IMAGE, listOf(2), "selection")
+        assertEquals(listOf(1L), dao.saved())
+        fill()
+        dao.forget(first.volume, MediaKind.IMAGE)
+        assertEquals(emptyList<Long>(), dao.saved())
+
+        // A scan that no longer finds the first one, and finds the second one as it was.
+        val done = fill()
+        val again = first.copy(reconciliationToken = "again")
+        assertTrue(dao.begin(done, again))
+        assertTrue(dao.applyPage(again, listOf(row(again, 2, null))))
+        assertEquals(listOf(1L, 2L), dao.saved())
+        assertTrue(dao.finish(again.copy(lastId = 2)))
+        assertEquals(listOf(2L), dao.saved())
+    }
+
+    @Test
+    fun onlyTheFingerprintOfTheIndexedPhotoIsKept() = runBlocking {
+        val dao = database.indexDao()
+        val first = scan("external_primary", "first")
+        val done = complete(dao, first, listOf(row(first, 1, 10), row(first, 2, 20), row(first, 3, 30)))
+        // Changed, or no longer there, while it was read.
+        dao.saveFingerprint(first.volume, 1, 11, null, 10, 1, byteArrayOf(1))
+        dao.saveFingerprint(first.volume, 1, 10, null, 9, 1, byteArrayOf(1))
+        dao.saveFingerprint(first.volume, 9, 10, null, 10, 1, byteArrayOf(1))
+        assertEquals(emptyList<Long>(), dao.saved())
+
+        for (id in 1L..3L) dao.saveFingerprint(first.volume, id, id * 10, null, 10, if (id == 3L) 2 else 1, byteArrayOf(1))
+        val again = first.copy(reconciliationToken = "again")
+        assertTrue(dao.begin(done, again))
+        assertTrue(dao.applyPage(again, listOf(row(again, 1, 12))))
+        dao.deleteOldFingerprints(1)
+        assertEquals(listOf(2L), dao.saved())
+        assertEquals(emptyList<Long>(), dao.fingerprints(first.volume, 2).map { it.id })
+    }
+
+    private suspend fun IndexDao.saved() = fingerprints("external_primary", 1).map { it.id }.sorted()
+
     private fun scan(volume: String, token: String, kind: MediaKind = MediaKind.IMAGE) =
         ScanCheckpoint(
             volume = volume, kind = kind, scope = "full", mediaStoreVersion = "synthetic-v1",
@@ -177,5 +250,17 @@ class IndexDatabaseTest {
 
     private companion object {
         val ALL_VOLUMES = setOf("external_primary", "synthetic_card")
+        val VERSION_1 = listOf(
+            "CREATE TABLE indexed_media (volume TEXT NOT NULL, id INTEGER NOT NULL, kind TEXT NOT NULL, size INTEGER, " +
+                "dateModified INTEGER, generation INTEGER, reconciliationToken TEXT NOT NULL, PRIMARY KEY(volume, id))",
+            "CREATE INDEX index_indexed_media_volume_kind_reconciliationToken ON indexed_media (volume, kind, reconciliationToken)",
+            "CREATE INDEX index_indexed_media_kind ON indexed_media (kind)",
+            "CREATE TABLE scan_checkpoint (volume TEXT NOT NULL, kind TEXT NOT NULL, scope TEXT NOT NULL, " +
+                "mediaStoreVersion TEXT, targetGeneration INTEGER, completedGeneration INTEGER, " +
+                "reconciliationToken TEXT NOT NULL, lastId INTEGER NOT NULL, pending INTEGER NOT NULL, " +
+                "full INTEGER NOT NULL, PRIMARY KEY(volume, kind))",
+            "CREATE TABLE room_master_table (id INTEGER PRIMARY KEY, identity_hash TEXT)",
+            "INSERT INTO room_master_table VALUES (42, '3ff887403d876d38f7ea2dbe749ef83f')",
+        )
     }
 }

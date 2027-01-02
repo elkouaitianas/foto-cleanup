@@ -93,7 +93,7 @@ class TrashScreenTest {
                     MaterialTheme {
                         Box(Modifier.width(320.dp)) {
                             val access = LocationAccess(location, !location, { asked++ }, {})
-                            TrashScreen(state, choices.marked(), session, access, { unmarked = it }) { _, _ -> null }
+                            TrashScreen(state, choices.marked(), session, access, { unmarked = it }, { _, _ -> null }, wholeGroups = 2)
                         }
                     }
                 }
@@ -119,6 +119,7 @@ class TrashScreenTest {
     @Test
     fun saysWhatStaysAndWhy() {
         show()
+        find(plural(R.plurals.similar_groups_marked, 2))
         tap(R.string.bin_move)
         val live = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
         compose.onNode(live).assertExists()

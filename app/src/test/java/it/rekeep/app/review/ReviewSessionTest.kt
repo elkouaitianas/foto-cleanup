@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import it.rekeep.app.similarity.SimilarReport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -49,6 +50,62 @@ class ReviewSessionTest {
         source.missing = MissingMedia(outdated = setOf(MediaScope("card", MediaKind.IMAGE)))
         session.resume()
         assertEquals(source.missing, ready.missing)
+    }
+
+    /** The user chose so: a warning, and no protection. */
+    @Test
+    fun aWholeGroupOfSimilarPhotosCanBeMarkedWithAWarning() {
+        session.open(ReviewCategory.SIMILAR)
+        assertEquals(source.groups, ready.groups)
+        assertEquals(LeftOut(changed = 2, unreadable = 3, plain = 4), ready.leftOut)
+        assertTrue("Nothing is chosen in advance", state.choices.marks.isEmpty())
+        session.choose(items[3], Choice.BIN)
+        assertEquals(ReviewMessage.MARKED to 0, state.message to state.wholeGroups)
+        session.choose(items[4], Choice.BIN)
+        assertEquals(ReviewMessage.MARKED_GROUP to 1, state.message to state.wholeGroups)
+
+        // Also from another category, and until one of them is no longer marked.
+        session.back()
+        session.open(ReviewCategory.SCREENSHOTS)
+        assertEquals(1, state.wholeGroups)
+        session.undo()
+        assertEquals(0, state.wholeGroups)
+        session.choose(items[4], Choice.BIN)
+        assertEquals(ReviewMessage.MARKED_GROUP, state.message)
+
+        source.epoch = "second"
+        session.checkEpoch()
+        assertEquals(emptyList<Any>() to 0, state.similar to state.wholeGroups)
+    }
+
+    /** Identical files stay protected, also when they are found as similar photos. */
+    @Test
+    fun similarPhotosDoNotWeakenTheProtectionOfIdenticalOnes() {
+        session.open(ReviewCategory.DUPLICATES)
+        session.back()
+        session.open(ReviewCategory.SIMILAR)
+        session.choose(items[3], Choice.BIN)
+        session.choose(items[4], Choice.BIN)
+        assertEquals(ReviewMessage.REFUSED_LAST_COPY to null, state.message to state.choices.of(items[4]))
+        session.protect(items.take(3), true)
+        session.choose(items[0], Choice.BIN)
+        assertEquals(ReviewMessage.REFUSED_KEPT, state.message)
+    }
+
+    @Test
+    fun aSearchOfSimilarPhotosIsMadeAgainEveryTimeItIsShown() {
+        session.open(ReviewCategory.SIMILAR)
+        session.choose(items[3], Choice.BIN)
+        session.choose(items[4], Choice.BIN)
+        // The fourth one changed, so its mark is gone too.
+        source.groups = listOf(listOf(items[3].copy(size = 11), items[4]))
+        session.resume()
+        assertEquals(listOf("similar", "similar"), source.calls)
+        assertEquals(source.groups to 0, ready.groups to state.wholeGroups)
+        assertEquals(ReviewMessage.RELEASED, state.message)
+        source.failure = MediaReadException.AccessChanged()
+        session.searchAgain()
+        assertEquals(ReviewResult.Failed(ScanIssue.ACCESS_CHANGED), state.result)
     }
 
     /** Also while the first search goes on, because it can be waiting for the files that need the permission. */
@@ -418,6 +475,12 @@ class ReviewSessionTest {
                 groups = report.groups.map { group -> group.copy(items = group.items.filter { it in now }) }.filter { it.items.size > 1 },
                 missing = missing,
             )
+        }
+
+        override suspend fun similar(onProgress: suspend (Int, Int) -> Unit): SimilarReport {
+            call("similar")
+            onProgress(1, 5)
+            return SimilarReport(groups, 2, 3, 4, missing)
         }
 
         override suspend fun provenance(): ProvenanceReport {

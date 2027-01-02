@@ -86,6 +86,33 @@ abstract class IndexDao {
     @Query("SELECT * FROM indexed_media WHERE volume = :volume AND id = :id")
     abstract suspend fun item(volume: String, id: Long): IndexedMedia?
 
+    /** In one transaction for the same reason as [sharingSize]. */
+    @Transaction
+    @Query("SELECT * FROM photo_fingerprint WHERE volume = :volume AND version = :version")
+    abstract suspend fun fingerprints(volume: String, version: Int): List<PhotoFingerprint>
+
+    /** Only if the photo is still in the index as it was read. The user can withdraw the access meanwhile. */
+    @Query("""
+        INSERT OR REPLACE INTO photo_fingerprint (volume, id, size, dateModified, generation, version, code)
+        SELECT volume, id, size, dateModified, generation, :version, :code FROM indexed_media
+        WHERE volume = :volume AND id = :id AND size IS :size AND dateModified IS :dateModified
+            AND generation IS :generation
+    """)
+    abstract suspend fun saveFingerprint(
+        volume: String, id: Long, size: Long?, dateModified: Long?, generation: Long?, version: Int, code: ByteArray,
+    )
+
+    /** Those of photos that changed, or made in another way. */
+    @Query("""
+        DELETE FROM photo_fingerprint WHERE version != :version OR NOT EXISTS (
+            SELECT 1 FROM indexed_media AS media
+            WHERE media.volume = photo_fingerprint.volume AND media.id = photo_fingerprint.id
+                AND media.size IS photo_fingerprint.size AND media.dateModified IS photo_fingerprint.dateModified
+                AND media.generation IS photo_fingerprint.generation
+        )
+    """)
+    abstract suspend fun deleteOldFingerprints(version: Int)
+
     @Upsert
     protected abstract suspend fun writeCheckpoint(checkpoint: ScanCheckpoint)
 

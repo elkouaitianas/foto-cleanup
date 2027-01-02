@@ -729,6 +729,7 @@ class DuplicateFinderTest {
     private inner class Source : ReviewSource {
         override suspend fun duplicates(onProgress: suspend (Int, Int) -> Unit) = finder.find(onProgress)
         override suspend fun recheck(report: DuplicateReport) = finder.recheck(report)
+        override suspend fun similar(onProgress: suspend (Int, Int) -> Unit) = error("Not used")
         override suspend fun videos(order: VideoOrder) = error("Not used")
         override fun readsLocation() = true
 

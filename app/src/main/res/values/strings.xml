@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ReKeep</string>
-    <string name="phase">Editor video · M7</string>
+    <string name="phase">Foto simili · M4</string>
     <string name="gallery_title">Galleria</string>
     <string name="scope_all">Accesso a tutte le foto e a tutti i video.</string>
     <string name="scope_photos">Accesso alle sole foto.</string>
@@ -45,11 +45,12 @@
         <item quantity="other">%1$,d video</item>
     </plurals>
     <string name="privacy_title">Privacy sul dispositivo</string>
-    <string name="privacy_status">L’indice conserva solo identificativo, dimensione e data di foto e video. Durante la revisione ReKeep legge anche contenuto, cartella e nome dei file, senza salvarli. Se lo consenti, il contenuto comprende la posizione.</string>
+    <string name="privacy_status">L’indice conserva solo identificativo, dimensione e data di foto e video. Se cerchi le foto simili, conserva anche un’impronta di ogni foto: un codice numerico che ne riassume forme, luci e colori. L’impronta resta su questo dispositivo e si cancella con l’accesso alla foto. Durante la revisione ReKeep legge anche contenuto, cartella e nome dei file, senza salvarli. Se lo consenti, il contenuto comprende la posizione.</string>
     <string name="privacy_files">Le tue scelte restano su questo dispositivo, come l’elenco dei file che sposti, che contiene gli stessi dati dell’indice. L’app non usa la rete e non elimina file. Li sposta nel cestino di Android solo quando lo chiedi e lo confermi.</string>
     <string name="review_title">Rivedi</string>
     <string name="review_hint">Tu scegli che cosa conservare e che cosa segnare per il cestino. Segnare non sposta nulla: i file vanno nel cestino di Android solo quando lo chiedi e lo confermi.</string>
     <string name="category_duplicates">Duplicati identici</string>
+    <string name="category_similar">Foto simili</string>
     <string name="category_screenshots">Screenshot</string>
     <string name="category_whatsapp">WhatsApp</string>
     <string name="category_videos">Video</string>
@@ -95,6 +96,21 @@
         <item quantity="many">%1$,d elementi di origine sconosciuta, perché mancano la cartella o il nome.</item>
         <item quantity="other">%1$,d elementi di origine sconosciuta, perché mancano la cartella o il nome.</item>
     </plurals>
+    <plurals name="left_out_plain">
+        <item quantity="one">%1$,d foto non confrontata, perché è quasi uniforme.</item>
+        <item quantity="many">%1$,d foto non confrontate, perché sono quasi uniformi.</item>
+        <item quantity="other">%1$,d foto non confrontate, perché sono quasi uniformi.</item>
+    </plurals>
+    <string name="about_similar">«Simili» non vuol dire identiche. ReKeep confronta forme, luci e colori di una versione piccola delle foto: guarda bene le differenze prima di scegliere. Un gruppo può contenere anche copie identiche.</string>
+    <string name="about_similar_choice">ReKeep non sceglie per te. Puoi segnare anche tutte le foto di un gruppo: in quel caso ti avvisa, ma non lo impedisce.</string>
+    <string name="about_similar_limits">Alcune foto simili possono mancare, per esempio se sono molto ritagliate o ruotate.</string>
+    <string name="similar_working">La prima ricerca legge tutte le foto e può durare diversi minuti. Se la interrompi, la prossima continua da qui.</string>
+    <string name="similar_all_marked">Hai segnato tutte le foto di questo gruppo: non ne resta nessuna.</string>
+    <plurals name="similar_groups_marked">
+        <item quantity="one">In %1$,d gruppo di foto simili hai segnato tutte le foto: non ne resta nessuna.</item>
+        <item quantity="many">In %1$,d gruppi di foto simili hai segnato tutte le foto: non ne resta nessuna.</item>
+        <item quantity="other">In %1$,d gruppi di foto simili hai segnato tutte le foto: non ne resta nessuna.</item>
+    </plurals>
     <string name="about_duplicates">«Identici» riguarda il contenuto dei file, non nome, data o cartella. I file vuoti sono esclusi.</string>
     <string name="about_location">Attenzione: Android nasconde a ReKeep la posizione salvata nei file delle altre app. Due copie possono sembrare identiche anche se solo una contiene la posizione.</string>
     <string name="about_location_bin">Prima di spostarle nel cestino, ReKeep ti chiede il permesso di confrontarla.</string>
@@ -106,6 +122,11 @@
         <item quantity="one">Gruppo %2$,d · %1$,d copia da %3$s</item>
         <item quantity="many">Gruppo %2$,d · %1$,d copie da %3$s</item>
         <item quantity="other">Gruppo %2$,d · %1$,d copie da %3$s</item>
+    </plurals>
+    <plurals name="similar_title">
+        <item quantity="one">Gruppo %2$,d · %1$,d foto simile · %3$s</item>
+        <item quantity="many">Gruppo %2$,d · %1$,d foto simili · %3$s</item>
+        <item quantity="other">Gruppo %2$,d · %1$,d foto simili · %3$s</item>
     </plurals>
     <string name="group_protect">Conserva tutto il gruppo %1$,d</string>
     <string name="group_release">Togli la protezione al gruppo %1$,d</string>
@@ -132,6 +153,7 @@
     </plurals>
     <string name="review_finished">Hai visto tutti gli elementi</string>
     <string name="review_position">%1$,d di %2$,d</string>
+    <string name="review_similar">Foto simile %1$,d di %2$,d del gruppo %3$,d</string>
     <string name="review_copy">Copia %1$,d di %2$,d del gruppo %3$,d</string>
     <string name="review_swipe">Scorri a destra per conservare, a sinistra per segnare per il cestino. I pulsanti fanno lo stesso.</string>
     <string name="kind_photo">Foto</string>
@@ -153,6 +175,7 @@
     <string name="badge_marked">Cestino</string>
     <string name="message_kept">Conservato.</string>
     <string name="message_marked">Segnato per il cestino. Nessun file è stato spostato.</string>
+    <string name="message_marked_group">Segnata per il cestino. Ora hai segnato tutte le foto di questo gruppo: non ne resta nessuna. Nessun file è stato spostato.</string>
     <string name="message_cleared">Scelta tolta.</string>
     <string name="message_undone">Ultima scelta annullata.</string>
     <string name="message_refused_kept">Questo elemento è protetto, perché hai scelto di conservarlo. Per segnarlo, togli prima la scelta.</string>

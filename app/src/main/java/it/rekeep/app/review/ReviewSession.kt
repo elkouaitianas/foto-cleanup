@@ -9,6 +9,7 @@ import it.rekeep.app.categories.VideoReport
 import it.rekeep.app.index.IndexedMedia
 import it.rekeep.app.media.MediaKind
 import it.rekeep.app.media.MediaReadException
+import it.rekeep.app.similarity.SimilarReport
 import it.rekeep.app.trash.marked
 import it.rekeep.app.work.ScanIssue
 import kotlinx.coroutines.CancellationException
@@ -25,6 +26,7 @@ import kotlinx.coroutines.sync.withLock
 /** [kinds] are those that the category can contain. */
 enum class ReviewCategory(val kinds: Set<MediaKind>) {
     DUPLICATES(MediaKind.entries.toSet()),
+    SIMILAR(setOf(MediaKind.IMAGE)),
     SCREENSHOTS(setOf(MediaKind.IMAGE)),
     WHATSAPP(MediaKind.entries.toSet()),
     VIDEOS(setOf(MediaKind.VIDEO)),
@@ -45,6 +47,7 @@ data class LeftOut(
     val alone: Int = 0,
     val unknownSize: Int = 0,
     val unknownOrigin: Int = 0,
+    val plain: Int = 0,
 )
 
 sealed interface ReviewResult {
@@ -62,7 +65,7 @@ sealed interface ReviewResult {
     ) : ReviewResult
 }
 
-enum class ReviewMessage { KEPT, MARKED, CLEARED, UNDONE, REFUSED_KEPT, REFUSED_LAST_COPY, ITEM_GONE, RELEASED }
+enum class ReviewMessage { KEPT, MARKED, MARKED_GROUP, CLEARED, UNDONE, REFUSED_KEPT, REFUSED_LAST_COPY, ITEM_GONE, RELEASED }
 
 data class ReviewState(
     /** Null on the home screen. */
@@ -72,11 +75,16 @@ data class ReviewState(
     /** The item shown alone, the number of items after the last one, or null for the grid. */
     val position: Int? = null,
     val choices: Choices = Choices(),
+    /** The groups of the last search of similar photos, also after leaving it. Nothing protects one of each. */
+    val similar: List<List<IndexedMedia>> = emptyList(),
     val canUndo: Boolean = false,
     val message: ReviewMessage? = null,
     /** How many messages there were, to tell two equal ones apart. */
     val messages: Int = 0,
-)
+) {
+    /** Groups of similar photos of which the user has marked every one for the bin. */
+    val wholeGroups: Int by lazy { similar.count { choices.marksAll(it) } }
+}
 
 /** Reads the current results. Every function can fail with a [MediaReadException]. */
 internal interface ReviewSource {
@@ -84,6 +92,8 @@ internal interface ReviewSource {
     suspend fun recheck(report: DuplicateReport): DuplicateReport
     suspend fun provenance(): ProvenanceReport
     suspend fun videos(order: VideoOrder): VideoReport
+
+    suspend fun similar(onProgress: suspend (done: Int, total: Int) -> Unit): SimilarReport
 
     /** Whether the files are read with their location. Results made without it are not valid with it. */
     fun readsLocation(): Boolean
@@ -168,7 +178,8 @@ internal class ReviewSession(
         duplicates = null
         history.clear()
         shown = null
-        mutable.update { it.copy(category = null, result = ReviewResult.Working(), position = null, message = null) }
+        mutable.update { it.copy(category = null, result = ReviewResult.Working(), position = null, message = null,
+            similar = it.similar.map { group -> group.filter { media -> media.key !in files } }.filter { group -> group.size > 1 }) }
         update(state.value.choices.without(files))
     }
 
@@ -184,7 +195,7 @@ internal class ReviewSession(
         if (epoch != null && now != epoch) {
             duplicates = null
             history.clear()
-            mutable.update { it.copy(choices = Choices(), canUndo = false) }
+            mutable.update { it.copy(choices = Choices(), similar = emptyList(), canUndo = false) }
             store.save(now, Choices())
             restored = now
         }
@@ -232,7 +243,11 @@ internal class ReviewSession(
         val position = state.value.position
         val message = when (choice) {
             Choice.KEEP -> ReviewMessage.KEPT
-            Choice.BIN -> ReviewMessage.MARKED
+            Choice.BIN -> {
+                val now = state.value
+                if (now.similar.any { media in it && now.choices.marksAll(it) }) ReviewMessage.MARKED_GROUP
+                else ReviewMessage.MARKED
+            }
             null -> ReviewMessage.CLEARED
         }
         if (position != null && choice != null) show(position + 1, message) else say(message)
@@ -329,6 +344,17 @@ internal class ReviewSession(
                 leftOut = LeftOut(report.changed, report.unreadable, report.alone, report.unknownSize),
             )
         }
+        ReviewCategory.SIMILAR -> {
+            val report = source.similar { done, total ->
+                if (mine == turn) mutable.update { it.copy(result = ReviewResult.Working(done, total)) }
+            }
+            ReviewResult.Ready(
+                items = report.groups.flatMapIndexed { index, group -> group.map { ReviewItem(it, group = index) } },
+                groups = report.groups,
+                missing = report.missing.only(category.kinds),
+                leftOut = LeftOut(report.changed, report.unreadable, plain = report.plain),
+            )
+        }
         ReviewCategory.SCREENSHOTS, ReviewCategory.WHATSAPP -> {
             val report = source.provenance()
             val items = if (category == ReviewCategory.SCREENSHOTS) report.screenshots else report.whatsApp
@@ -367,7 +393,12 @@ internal class ReviewSession(
             shown == null -> result.items.size
             else -> result.items.indexOfFirst { it.media.key == shown }.takeIf { it >= 0 }
         }
-        mutable.update { it.copy(result = result, position = position) }
+        mutable.update {
+            it.copy(
+                result = result, position = position,
+                similar = if (category == ReviewCategory.SIMILAR) result.groups else it.similar,
+            )
+        }
         if (before.position != null && position == null) say(ReviewMessage.ITEM_GONE)
     }
 

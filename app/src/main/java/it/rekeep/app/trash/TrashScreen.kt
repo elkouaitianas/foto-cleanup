@@ -41,6 +41,7 @@ import it.rekeep.app.review.Heading
 import it.rekeep.app.review.LoadPreview
 import it.rekeep.app.review.PAGE_PADDING
 import it.rekeep.app.review.Preview
+import it.rekeep.app.review.WholeGroups
 import it.rekeep.app.review.missingTexts
 import it.rekeep.app.review.sizeText
 
@@ -76,6 +77,7 @@ internal fun TrashScreen(
     location: LocationAccess,
     unmark: (List<IndexedMedia>) -> Unit,
     preview: LoadPreview,
+    wholeGroups: Int = 0,
 ) {
     BackHandler { session.close() }
     if (state.step is TrashStep.Checking) KeepScreenOn()
@@ -99,7 +101,7 @@ internal fun TrashScreen(
                         if (state.step.isAtRest()) {
                             AtRisk(state, session)
                             Away(state, session)
-                            Marks(marked, state.step, session, location, unmark)
+                            Marks(marked, wholeGroups, state.step, session, location, unmark)
                         }
                     }
                 }
@@ -217,6 +219,7 @@ private fun Checked(marks: CheckedMarks) {
 @Composable
 private fun Marks(
     marked: List<IndexedMedia>,
+    wholeGroups: Int,
     step: TrashStep,
     session: TrashSession,
     location: LocationAccess,
@@ -227,6 +230,7 @@ private fun Marks(
         return
     }
     MarkedCount(marked)
+    WholeGroups(wholeGroups)
     if (!location.granted) LocationPanel(location, R.string.location_without)
     DetailText(stringResource(R.string.bin_hint))
     if (marked.size > TrashSession.MAX_ITEMS) Batches()
