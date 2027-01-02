@@ -44,7 +44,7 @@ class ReviewViewModel(app: Application) : AndroidViewModel(app) {
     internal val video = VideoSession(viewModelScope, AndroidVideoSource(app))
     internal val trash = TrashSession(viewModelScope, AndroidTrashSource(app), FileTrashLog(app), object : Marked {
         override suspend fun choices() = session.restored()
-        override suspend fun moved(files: Set<MediaKey>) = session.moved(files)
+        override suspend fun moved(files: Set<MediaKey>, back: Set<MediaKey>) = session.moved(files, back)
     }, ScanCoordinator(app)::startOrResume)
 
     init {

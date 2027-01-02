@@ -46,7 +46,7 @@
     </plurals>
     <string name="privacy_title">Privacy sul dispositivo</string>
     <string name="privacy_status">L’indice conserva solo identificativo, dimensione e data di foto e video. Durante la revisione ReKeep legge anche contenuto, cartella e nome dei file, senza salvarli. Se lo consenti, il contenuto comprende la posizione.</string>
-    <string name="privacy_similar">Se cerchi le foto simili, l’indice conserva anche un’impronta di ogni foto: un codice numerico che ne riassume forme, luci e colori. L’impronta resta su questo dispositivo e si cancella con l’accesso alla foto.</string>
+    <string name="privacy_similar">Se cerchi le foto simili, l’indice conserva anche un’impronta di ogni foto: i colori principali e una miniatura grigia e sfocata, 48 x 48 punti, in cui si può intuire una sagoma o una scritta molto grande, ma non un testo normale. L’impronta resta su questo dispositivo e si cancella con l’accesso alla foto.</string>
     <string name="privacy_files">Le tue scelte restano su questo dispositivo, come l’elenco dei file che sposti, che contiene gli stessi dati dell’indice. L’app non usa la rete e non elimina file. Li sposta nel cestino di Android solo quando lo chiedi e lo confermi.</string>
     <string name="review_title">Rivedi</string>
     <string name="review_hint">Tu scegli che cosa conservare e che cosa segnare per il cestino. Segnare non sposta nulla: i file vanno nel cestino di Android solo quando lo chiedi e lo confermi.</string>
@@ -104,8 +104,8 @@
     </plurals>
     <string name="about_similar">«Simili» non vuol dire identiche. ReKeep confronta forme, luci e colori di una versione piccola delle foto: guarda bene le differenze prima di scegliere. Un gruppo può contenere anche copie identiche.</string>
     <string name="about_similar_choice">ReKeep non sceglie per te. Puoi segnare anche tutte le foto di un gruppo: in quel caso ti avvisa, ma non lo impedisce.</string>
-    <string name="about_similar_limits">Alcune foto simili possono mancare, per esempio se sono molto ritagliate, ruotate o in bianco e nero, o se hai rifotografato lo stesso foglio. A volte due foto diverse finiscono insieme, soprattutto gli scontrini: leggili prima di scegliere.</string>
-    <string name="similar_working">La prima ricerca legge tutte le foto e può durare diversi minuti. Se la interrompi, la prossima continua da qui. Alla fine confronta le foto tra loro: se sono molte, può volerci ancora qualche minuto.</string>
+    <string name="about_similar_limits">Fogli, appunti, schermate e foto con scritte stanno insieme solo se sono quasi la stessa immagine, per esempio la copia ricevuta in chat. Se hai rifotografato lo stesso foglio, di solito non lo trovi qui. Possono mancare anche foto ritagliate, ruotate, in bianco e nero o con persone che si muovono. Scontrini quasi vuoti e scritte a matita molto chiare possono finire insieme per errore: leggili prima di scegliere.</string>
+    <string name="similar_working">La prima ricerca legge tutte le foto e può durare diversi minuti. Se la interrompi, le foto già lette non si rileggono. Alla fine ReKeep le confronta tra loro: se sono molte può volerci qualche minuto, e se interrompi questa parte ricomincia.</string>
     <string name="similar_all_marked">Hai segnato tutte le foto di questo gruppo: non ne resta nessuna.</string>
     <plurals name="similar_groups_marked">
         <item quantity="one">In %1$,d gruppo di foto simili hai segnato tutte le foto: non ne resta nessuna.</item>

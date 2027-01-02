@@ -82,7 +82,7 @@ class TrashScreenTest {
             override suspend fun save(entries: List<TrashEntry>) { this@TrashScreenTest.entries = entries }
         }, object : Marked {
             override suspend fun choices() = choices
-            override suspend fun moved(files: Set<MediaKey>) = Unit
+            override suspend fun moved(files: Set<MediaKey>, back: Set<MediaKey>) = Unit
         }) {}
         compose.activityRule.scenario.onActivity { activity ->
             session.open()

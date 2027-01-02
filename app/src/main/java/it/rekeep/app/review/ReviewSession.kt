@@ -167,14 +167,14 @@ internal class ReviewSession(
     }
 
     /** Files moved to the bin or came back. Nothing found before is valid, so the review closes. */
-    suspend fun moved(files: Set<MediaKey>) {
+    suspend fun moved(files: Set<MediaKey>, back: Set<MediaKey> = emptySet()) {
         restored()
         stopLoading()
         duplicates = null
         history.clear()
         shown = null
         mutable.update { it.copy(category = null, result = ReviewResult.Working(), position = null, message = null) }
-        update(state.value.choices.without(files))
+        update(state.value.choices.without(files, back))
     }
 
     /** Waits for the saved choices, when nothing was opened yet. */

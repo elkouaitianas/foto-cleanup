@@ -868,9 +868,9 @@ class TrashSessionTest {
 
         override suspend fun choices() = choices
 
-        override suspend fun moved(files: Set<MediaKey>) {
+        override suspend fun moved(files: Set<MediaKey>, back: Set<MediaKey>) {
             moved += files
-            choices = choices.without(files)
+            choices = choices.without(files, back)
         }
     }
 }

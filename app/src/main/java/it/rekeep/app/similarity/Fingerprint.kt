@@ -1,80 +1,80 @@
 package it.rekeep.app.similarity
 
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * What a photo looks like, in [SIZE] bytes: no photo can be rebuilt from them, except for a rough version of
- * [GRID] x [GRID] points without its light and its real colours.
+ * What a photo looks like, in [SIZE] bytes: no photo can be rebuilt from them, except for a rough grey version of
+ * [GRID] x [GRID] points without its light.
  *
  * The photo is reduced to that grid whatever its proportions, and its light is made even, because every sky above a
  * ground would otherwise look the same. Two photos are similar when their grids are, after one is moved over the
- * other: so a small movement of the camera does not count, but other lines of text do. The written parts, of a
- * screenshot or of a photographed sheet, are also compared alone and more strictly, because pages share everything
- * else. The colours and the slow changes of light (DCT) come first, as they are quick and leave few photos to compare.
+ * other: so a small movement of the camera does not count.
+ *
+ * That is not enough for sheets, notes, receipts and screenshots, which share everything except what they say. So the
+ * code also tells where there are thin marks on an even ground, whatever their colours. There the two photos have to
+ * be almost equal, place by place. When in doubt a mark counts as written: a missed photo is better than two different
+ * pages together.
  *
  * The limits come from synthetic images: see docs/reports/T-401.md. They are part of what the app does, so a change
  * needs new measures. A change of the numbers also needs a new [VERSION].
  */
 internal object Fingerprint {
-    const val VERSION = 1
+    const val VERSION = 2
 
     /** How much two grids agree, from -1 to 1. */
     const val LEAST_AGREEMENT = 0.80
 
-    /** The same, only where something is written. */
-    const val LEAST_WRITTEN_AGREEMENT = 0.93
+    /** From here half a point of movement can hide that two photos are similar. */
+    private const val NEAR_AGREEMENT = 0.70
+
+    /** Mean squared difference between two places with marks, in steps of the grid. Zero is equal. */
+    const val MARKS_LIMIT = 0.70
+
+    /**
+     * Difference between all the places with marks together, as a part of the marks themselves: zero is equal, two is
+     * unrelated. For a pencil, which is weak everywhere.
+     */
+    const val ALL_MARKS_LIMIT = 0.08
+
+    /** Out of [TILES] x [TILES]. With fewer the marks are details of a scene, which can move. */
+    const val LEAST_MARKS = 4
 
     /** Distance between the colours, out of 255, as if the photos had the same light. */
     const val COLOUR_LIMIT = 12
 
-    /** Squared distance between the slow changes of light. Zero is the same, two is unrelated. Only to save time. */
-    const val SHAPE_LIMIT = 1.00
-
     /** Below this nothing in the photo tells it apart, for example a dark room or a wall. */
-    private const val LEAST_SHAPE = 4.0
+    private const val LEAST_LIGHT_CHANGE = 2.0
 
     private const val GRID = 48
 
     /** How far the light is made even around each point. */
     private const val AROUND = 6
 
-    /** Differences of light below this are mostly noise, and stay weak. */
+    /** Differences of light below this are mostly noise, and stay weak. Less so where there is a lot written. */
     private const val FAINT = 6.0
+    private const val FAINT_WRITTEN = 2.0
+    private const val MUCH_WRITTEN = 40
 
     /** How far a photo is moved over the other, in points of the grid: 8% of the photo. */
     private const val MOVE = 4
 
-    /** The written parts are found on [TILES] x [TILES] squares. A photo without text can have a few by chance. */
     private const val TILES = 16
-    private const val LEAST_TILES = 5
     private const val TILE = GRID / TILES
 
-    private const val SHAPE_BANDS = 8
-    private const val COLOUR_BANDS = 3
-    private const val SCALE = 127.0
+    /** Side of the places that are compared alone. Each one covers half of the next. */
+    private const val PLACE = 6
 
-    private const val COLOUR = 0
-    private const val SHAPE = COLOUR + 2 * COLOUR_BANDS * COLOUR_BANDS
-    private const val WRITTEN = SHAPE + SHAPE_BANDS * SHAPE_BANDS - 1
-    private const val POINTS = WRITTEN + TILES * TILES / 8
+    private const val COLOUR_AREAS = 3
+    private const val MARKS = 2 * COLOUR_AREAS * COLOUR_AREAS
+    private const val POINTS = MARKS + TILES * TILES / 8
 
     /** Two points in each byte, from -7 to 7. */
     const val SIZE = POINTS + GRID * GRID / 2
 
-    private val shapeLimit = (SHAPE_LIMIT * SCALE * SCALE).toInt()
-
-    /** Slow changes first, because they tell most photos apart. */
-    private val shape = (1 until SHAPE_BANDS * SHAPE_BANDS).sortedBy { weight(it) }
-
-    private val waves = Array(SHAPE_BANDS) { band ->
-        val scale = sqrt((if (band == 0) 1.0 else 2.0) / GRID)
-        DoubleArray(GRID) { scale * cos(PI * (2 * it + 1) * band / (2 * GRID)) }
-    }
+    private const val STEPS = 3.5
 
     /** [pixels] are ARGB, by rows. Empty when the photo has too little to compare. */
     fun of(pixels: IntArray, width: Int, height: Int): ByteArray {
@@ -92,27 +92,23 @@ internal object Fingerprint {
             channels[1][index] = (0.564 * (blue - light)).toFloat()
             channels[2][index] = (0.713 * (red - light)).toFloat()
         }
-        val grids = channels.map { reduce(it, width, height) }
-        if (length(weighted(bands(grids[0]))) / GRID < LEAST_SHAPE) return ByteArray(0)
-        val even = even(grids[0])
-        val light = weighted(bands(even))
-        val (blue, red) = grids.drop(1).map(::bands)
+        val grid = reduce(channels[0], width, height, GRID, GRID)
+        val mean = grid.average()
+        if (sqrt(grid.sumOf { (it - mean) * (it - mean) } / grid.size) < LEAST_LIGHT_CHANGE) return ByteArray(0)
 
         val code = ByteArray(SIZE)
         // Almost no light says little about the colours.
-        val exposure = 128 / (grids[0].average() + 16) / GRID
-        var next = COLOUR
-        for (row in 0 until COLOUR_BANDS) for (column in 0 until COLOUR_BANDS) {
-            code[next++] = byte(blue[row * SHAPE_BANDS + column] * exposure)
-            code[next++] = byte(red[row * SHAPE_BANDS + column] * exposure)
+        val exposure = 128 / (mean + 16)
+        val colours = channels.drop(1).map { reduce(it, width, height, COLOUR_AREAS, COLOUR_AREAS) }
+        for (area in 0 until COLOUR_AREAS * COLOUR_AREAS) for ((index, colour) in colours.withIndex()) {
+            code[2 * area + index] = (colour[area] * exposure).roundToInt().coerceIn(-127, 127).toByte()
         }
-        val shapeSize = length(light)
-        for (index in shape) code[next++] = byte(light[index] / shapeSize * SCALE)
-        for (tile in 0 until TILES * TILES) if (isWritten(channels, width, height, tile)) {
-            val place = WRITTEN + tile / 8
+        val marks = Marks.find(channels, width, height, TILES)
+        for ((tile, marked) in marks.withIndex()) if (marked) {
+            val place = MARKS + tile / 8
             code[place] = (code[place].toInt() or (1 shl tile % 8)).toByte()
         }
-        val soft = soften(even)
+        val soft = soften(even(grid, faint(marks.count { it })))
         for (index in 0 until GRID * GRID / 2) {
             fun point(at: Int) = (soft[at] * STEPS).roundToInt().coerceIn(-7, 7) and 0xF
             code[POINTS + index] = (point(2 * index) shl 4 or point(2 * index + 1)).toByte()
@@ -120,250 +116,271 @@ internal object Fingerprint {
         return code
     }
 
-    private const val STEPS = 3.5
-
-    /** Zero for the same code, or more, or [DIFFERENT]. */
-    fun distance(first: ByteArray, second: ByteArray): Int = Comparison().run {
-        take(first)
-        distance(second)
-    }
-
     const val DIFFERENT = Int.MAX_VALUE
 
-    /** Compares one photo after the other with the one that it [take]s. Keep it in one thread. */
-    class Comparison {
-        private lateinit var code: ByteArray
-        private val one = Grid()
-        private val other = Grid()
+    /** Zero for the same code, or more, or [DIFFERENT]. */
+    fun distance(first: ByteArray, second: ByteArray): Int = Comparison().distance(Photo(first), Photo(second))
 
-        fun take(code: ByteArray) {
+    /** What is needed to compare a photo with many others quickly. */
+    class Photo(val code: ByteArray) {
+        /** Of each row of a grid with half the points: where it is light, and above where it is dark. */
+        internal val rows = LongArray(HALF)
+        internal val marks: Int
+        private val strength: Int
+
+        init {
             require(code.size == SIZE)
-            this.code = code
-            one.read(code)
+            marks = (MARKS until POINTS).sumOf { Integer.bitCount(code[it].toInt() and 0xFF) }
+            var count = 0
+            for (row in 0 until HALF) {
+                var bits = 0L
+                for (column in 0 until HALF) {
+                    val at = 2 * row * GRID + 2 * column
+                    val sum = point(at) + point(at + 1) + point(at + GRID) + point(at + GRID + 1)
+                    if (sum >= CLEAR) bits = bits or (1L shl column) else if (sum <= -CLEAR) bits = bits or (1L shl column + 32)
+                }
+                rows[row] = bits
+                count += java.lang.Long.bitCount(bits)
+            }
+            strength = count
         }
 
-        fun distance(second: ByteArray): Int {
-            if (apart(code, second, COLOUR, SHAPE, COLOUR_LIMIT * COLOUR_LIMIT)) return DIFFERENT
-            if (apart(code, second, SHAPE, WRITTEN, shapeLimit)) return DIFFERENT
-            if (code.contentEquals(second)) return 0
-            other.read(second)
-            // Two pages are the same one or not. Only a photographed one can be moved, and a little.
-            val pages = one.tiles >= LEAST_TILES && other.tiles >= LEAST_TILES
-            val move = if (pages) MOVE / 2 else MOVE
+        internal fun point(at: Int): Int {
+            val two = code[POINTS + at / 2].toInt()
+            return if (at % 2 == 0) two shr 4 else two shl 28 shr 28
+        }
+
+        internal fun isMarked(row: Int, column: Int): Boolean {
+            val tile = row / TILE * TILES + column / TILE
+            return code[MARKS + tile / 8].toInt() shr tile % 8 and 1 != 0
+        }
+
+        /** As if what is outside the other photo were like what is inside. */
+        internal fun roughAgreement(other: Photo, down: Int, right: Int): Double {
+            var same = 0
+            var opposite = 0
+            for (row in maxOf(0, down) until min(HALF, HALF + down)) {
+                val there = other.rows[row - down]
+                val moved = (if (right >= 0) there shl right else there ushr -right) and ROW
+                val mine = rows[row]
+                same += java.lang.Long.bitCount(mine and moved)
+                opposite += java.lang.Long.bitCount(mine and (moved shl 32 or (moved ushr 32)))
+            }
+            val part = (HALF - abs(down)) * (HALF - abs(right)) / (HALF * HALF).toDouble()
+            return (same - opposite) / (part * sqrt(strength.toDouble() * other.strength + 1))
+        }
+    }
+
+    private const val HALF = GRID / 2
+
+    /** Sum of four points that is surely not noise. */
+    private const val CLEAR = 3
+    private const val ROW = ((1L shl HALF) - 1) or ((1L shl HALF) - 1 shl 32)
+
+    /** Keep it in one thread. */
+    class Comparison {
+        private val one = Points()
+        private val other = Points()
+
+        /** Squared differences and the points themselves, all four times as large, summed from the corner. */
+        private val sums = IntArray((GRID + 1) * (GRID + 1))
+        private val strengths = IntArray((GRID + 1) * (GRID + 1))
+        private val counts = IntArray((GRID + 1) * (GRID + 1))
+
+        fun distance(first: Photo, second: Photo): Int {
+            if (first.code.contentEquals(second.code)) return 0
+            if (haveOtherColours(first.code, second.code)) return DIFFERENT
+            val isMuchWritten = min(first.marks, second.marks) >= MUCH_WRITTEN
             // First on a smaller grid. Then only around the best place.
             var best = -1.0
             var down = 0
             var right = 0
-            for (row in -move..move step 2) for (column in -move..move step 2) {
-                val agreement = roughAgreement(row / 2, column / 2)
+            for (row in -MOVE / 2..MOVE / 2) for (column in -MOVE / 2..MOVE / 2) {
+                val agreement = first.roughAgreement(second, row, column)
                 if (agreement > best) {
                     best = agreement
-                    down = row
-                    right = column
+                    down = 2 * row
+                    right = 2 * column
                 }
             }
-            if (best < if (pages) LEAST_SMALL_PAGE_AGREEMENT else LEAST_SMALL_AGREEMENT) return DIFFERENT
+            if (best < if (isMuchWritten) LEAST_ROUGH_AGREEMENT_WRITTEN else LEAST_ROUGH_AGREEMENT) return DIFFERENT
+            one.read(first)
+            other.read(second)
             best = -1.0
             val rows = maxOf(-MOVE, down - 1)..min(MOVE, down + 1)
             val columns = maxOf(-MOVE, right - 1)..min(MOVE, right + 1)
             for (row in rows) for (column in columns) {
-                val agreement = agreement(one.points, other.points, GRID, row, column)
+                val agreement = agreement(row, column)
                 if (agreement > best) {
                     best = agreement
                     down = row
                     right = column
                 }
             }
-            if (best < LEAST_AGREEMENT) return DIFFERENT
-            if (one.tiles >= LEAST_TILES || other.tiles >= LEAST_TILES) {
-                if (writtenAgreement(down, right) < LEAST_WRITTEN_AGREEMENT) return DIFFERENT
+            if (best < NEAR_AGREEMENT) return DIFFERENT
+            val hasMarks = maxOf(first.marks, second.marks) >= LEAST_MARKS
+            if (hasMarks || best < LEAST_AGREEMENT) {
+                // Far from equal: half a point cannot change that.
+                add(down, right, 0, 0)
+                if (hasMarks && differ(first, second, down, right, 4)) return DIFFERENT
+                best = maxOf(best, betweenPoints(down, right))
+                if (best < LEAST_AGREEMENT || hasMarks && differ(first, second, down, right, 1)) return DIFFERENT
             }
             return ((1 - best) * 10_000).roundToInt().coerceAtLeast(1)
         }
 
-        /** Only the points that are in a written square of either photo. */
-        private fun writtenAgreement(down: Int, right: Int): Double {
-            one.findWritten()
-            other.findWritten()
+        private fun agreement(down: Int, right: Int): Double {
             var product = 0
             var first = 0
             var second = 0
-            overlap(GRID, down, right) { a, b ->
-                if (one.written[a] || other.written[b]) {
-                    product += one.points[a] * other.points[b]
-                    first += one.points[a] * one.points[a]
-                    second += other.points[b] * other.points[b]
-                }
+            for (row in maxOf(0, down) until min(GRID, GRID + down)) for (column in maxOf(0, right) until min(GRID, GRID + right)) {
+                val a = one.values[row * GRID + column].toInt()
+                val b = other.values[(row - down) * GRID + column - right].toInt()
+                product += a * b
+                first += a * a
+                second += b * b
             }
             return product / sqrt(first.toDouble() * second + 1)
         }
 
-        /** On the smaller grid, as if what is outside the other photo were like what is inside. */
-        private fun roughAgreement(down: Int, right: Int): Double {
-            val size = GRID / 2
-            val a = one.small
-            val b = other.small
-            var product = 0
-            for (row in maxOf(0, down) until min(size, size + down)) {
-                val start = row * size
-                val there = (row - down) * size - right
-                for (column in maxOf(0, right) until min(size, size + right)) product += a[start + column] * b[there + column]
-            }
-            val part = (size - abs(down)) * (size - abs(right)) / (size * size).toDouble()
-            return product / (part * one.smallSize * other.smallSize)
-        }
-
-        private fun agreement(a: ByteArray, b: ByteArray, size: Int, down: Int, right: Int): Double {
-            var product = 0
-            var first = 0
-            var second = 0
-            overlap(size, down, right) { i, j ->
-                val x = a[i].toInt()
-                val y = b[j].toInt()
-                product += x * y
-                first += x * x
-                second += y * y
-            }
-            return product / sqrt(first.toDouble() * second + 1)
-        }
-
-        private inline fun overlap(size: Int, down: Int, right: Int, use: (Int, Int) -> Unit) {
-            for (row in maxOf(0, down) until min(size, size + down)) {
-                for (column in maxOf(0, right) until min(size, size + right)) {
-                    use(row * size + column, (row - down) * size + column - right)
+        /** The best agreement up to half a point around. Leaves the sums of that place. */
+        private fun betweenPoints(down: Int, right: Int): Double {
+            var least = Int.MAX_VALUE
+            var halfDown = 0
+            var halfRight = 0
+            for (row in -1..1) for (column in -1..1) {
+                val sum = add(down, right, row, column)
+                if (sum < least) {
+                    least = sum
+                    halfDown = row
+                    halfRight = column
                 }
             }
+            add(down, right, halfDown, halfRight)
+            return 1 - sums.last() / (2.0 * strengths.last() + 1)
+        }
+
+        /** Between two points there is their mean. The edges are left out, so that every sum has as many points. */
+        private fun add(down: Int, right: Int, halfDown: Int, halfRight: Int): Int {
+            sums.fill(0)
+            strengths.fill(0)
+            counts.fill(0)
+            val side = GRID + 1
+            for (row in 0 until GRID) {
+                var sum = 0
+                var strength = 0
+                var count = 0
+                for (column in 0 until GRID) {
+                    val y = row - down
+                    val x = column - right
+                    if (y in 1 until GRID - 1 && x in 1 until GRID - 1) {
+                        val at = y * GRID + x
+                        val there = other.values[at] + other.values[at - halfDown * GRID] +
+                            other.values[at - halfRight] + other.values[at - halfDown * GRID - halfRight]
+                        val here = 4 * one.values[row * GRID + column]
+                        sum += (here - there) * (here - there)
+                        strength += (here * here + there * there) / 2
+                        count++
+                    }
+                    sums[(row + 1) * side + column + 1] = sums[row * side + column + 1] + sum
+                    strengths[(row + 1) * side + column + 1] = strengths[row * side + column + 1] + strength
+                    counts[(row + 1) * side + column + 1] = counts[row * side + column + 1] + count
+                }
+            }
+            return sums.last()
+        }
+
+        /** Only where at least one of the photos has marks. */
+        private fun differ(first: Photo, second: Photo, down: Int, right: Int, tolerance: Int): Boolean {
+            var allDifferences = 0L
+            var allStrengths = 1L
+            for (row in 0..GRID - PLACE step PLACE / 2) for (column in 0..GRID - PLACE step PLACE / 2) {
+                val count = counts.within(row, column)
+                if (count < PLACE * PLACE / 2) continue
+                if (!hasMarks(first, row, column) && !hasMarks(second, row - down, column - right)) continue
+                val difference = sums.within(row, column)
+                if (difference > 16 * count * tolerance * MARKS_LIMIT) return true
+                allDifferences += difference
+                allStrengths += strengths.within(row, column)
+            }
+            return allDifferences > tolerance * ALL_MARKS_LIMIT * allStrengths
+        }
+
+        private fun IntArray.within(row: Int, column: Int): Int {
+            val side = GRID + 1
+            val top = row * side + column
+            val bottom = (row + PLACE) * side + column
+            return this[bottom + PLACE] - this[top + PLACE] - this[bottom] + this[top]
+        }
+
+        /** At least a quarter of the place. */
+        private fun hasMarks(photo: Photo, row: Int, column: Int): Boolean {
+            var count = 0
+            for (y in maxOf(0, row) until min(GRID, row + PLACE)) for (x in maxOf(0, column) until min(GRID, column + PLACE)) {
+                if (photo.isMarked(y, x)) count++
+            }
+            return 4 * count >= PLACE * PLACE
         }
     }
 
     /** Below this on the smaller grid, the whole one cannot reach its limit. */
-    private const val LEAST_SMALL_AGREEMENT = 0.60
-    private const val LEAST_SMALL_PAGE_AGREEMENT = 0.75
+    private const val LEAST_ROUGH_AGREEMENT = 0.50
 
-    private class Grid {
-        val points = ByteArray(GRID * GRID)
-        val small = ByteArray(GRID * GRID / 4)
-        val written = BooleanArray(GRID * GRID)
-        private var code = ByteArray(0)
-        var smallSize = 0.0
-        var tiles = 0
+    /** Copies reach 0.94. Thousands of screenshots of the same app would otherwise take many minutes. */
+    private const val LEAST_ROUGH_AGREEMENT_WRITTEN = 0.85
 
-        fun read(code: ByteArray) {
-            for (index in 0 until GRID * GRID / 2) {
-                val two = code[POINTS + index].toInt()
-                points[2 * index] = (two shr 4).toByte()
-                points[2 * index + 1] = (two shl 28 shr 28).toByte()
-            }
-            var at = 0
-            for (index in small.indices) {
-                small[index] = (points[at] + points[at + 1] + points[at + GRID] + points[at + GRID + 1]).toByte()
-                at += if (index % (GRID / 2) == GRID / 2 - 1) GRID + 2 else 2
-            }
-            var squares = 0
-            for (value in small) squares += value * value
-            smallSize = sqrt(squares + 1.0)
-            tiles = (WRITTEN until POINTS).sumOf { Integer.bitCount(code[it].toInt() and 0xFF) }
-            this.code = code
-        }
+    private class Points {
+        val values = ByteArray(GRID * GRID)
+        private var photo: Photo? = null
 
-        /** Takes time, and few photos need it. */
-        fun findWritten() {
-            for (index in written.indices) {
-                val tile = index / GRID / TILE * TILES + index % GRID / TILE
-                written[index] = code[WRITTEN + tile / 8].toInt() shr tile % 8 and 1 != 0
-            }
+        fun read(photo: Photo) {
+            if (this.photo === photo) return
+            this.photo = photo
+            for (index in values.indices) values[index] = photo.point(index).toByte()
         }
     }
 
-    private fun apart(a: ByteArray, b: ByteArray, from: Int, to: Int, limit: Int): Boolean {
+    private fun haveOtherColours(a: ByteArray, b: ByteArray): Boolean {
         var sum = 0
-        for (index in from until to) {
+        for (index in 0 until MARKS) {
             val difference = a[index] - b[index]
             sum += difference * difference
-            if (sum > limit) return true
         }
-        return false
+        // The mean of the areas.
+        return sum > COLOUR_LIMIT * COLOUR_LIMIT * COLOUR_AREAS * COLOUR_AREAS
     }
 
-    /** Dark marks on a lighter and even ground, of the same hue: ink on paper, also if it is in the shade. */
-    private fun isWritten(channels: Array<FloatArray>, width: Int, height: Int, tile: Int): Boolean {
-        val rows = height * (tile / TILES) / TILES until height * (tile / TILES + 1) / TILES
-        val columns = width * (tile % TILES) / TILES until width * (tile % TILES + 1) / TILES
-        val count = rows.count() * columns.count()
-        if (count < LEAST_TILE_PIXELS) return false
-        val (light, blue, red) = channels
-        val sorted = FloatArray(count)
-        var next = 0
-        for (row in rows) for (column in columns) sorted[next++] = light[row * width + column]
-        sorted.sort()
-        val top = sorted[(count - 1) * 95 / 100]
-        if (top < LEAST_PAPER) return false
-        val paper = Marks()
-        val ink = Marks()
-        for (row in rows) for (column in columns) {
-            val index = row * width + column
-            val marks = if (light[index] > top * 0.88f) paper else if (light[index] < top * 0.78f) ink else continue
-            marks.add(light[index], blue[index], red[index])
+    /** The mean of the area that each new point covers, also when it is less than a pixel. By rows. */
+    fun reduce(values: FloatArray, width: Int, height: Int, columns: Int, rows: Int): DoubleArray {
+        val narrow = DoubleArray(columns * height)
+        for (point in 0 until columns) cover(point, width, columns) { column, part ->
+            for (row in 0 until height) narrow[row * columns + point] += values[row * width + column] * part
         }
-        // Grain in the shade and a soft shadow have no clear step between the two.
-        val between = count - paper.count - ink.count
-        return paper.count >= count * 0.25 && ink.count >= count * 0.06 && between < 1.5 * ink.count &&
-            ink.light / ink.count < 0.72 * paper.light / paper.count &&
-            abs(paper.blue / paper.light - ink.blue / ink.light) + abs(paper.red / paper.light - ink.red / ink.light) < 0.06
-    }
-
-    private const val LEAST_TILE_PIXELS = 24
-    private const val LEAST_PAPER = 70
-
-    private class Marks {
-        var count = 0
-        var light = 0.0
-        var blue = 0.0
-        var red = 0.0
-
-        fun add(light: Float, blue: Float, red: Float) {
-            count++
-            this.light += light
-            this.blue += blue
-            this.red += red
+        val small = DoubleArray(columns * rows)
+        for (point in 0 until rows) cover(point, height, rows) { row, part ->
+            for (column in 0 until columns) small[point * columns + column] += narrow[row * columns + column] * part
         }
-    }
-
-    private fun weight(index: Int) =
-        (index / SHAPE_BANDS).let { row -> (index % SHAPE_BANDS).let { column -> sqrt((row * row + column * column).toDouble()) } }
-
-    private fun weighted(bands: DoubleArray) = DoubleArray(bands.size) { bands[it] * weight(it) }
-
-    private fun length(values: DoubleArray) = sqrt(values.sumOf { it * it })
-
-    private fun byte(value: Double) = value.roundToInt().coerceIn(-127, 127).toByte()
-
-    /** The mean of the area that each point of the grid covers, also when it is less than a pixel. */
-    private fun reduce(values: FloatArray, width: Int, height: Int): DoubleArray {
-        val rows = DoubleArray(GRID * height)
-        for (point in 0 until GRID) cover(point, width) { column, part ->
-            for (row in 0 until height) rows[row * GRID + point] += values[row * width + column] * part
-        }
-        val grid = DoubleArray(GRID * GRID)
-        for (point in 0 until GRID) cover(point, height) { row, part ->
-            for (column in 0 until GRID) grid[point * GRID + column] += rows[row * GRID + column] * part
-        }
-        return grid
+        return small
     }
 
     /** The parts add up to one. */
-    private inline fun cover(point: Int, length: Int, use: (index: Int, part: Double) -> Unit) {
-        // In units of 1 / GRID of a pixel, so that the edges are exact.
+    private inline fun cover(point: Int, length: Int, points: Int, use: (index: Int, part: Double) -> Unit) {
+        // In units of 1 / points of a pixel, so that the edges are exact.
         val start = point.toLong() * length
         val end = start + length
-        for (index in (start / GRID).toInt()..((end - 1) / GRID).toInt()) {
-            val covered = min(end, (index + 1L) * GRID) - maxOf(start, index.toLong() * GRID)
+        for (index in (start / points).toInt()..((end - 1) / points).toInt()) {
+            val covered = min(end, (index + 1L) * points) - maxOf(start, index.toLong() * points)
             use(index, covered.toDouble() / length)
         }
     }
 
+    private fun faint(marks: Int): Double {
+        val written = ((marks - LEAST_MARKS) / (MUCH_WRITTEN - LEAST_MARKS).toDouble()).coerceIn(0.0, 1.0)
+        return FAINT + (FAINT_WRITTEN - FAINT) * written
+    }
+
     /** Every part of the photo with the same strength, otherwise a skyline would hide what is above and below it. */
-    private fun even(grid: DoubleArray): DoubleArray {
+    private fun even(grid: DoubleArray, faint: Double): DoubleArray {
         // Sums of everything above and to the left, for the values and their squares.
         val side = GRID + 1
         val sums = Array(2) { DoubleArray(side * side) }
@@ -383,7 +400,7 @@ internal object Fingerprint {
             val (mean, squares) = sums.map { sum ->
                 (sum[bottom * side + right] - sum[top * side + right] - sum[bottom * side + left] + sum[top * side + left]) / count
             }
-            (grid[index] - mean) / (sqrt(maxOf(0.0, squares - mean * mean)) + FAINT)
+            (grid[index] - mean) / (sqrt(maxOf(0.0, squares - mean * mean)) + faint)
         }
     }
 
@@ -396,18 +413,6 @@ internal object Fingerprint {
         }
         return along(along(grid, 1) { it % GRID }, GRID) { it / GRID }
     }
-
-    private fun bands(grid: DoubleArray): DoubleArray {
-        val rows = DoubleArray(GRID * SHAPE_BANDS)
-        for (row in 0 until GRID) for (band in 0 until SHAPE_BANDS) {
-            for (column in 0 until GRID) rows[row * SHAPE_BANDS + band] += grid[row * GRID + column] * waves[band][column]
-        }
-        val result = DoubleArray(SHAPE_BANDS * SHAPE_BANDS)
-        for (band in 0 until SHAPE_BANDS) for (row in 0 until GRID) {
-            for (column in 0 until SHAPE_BANDS) result[band * SHAPE_BANDS + column] += rows[row * SHAPE_BANDS + column] * waves[band][row]
-        }
-        return result
-    }
 }
 
 /**
@@ -417,16 +422,16 @@ internal object Fingerprint {
  */
 internal inline fun similarGroups(codes: List<ByteArray>, step: () -> Unit = {}): List<List<Int>> {
     val comparison = Fingerprint.Comparison()
+    val photos = codes.map(Fingerprint::Photo)
     val groups = mutableListOf<MutableList<Int>>()
     for (photo in codes.indices) {
         step()
-        comparison.take(codes[photo])
         var closest: MutableList<Int>? = null
         var least = Fingerprint.DIFFERENT
         for (group in groups) {
             var farthest = 0
             for (other in group) {
-                farthest = maxOf(farthest, comparison.distance(codes[other]))
+                farthest = maxOf(farthest, comparison.distance(photos[photo], photos[other]))
                 if (farthest >= least) break
             }
             if (farthest < least) {

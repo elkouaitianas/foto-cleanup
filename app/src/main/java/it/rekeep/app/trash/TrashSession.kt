@@ -65,8 +65,8 @@ internal interface TrashSource {
 internal interface Marked {
     suspend fun choices(): Choices
 
-    /** These files moved to the bin or came back. */
-    suspend fun moved(files: Set<MediaKey>)
+    /** These files moved to the bin, or came [back]. */
+    suspend fun moved(files: Set<MediaKey>, back: Set<MediaKey>)
 }
 
 sealed interface TrashStep {
@@ -355,7 +355,7 @@ internal class TrashSession(
         }.relyingOnWhatStays(moved)
         val files = (moved + restored).mapTo(mutableSetOf()) { it.media.key }
         if (files.isNotEmpty()) {
-            marked.moved(files)
+            marked.moved(files, restored.mapTo(mutableSetOf()) { it.media.key })
             onChange()
         }
         // After what it causes, so that everything above is repeated if the process ends before.

@@ -119,6 +119,57 @@ class ReviewSessionTest {
         }
     }
 
+    /** What came back from the bin is again in its group, also after a search that did not see it. */
+    @Test
+    fun aSimilarGroupIsWholeAgainAfterItsPhotosComeBack() {
+        val all = items.take(3)
+        val keys = all.map { it.key }
+        for (searched in listOf(false, true)) for (away in listOf(1, 2, 3)) {
+            source.groups = listOf(all, items.drop(3))
+            session = ReviewSession(CoroutineScope(Dispatchers.Unconfined), source, Store())
+            session.open(ReviewCategory.SIMILAR)
+            runBlocking { session.moved(keys.take(away).toSet()) }
+            if (searched) {
+                source.groups = listOfNotNull(all.drop(away).takeIf { it.size > 1 }, items.drop(3))
+                session.open(ReviewCategory.SIMILAR)
+            }
+            runBlocking { session.moved(keys.take(away).toSet(), back = keys.take(away).toSet()) }
+            source.groups = listOf(items.drop(3))
+            session.open(ReviewCategory.DUPLICATES)
+            runBlocking { session.restored() }
+            val name = "$away away, searched: $searched"
+            for (item in all.reversed()) {
+                assertEquals(name, 0, state.choices.wholeGroups)
+                session.choose(item, Choice.BIN)
+            }
+            assertEquals(name, ReviewMessage.MARKED_GROUP to 1, state.message to state.choices.wholeGroups)
+        }
+    }
+
+    /** As when a card is removed: what was marked is still a whole group. */
+    @Test
+    fun aMarkedGroupThatASearchNoLongerSeesStillWarns() {
+        source.groups = listOf(items.take(2))
+        session.open(ReviewCategory.SIMILAR)
+        items.take(2).forEach { session.choose(it, Choice.BIN) }
+        source.groups = listOf(items.drop(3))
+        session.open(ReviewCategory.SIMILAR)
+        assertEquals(1, state.choices.wholeGroups)
+        session.choose(items[0], null)
+        assertEquals(0, state.choices.wholeGroups)
+    }
+
+    /** The search of identical files says nothing about similar photos. */
+    @Test
+    fun anotherSearchKeepsTheSimilarGroups() {
+        session.open(ReviewCategory.SIMILAR)
+        val groups = state.choices.similar
+        assertTrue(groups.isNotEmpty())
+        source.groups = listOf(items.take(2))
+        session.open(ReviewCategory.DUPLICATES)
+        assertEquals(groups, state.choices.similar)
+    }
+
     /** Identical files stay protected, also when they are found as similar photos. */
     @Test
     fun similarPhotosDoNotWeakenTheProtectionOfIdenticalOnes() {
