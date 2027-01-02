@@ -76,6 +76,8 @@ class VideoExportDeviceTest {
             instrumentation.uiAutomation.executeShellCommand("pm grant ${context.packageName} $permission"),
         ).use { it.readBytes() }
         permissions.forEach { assertEquals(it, PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(it)) }
+        // Left by a test that only publishes: it must not look like the file of a new export.
+        unfinished.delete()
         use("synthetic-turned.mp4")
         gallery = videos()
         instrumentation.runOnMainSync {
@@ -90,6 +92,7 @@ class VideoExportDeviceTest {
     fun deleteOnlyTheNewVideos() {
         (videos() - gallery).forEach { context.contentResolver.delete(it, null, null) }
         file.delete()
+        unfinished.delete()
     }
 
     @Test
