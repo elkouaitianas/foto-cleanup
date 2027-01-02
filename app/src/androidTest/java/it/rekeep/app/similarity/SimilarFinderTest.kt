@@ -41,7 +41,7 @@ class SimilarFinderTest {
     private val dao = database.indexDao()
     @Volatile private var access = FULL
     private val gallery = Gallery()
-    private val finder = SimilarFinder(gallery, gallery, dao, { access }, LIMIT_MS)
+    private val finder = SimilarFinder(gallery, gallery, dao, { access }, 120_000)
 
     @After
     fun close() = database.close()
@@ -103,6 +103,7 @@ class SimilarFinderTest {
 
     @Test
     fun aPhotoThatNeverAnswersIsLeftOut() = runBlocking {
+        val finder = SimilarFinder(gallery, gallery, dao, { access }, LIMIT_MS)
         gallery.photos = (1L..6L).associateWith { Photo(1) }
         scan()
         val answer = CountDownLatch(1)
@@ -219,7 +220,8 @@ class SimilarFinderTest {
     }
 
     private companion object {
-        const val LIMIT_MS = 1_000L
+        /** Only for the photo that never answers: a slow emulator can take seconds for the others. */
+        const val LIMIT_MS = 10_000L
         const val SIDE = 96
         val FULL = MediaAccess(true, true, false, MediaAccessStatus.GRANTED)
         val SELECTED = MediaAccess(false, false, true, MediaAccessStatus.PARTIAL)
