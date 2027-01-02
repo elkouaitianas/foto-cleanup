@@ -2151,12 +2151,12 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2027-01-01T23:49:51.129Z",
+    "updatedAt": "2027-01-02T00:14:03.497Z",
     "issue": 50,
     "branch": "claude/gallant-wright-vhiq9r",
     "commit": null,
     "pr": null,
-    "checkpoint": null,
+    "checkpoint": "Codice e prove pronti, suite avviata",
     "reason": null,
     "review": null,
     "history": [
@@ -2182,6 +2182,14 @@
         "command": "start",
         "from": "CLAIMED",
         "to": "IN_PROGRESS"
+      },
+      {
+        "at": "2027-01-02T00:14:03.497Z",
+        "agent": "claude-401-a",
+        "command": "heartbeat",
+        "from": "IN_PROGRESS",
+        "to": "IN_PROGRESS",
+        "checkpoint": "Codice e prove pronti, suite avviata"
       }
     ],
     "status": "IN_PROGRESS",
