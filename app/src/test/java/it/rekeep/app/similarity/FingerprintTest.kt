@@ -1,6 +1,7 @@
 package it.rekeep.app.similarity
 
 import java.util.Random
+import java.util.stream.IntStream
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.floor
@@ -46,12 +47,13 @@ class FingerprintTest {
     @Test
     fun photographedSheetsAreNotSimilar() {
         val sheets = List(40) { sheet(4_000 + it) }
-        val codes = sheets.map { smooth(it, 192, 256) }
+        // Sizes and samples as the app gets them: a real mean, where no line is skipped.
+        val codes = sheets.map { smooth(it, 360, 480, samples = 6) }
         assertEquals(emptyList<List<Int>>(), similarGroups(codes))
         var lost = 0
         for ((index, sheet) in sheets.take(15).withIndex()) {
-            if (distance(codes[index], smooth(sheet, 160, 213, light = 0.9)) == Fingerprint.DIFFERENT) lost++
-            if (distance(codes[index], smooth(sheet, 256, 341)) == Fingerprint.DIFFERENT) lost++
+            if (distance(codes[index], smooth(sheet, 320, 427, light = 0.9, samples = 6)) == Fingerprint.DIFFERENT) lost++
+            if (distance(codes[index], smooth(sheet, 480, 640, samples = 6)) == Fingerprint.DIFFERENT) lost++
         }
         assertTrue("$lost of 30 copies", lost <= 1)
     }
@@ -60,11 +62,28 @@ class FingerprintTest {
     @Test
     fun onlyTheSameSheetOrScreenIsSimilar() {
         for ((kind, scenes) in WRITTEN) {
-            val codes = scenes.map { smooth(it, 192, 256) }
+            // As big as the app reads them, or more.
+            val codes = scenes.map { smooth(it, 360, 480, samples = 4) }
             assertEquals(kind, emptyList<List<Int>>(), similarGroups(codes))
             for ((index, scene) in scenes.take(8).withIndex()) {
-                assertNotEquals("$kind $index, smaller", Fingerprint.DIFFERENT, distance(codes[index], smooth(scene, 150, 200)))
-                assertNotEquals("$kind $index, darker", Fingerprint.DIFFERENT, distance(codes[index], smooth(scene, 192, 256, light = 0.85)))
+                assertNotEquals("$kind $index, smaller", Fingerprint.DIFFERENT, distance(codes[index], smooth(scene, 320, 427, samples = 4)))
+                assertNotEquals("$kind $index, darker", Fingerprint.DIFFERENT, distance(codes[index], smooth(scene, 360, 480, light = 0.85, samples = 4)))
+            }
+        }
+    }
+
+    /** By half a point of the grid, where two codes of thin lines are the most different. */
+    @Test
+    fun aWrittenPageCanMoveByHalfAPoint() {
+        for (kind in listOf("blue pen", "slides")) {
+            val scenes = WRITTEN.getValue(kind).take(15)
+            for ((down, right) in listOf(0.5 to 0.0, 0.0 to 0.5, 0.5 to 0.5)) {
+                val lost = scenes.count { scene ->
+                    val moved: Scene = { x, y -> scene(x + right / 48, y + down / 48) }
+                    distance(smooth(scene, 360, 480), smooth(moved, 360, 480)) == Fingerprint.DIFFERENT
+                }
+                println("$kind moved by $down, $right points: $lost of 15 lost")
+                assertTrue("$kind, $down, $right: $lost", lost <= 2)
             }
         }
     }
@@ -90,19 +109,108 @@ class FingerprintTest {
     /** Eyes and a mouth are thin, but they are not writing: in most photos who is there can move. */
     @Test
     fun theSamePersonInAnotherPoseIsSimilar() {
-        val lost = PHOTOS.getValue("scenes").count { place ->
-            fun person(step: Double): Scene = { x, y ->
-                fun inside(a: Double, b: Double, wide: Double, high: Double) = ((x - a) / wide).let { it * it } + ((y - b) / high).let { it * it } < 1
-                when {
-                    inside(0.45 + step, 0.27, 0.012, 0.009) || inside(0.55 + step, 0.27, 0.012, 0.009) || inside(0.5 + step, 0.36, 0.05, 0.008) -> rgb(40, 20, 20)
-                    inside(0.5 + step, 0.3, 0.12, 0.13) -> rgb(215, 170, 145)
-                    inside(0.5, 0.85, 0.24, 0.43) -> rgb(40, 70, 120)
-                    else -> place(x, y)
+        for (by in listOf(0.01, 0.025)) {
+            val lost = PHOTOS.getValue("scenes").count { place ->
+                fun person(step: Double): Scene = { x, y ->
+                    fun inside(a: Double, b: Double, wide: Double, high: Double) = ((x - a) / wide).let { it * it } + ((y - b) / high).let { it * it } < 1
+                    when {
+                        inside(0.45 + step, 0.27, 0.012, 0.009) || inside(0.55 + step, 0.27, 0.012, 0.009) || inside(0.5 + step, 0.36, 0.05, 0.008) -> rgb(40, 20, 20)
+                        inside(0.5 + step, 0.3, 0.12, 0.13) -> rgb(215, 170, 145)
+                        inside(0.5, 0.85, 0.24, 0.43) -> rgb(40, 70, 120)
+                        else -> place(x, y)
+                    }
                 }
+                distance(smooth(person(0.0), 360, 480), smooth(person(by), 360, 480)) == Fingerprint.DIFFERENT
             }
-            distance(smooth(person(0.0), 192, 256), smooth(person(0.025), 192, 256)) == Fingerprint.DIFFERENT
+            println("another pose, $by: $lost of 40 lost")
+            assertTrue("$by: $lost of 40", lost <= 1)
         }
-        assertTrue("$lost of 40", lost <= 14)
+    }
+
+    /**
+     * Windows, lights, bars and stripes are as thin as writing, so some of a burst are lost: it is told in the app.
+     * These are the measures, and they must not get worse.
+     */
+    @Test
+    fun thinThingsCanMove() {
+        val most = mapOf("buildings" to 13, "buildings at night" to 1, "railings" to 2, "striped shirts" to 3)
+        for ((kind, scenes) in THIN) {
+            val codes = scenes.map { smooth(it, 360, 480) }
+            assertEquals(kind, emptyList<List<Int>>(), similarGroups(codes))
+            for (by in listOf(0.01, 0.02)) {
+                val lost = scenes.indices.count { index ->
+                    val moved: Scene = { x, y -> scenes[index](x + by, y + by) }
+                    distance(codes[index], smooth(moved, 360, 480)) == Fingerprint.DIFFERENT
+                }
+                println("$kind moved by $by: $lost of ${scenes.size} lost")
+                assertTrue("$kind, $by: $lost", lost <= most.getValue(kind))
+            }
+        }
+    }
+
+    /** Only the small squares tell two tickets apart, and there is no even ground among them. */
+    @Test
+    fun differentCodesOnTheSameTicketAreNotSimilar() {
+        for (side in listOf(0.35, 0.5, 0.8)) {
+            val tickets = List(25) { ticket(800 + it, side) }
+            val codes = tickets.map { smooth(it, 360, 720) }
+            assertEquals("$side", emptyList<List<Int>>(), similarGroups(codes))
+            for (index in 0 until 8) assertSimilar(codes[index], smooth(tickets[index], 320, 640))
+        }
+    }
+
+    /** Ink with the light of the paper: only its colour shows that something is written. */
+    @Test
+    fun writingIsFoundByItsColour() {
+        for (ink in listOf(rgb(150, 150, 250), rgb(225, 130, 130))) {
+            val light = (0.299 * (ink shr 16 and 0xFF) + 0.587 * (ink shr 8 and 0xFF) + 0.114 * (ink and 0xFF)).roundToInt()
+            val page = PAGES.getValue("pages").first()
+            val marks = Fingerprint.Photo(code({ x, y ->
+                // A corner is darker, because a photo of one light has no fingerprint.
+                if (x > 0.9 && y > 0.9) rgb(0, 0, 0) else if (page(x, y) == rgb(40, 40, 40)) ink else rgb(light, light, light)
+            }, 240, 320)).marks
+            assertTrue("$marks", marks > 40)
+        }
+    }
+
+    /** With a few words on a dark or coloured ground, an image is as strict as a sheet only if it is not a photo. */
+    @Test
+    fun theEvenGroundOfAScreenIsFound() {
+        fun isPaper(scene: Scene) = Fingerprint.Photo(smooth(scene, 360, 480)).isPaper
+        for (kind in listOf("slides", "messages, dark", "blue pen")) assertTrue(kind, WRITTEN.getValue(kind).take(10).all(::isPaper))
+        for (kind in listOf("striped shirts", "railings", "buildings")) {
+            val count = THIN.getValue(kind).count(::isPaper)
+            assertTrue("$kind: $count", count <= 3)
+        }
+    }
+
+    @Test
+    fun theOrderDoesNotCount() {
+        val codes = WRITTEN.values.flatMap { it.take(6) }.map { smooth(it, 96, 128) } +
+            PHOTOS.values.first().take(4).flatMap { scene -> listOf(0.0, 0.01, 0.03, 0.05).map { code(scene, left = it, part = 0.9) } }
+        for (a in codes) for (b in codes) assertEquals(distance(a, b), distance(b, a))
+    }
+
+    /** No pixel is skipped, whatever the sizes, and what is transparent is white. */
+    @Test
+    fun theMeanOfBlocksSeesEveryPixel() {
+        for ((width, height, step) in listOf(Triple(40, 30, 4), Triple(41, 31, 4), Triple(7, 90, 9), Triple(5, 3, 1))) {
+            val image = IntArray(width * height) { rgb(if (it % 2 == 0) 200 else 100, it / width, 7) }
+            val rowsRead = mutableListOf<Int>()
+            val small = meanOfBlocks(width, height, step) { into, row, rows ->
+                for (index in 0 until rows * width) into[index] = image[row * width + index]
+                rowsRead += row until row + rows
+            }
+            assertEquals((0 until height).toList(), rowsRead)
+            assertEquals(maxOf(1, width / step) to maxOf(1, height / step), small.width to small.height)
+            assertEquals(small.width * small.height, small.argb.size)
+            if (step == 1) assertEquals(image.toList(), small.argb.toList())
+            else for (pixel in small.argb) assertEquals(150.0, (pixel shr 16 and 0xFF).toDouble(), 6.0)
+        }
+        // One black pixel in a block of sixteen, half transparent in the other.
+        val argb = IntArray(32) { rgb(255, 255, 255) }.also { it[0] = rgb(0, 0, 0); it[4] = 0x80 shl 24; it[5] = 0 }
+        val small = meanOfBlocks(8, 4, 4) { into, row, rows -> argb.copyInto(into, 0, row * 8, (row + rows) * 8) }
+        assertEquals(listOf(rgb(239, 239, 239), rgb(247, 247, 247)), small.argb.toList())
     }
 
     /** A grainy photo is not a written one. */
@@ -122,12 +230,13 @@ class FingerprintTest {
         fun points() = List(48 * 48) { random.nextGaussian() * 2.2 }
         val (one, other) = points() to points()
         fun turned(agreement: Double) = List(one.size) { one[it] * agreement + other[it] * sqrt(1 - agreement * agreement) }
-        fun code(points: List<Double>, marks: Int = 0, colour: Int = 0) = ByteArray(Fingerprint.SIZE).also { code ->
+        fun code(points: List<Double>, marks: Int = 0, colour: Int = 0, isPaper: Boolean = false) = ByteArray(Fingerprint.SIZE).also { code ->
             for (index in 0 until 9) code[2 * index] = colour.toByte()
             for (tile in 0 until marks) code[18 + tile / 8] = (code[18 + tile / 8].toInt() or (1 shl tile % 8)).toByte()
+            if (isPaper) code[18 + 32] = 1
             points.chunked(2).forEachIndexed { index, (a, b) ->
                 fun four(value: Double) = value.roundToInt().coerceIn(-7, 7) and 0xF
-                code[18 + 32 + index] = (four(a) shl 4 or four(b)).toByte()
+                code[18 + 32 + 1 + index] = (four(a) shl 4 or four(b)).toByte()
             }
         }
         val first = code(one)
@@ -137,16 +246,28 @@ class FingerprintTest {
         assertSimilar(first, code(one, colour = 12))
         assertDifferent(first, code(one, colour = 13))
         // With marks in either of them everything there counts: a difference in all of it, or a large one in a place.
-        assertSimilar(first, code(turned(0.85), marks = 3))
+        assertSimilar(first, code(turned(0.85), marks = 9))
+        assertDifferent(first, code(turned(0.85), marks = 10))
         assertDifferent(first, code(turned(0.85), marks = 64))
         assertDifferent(code(turned(0.85), marks = 64), first)
         assertSimilar(first, code(turned(0.99), marks = 256))
         assertDifferent(first, code(turned(0.95), marks = 256))
-        val even = List(one.size) { if ((it / 96 + it % 48 / 2) % 2 == 0) 3.0 else -3.0 }
+        val signs = List(24 * 24) { if (random.nextBoolean()) 3.0 else -3.0 }
+        val even = List(one.size) { signs[it / 96 * 24 + it % 48 / 2] }
         fun place(by: Int) = List(one.size) { even[it] + if (it / 48 in 12 until 18 && it % 48 in 12 until 18 && it % 2 == 0) by else 0 }
         assertSimilar(code(even, marks = 256), code(place(1), marks = 256))
         assertDifferent(code(even, marks = 256), code(place(2), marks = 256))
         assertSimilar(code(even), code(place(2)))
+        fun paper(points: List<Double>) = code(points, marks = 256, isPaper = true)
+        assertSimilar(paper(even), paper(place(1)))
+        assertDifferent(paper(even), paper(place(2)))
+        // On paper less is enough, also if only one of the two looks like paper.
+        assertSimilar(first, code(turned(0.85), marks = 5, isPaper = true))
+        assertDifferent(first, code(turned(0.85), marks = 6, isPaper = true))
+        assertSimilar(first, code(turned(0.98), marks = 256))
+        assertDifferent(first, code(turned(0.98), marks = 256, isPaper = true))
+        assertDifferent(code(turned(0.98), marks = 256, isPaper = true), first)
+        assertSimilar(first, code(turned(0.998), marks = 256, isPaper = true))
         // A pencil: no place is far from the other, but all together they are another writing.
         val weak = even.map { it * 2 / 3 }
         val another = weak.mapIndexed { index, value -> if (index % 2 == 0) value + 1 else value }
@@ -248,7 +369,8 @@ class FingerprintTest {
         for ((name, codes) in listOf("different" to List(10_000) { noise() }, "equal" to List(5_000) { same },
             "pages" to List(1_500) { code(page(5_000 + it), 96, 128) },
             "landscapes" to List(1_500) { code(landscape(7_000 + it), 80, 60) },
-            "messages" to List(3_000) { code(messages(9_000 + it, dark = true), 96, 128) })) {
+            "messages" to List(3_000) { code(messages(9_000 + it, dark = true), 96, 128) },
+            "tickets" to List(500) { code(ticket(9_000 + it, 0.3), 96, 192) })) {
             val start = System.nanoTime()
             val groups = similarGroups(codes)
             val seconds = (System.nanoTime() - start) / 1e9
@@ -278,6 +400,12 @@ class FingerprintTest {
             "messages, light" to List(25) { messages(500 + it, dark = false) },
             "slides" to List(25) { slide(600 + it) },
         )
+        val THIN = mapOf(
+            "buildings" to List(25) { buildings(11_000 + it, night = false) },
+            "buildings at night" to List(25) { buildings(12_000 + it, night = true) },
+            "railings" to List(25) { railing(13_000 + it) },
+            "striped shirts" to List(25) { striped(14_000 + it) },
+        )
         val PAGES = mapOf("pages" to List(40) { page(2_000 + it) }, "chats" to List(40) { chat(3_000 + it) })
 
         fun code(
@@ -295,13 +423,20 @@ class FingerprintTest {
             return Fingerprint.of(pixels, width, height)
         }
 
-        /** As [code], but each pixel is the mean of nine, as when a decoder makes a photo smaller. */
-        fun smooth(scene: Scene, width: Int, height: Int, light: Double = 1.0): ByteArray {
+        /** As [code], but each pixel is the mean of [samples] x [samples], as when a photo is made smaller. */
+        fun smooth(scene: Scene, width: Int, height: Int, light: Double = 1.0, samples: Int = 3): ByteArray {
+            // By rows, because a real mean of many points takes time.
+            val means = Array(height) { DoubleArray(width * 3) }
+            IntStream.range(0, height).parallel().forEach { row ->
+                for (column in 0 until width) for (part in 0 until samples * samples) {
+                    val colour = scene((column + (part % samples + 0.5) / samples) / width, (row + (part / samples + 0.5) / samples) / height)
+                    for (channel in 0 until 3) means[row][column * 3 + channel] += (colour shr 16 - 8 * channel and 0xFF).toDouble() / (samples * samples)
+                }
+            }
             val random = Random(7)
             return Fingerprint.of(IntArray(width * height) { index ->
-                val parts = List(9) { scene((index % width + (it % 3 + 0.5) / 3) / width, (index / width + (it / 3 + 0.5) / 3) / height) }
-                fun channel(shift: Int) = (parts.sumOf { it shr shift and 0xFF } / 9 * light + random.nextGaussian() * 3).toInt().coerceIn(0, 255)
-                rgb(channel(16), channel(8), channel(0))
+                fun channel(at: Int) = (means[index / width][index % width * 3 + at] * light + random.nextGaussian() * 3).toInt().coerceIn(0, 255)
+                rgb(channel(0), channel(1), channel(2))
             }, width, height)
         }
 
@@ -418,10 +553,13 @@ class FingerprintTest {
             val random = Random(seed.toLong())
             val title = 0.3 + 0.5 * random.nextDouble()
             val points = List(4 + random.nextInt(3)) { words(random) }
+            // Letters are strokes, as thick as the spaces between them.
+            fun isStroke(x: Double, size: Double) = x / size % 1 < 0.5
             return { x, y ->
                 val line = (y - 0.3) / 0.1
-                val isText = y in 0.1..0.16 && x in 0.08..title ||
-                    line > 0 && line < points.size && line - floor(line) < 0.35 && points[line.toInt()].any { x in it }
+                val isText = y in 0.1..0.16 && x in 0.08..title && isStroke(x - 0.08, 0.03) ||
+                    line > 0 && line < points.size && line - floor(line) < 0.35 &&
+                    points[line.toInt()].any { x in it && isStroke(x - it.start, 0.018) }
                 if (isText) rgb(245, 245, 245) else rgb(25, 60, 130)
             }
         }
@@ -438,6 +576,67 @@ class FingerprintTest {
                 val colour = if (x - left in 0.0..0.72 && y - top in 0.0..0.76) page((x - left) / 0.72, (y - top) / 0.76) else table(x, y)
                 fun channel(shift: Int) = ((colour shr shift and 0xFF) * (0.95 - shade * x)).toInt()
                 rgb(channel(16), channel(8), channel(0))
+            }
+        }
+
+        fun buildings(seed: Int, night: Boolean): Scene {
+            val random = Random(seed.toLong())
+            val ends = generateSequence(0.15) { it + 0.17 + 0.2 * random.nextDouble() }.takeWhile { it < 1.5 }.toList()
+            val walls = ends.map { Triple(random.colour(90, 210), 0.1 + 0.4 * random.nextDouble(), 0.035 + 0.03 * random.nextDouble()) }
+            val lit = BooleanArray(64 * 64) { random.nextDouble() < 0.45 }
+            return { x, y ->
+                val at = ends.indexOfFirst { x < it }.coerceAtLeast(0)
+                val (wall, top, step) = walls[at]
+                val column = (x + 1) / step
+                val row = (y - top) / step
+                val isWindow = y > top && column % 1 < 0.5 && row % 1 in 0.3..0.8
+                val isLit = lit[(column.toInt() * 7 + row.toInt() * 64).mod(lit.size)]
+                when {
+                    y < top -> if (night) rgb(18, 20, 38) else rgb(160, 190, 225)
+                    isWindow && night -> if (isLit) rgb(250, 215, 140) else rgb(25, 25, 35)
+                    else -> (if (night) 0.18 else if (isWindow) 0.5 else 1.0)
+                        .let { rgb((wall[0] * it).toInt(), (wall[1] * it).toInt(), (wall[2] * it).toInt()) }
+                }
+            }
+        }
+
+        fun railing(seed: Int): Scene {
+            val random = Random(seed.toLong())
+            val behind = landscape(seed)
+            val top = 0.4 + 0.2 * random.nextDouble()
+            val step = 0.035 + 0.02 * random.nextDouble()
+            return { x, y ->
+                val isBar = y > top && ((x + 1) / step % 1 < 0.25 || y < top + 0.015 || y in top + 0.06..top + 0.075)
+                if (isBar) rgb(45, 50, 55) else behind(x, y)
+            }
+        }
+
+        fun striped(seed: Int): Scene {
+            val random = Random(seed.toLong())
+            val place = scene(seed)
+            val (one, other) = random.colour() to random.colour()
+            return { x, y ->
+                val head = ((x - 0.5) / 0.1).let { it * it } + ((y - 0.28) / 0.1).let { it * it }
+                val colour = if (y / 0.035 % 1 < 0.5) one else other
+                if (head < 1) rgb(215, 170, 145)
+                else if (y > 0.4 && x in 0.3..0.7) rgb(colour[0].toInt(), colour[1].toInt(), colour[2].toInt()) else place(x, y)
+            }
+        }
+
+        /** On a white screen, with a code of 29 x 29 squares. */
+        fun ticket(seed: Int, side: Double): Scene {
+            val random = Random(seed.toLong())
+            val squares = BooleanArray(29 * 29) { random.nextBoolean() }
+            return { x, y ->
+                val column = floor((x - 0.5 + side / 2) / side * 29).toInt()
+                // The screen is twice as high as it is wide.
+                val row = floor((y - 0.5 + side / 4) / side * 2 * 29).toInt()
+                when {
+                    y < 0.1 -> rgb(30, 70, 150)
+                    y in 0.13..0.15 && x in 0.06..0.5 -> rgb(40, 40, 40)
+                    column in 0..28 && row in 0..28 && squares[row * 29 + column] -> rgb(10, 10, 10)
+                    else -> rgb(250, 250, 252)
+                }
             }
         }
 

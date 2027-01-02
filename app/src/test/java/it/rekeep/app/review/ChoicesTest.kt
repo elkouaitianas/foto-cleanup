@@ -44,6 +44,19 @@ class ChoicesTest {
         assertEquals(Refusal.LAST_COPY, marked.refusal(items[3]))
     }
 
+    /** A photo in the bin does not hide that all the others of its group are marked, also after a search of the copies. */
+    @Test
+    fun aPhotoInTheBinStaysOutOfTheCount() {
+        val searched = grouped.withSimilar(listOf(listOf(items[3], items[4], items[5]))).without(setOf(items[5].key))
+        val known = searched.groups
+        for (choices in listOf(searched, searched.withGroups(emptyList()), searched.withGroups(known.take(1)), searched.withConfirmed(known.take(1)))) {
+            assertEquals(setOf(items[5].key), choices.gone)
+            val marked = choices.withGroups(emptyList()).with(listOf(items[3]), Choice.BIN)
+            assertEquals(0, marked.wholeGroups)
+            assertEquals(1, marked.with(listOf(items[4]), Choice.BIN).wholeGroups)
+        }
+    }
+
     /** Whatever the user does, every known group keeps a file, also when files change and in a new process. */
     @Test
     fun noSequenceBreaksTheProtections() {

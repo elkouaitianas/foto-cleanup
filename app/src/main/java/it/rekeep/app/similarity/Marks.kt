@@ -24,6 +24,14 @@ internal object Marks {
     /** Part of a tile with marks. */
     private const val LEAST_MARKED = 0.05
 
+    /** With this part of strong marks there is no ground left to see, for example in a QR code. Leaves are weaker. */
+    private const val DENSE = 0.35
+    private const val STRONG = 54
+
+    /** Paper is almost as light as the lightest part of the photo, and has little colour. */
+    private const val PAPER_LIGHT = 0.85
+    private const val PAPER_COLOUR = 14
+
     /** Tiles with marks one after the other. */
     private const val LEAST_LINE = 4
 
@@ -31,8 +39,11 @@ internal object Marks {
     private const val LEAST_GROUND = 0.5
     private const val SAME_LIGHT = 12
 
+    /** Where there are [marks], and how many of those places are on something like paper. */
+    class Found(val marks: BooleanArray, val onPaper: Int)
+
     /** For each of [tiles] x [tiles] parts, by rows. The first of the [channels] is the light. */
-    fun find(channels: Array<FloatArray>, width: Int, height: Int, tiles: Int): BooleanArray {
+    fun find(channels: Array<FloatArray>, width: Int, height: Int, tiles: Int): Found {
         val scale = SHORT_SIDE / min(width, height).toDouble()
         val columns = (width * scale).roundToInt().coerceIn(SHORT_SIDE, LONG_SIDE)
         val rows = (height * scale).roundToInt().coerceIn(SHORT_SIDE, LONG_SIDE)
@@ -41,28 +52,45 @@ internal object Marks {
             IntArray(reduced.size) { reduced[it].roundToInt() }
         }
         val marked = BooleanArray(columns * rows)
+        val strong = BooleanArray(columns * rows)
         for (values in small) {
             val light = reach(reach(values, columns, rows, ::min), columns, rows, ::max)
             val dark = reach(reach(values, columns, rows, ::max), columns, rows, ::min)
             val clear = max(CLEAR, CLEAR_IN_GRAIN * grain(values, columns, rows) / 4)
-            for (index in values.indices) if (max(values[index] - light[index], dark[index] - values[index]) > clear) marked[index] = true
+            for (index in values.indices) {
+                val difference = max(values[index] - light[index], dark[index] - values[index])
+                if (difference > clear) marked[index] = true
+                if (difference > STRONG) strong[index] = true
+            }
         }
+        val counts = countsOf(small[0])
+        val paperLight = PAPER_LIGHT * bright(counts)
+        val screen = screen(counts)
+        val isPaper = BooleanArray(tiles * tiles)
         val found = BooleanArray(tiles * tiles) { tile ->
             val lights = IntArray(256)
             var count = 0
             var marks = 0
+            val sums = IntArray(small.size)
+            var strongMarks = 0
             for (row in rows * (tile / tiles) / tiles until rows * (tile / tiles + 1) / tiles) {
                 for (column in columns * (tile % tiles) / tiles until columns * (tile % tiles + 1) / tiles) {
                     lights[small[0][row * columns + column].coerceIn(0, 255)]++
                     if (marked[row * columns + column]) marks++
+                    if (strong[row * columns + column]) strongMarks++
+                    for (channel in sums.indices) sums[channel] += small[channel][row * columns + column]
                     count++
                 }
             }
-            marks > count * LEAST_MARKED && mostCommon(lights) > count * LEAST_GROUND
+            val (ground, even) = ground(lights)
+            isPaper[tile] = ground >= paperLight && sums.drop(1).all { abs(it) <= PAPER_COLOUR * count } ||
+                screen != null && ground in screen..screen + SAME_LIGHT
+            marks > count * LEAST_MARKED && (even > count * LEAST_GROUND || strongMarks > count * DENSE)
         }
-        return BooleanArray(found.size) { tile ->
+        val marks = BooleanArray(found.size) { tile ->
             found[tile] && (isInALine(found, tiles, tile, 1) || isInALine(found, tiles, tile, tiles))
         }
+        return Found(marks, marks.indices.count { marks[it] && isPaper[it] })
     }
 
     /** Writing goes on for some tiles, along a row or along a column. An eye, a button or a finger does not. */
@@ -87,16 +115,32 @@ internal object Marks {
         return counts.indexOfFirst { left -= it; left < 0 }
     }
 
-    /** How many have almost the same light as the most common one. */
-    private fun mostCommon(lights: IntArray): Int {
+    private fun countsOf(lights: IntArray) = IntArray(256).also { counts -> for (light in lights) counts[light.coerceIn(0, 255)]++ }
+
+    /** Three out of a hundred are lighter. */
+    private fun bright(counts: IntArray): Int {
+        var left = counts.sum() * 3 / 100
+        return counts.indices.reversed().first { left -= counts[it]; left < 0 }
+    }
+
+    /** The light that most of a screen has. Null for a photo, where even a wall has many. */
+    private fun screen(counts: IntArray): Int? = (1 until 255).maxBy { counts[it - 1] + counts[it] + counts[it + 1] }
+        .takeIf { 2 * (counts[it - 1] + counts[it] + counts[it + 1]) >= counts.sum() }
+
+    /** The most common light, or almost, and how many have it. */
+    private fun ground(lights: IntArray): Pair<Int, Int> {
         var sum = 0
         var most = 0
+        var ground = 0
         for (light in lights.indices) {
             sum += lights[light]
             if (light > SAME_LIGHT) sum -= lights[light - SAME_LIGHT - 1]
-            most = max(most, sum)
+            if (sum > most) {
+                most = sum
+                ground = light
+            }
         }
-        return most
+        return ground to most
     }
 
     /** The least or the greatest value in the square around each pixel. */

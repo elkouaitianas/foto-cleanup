@@ -1,6 +1,7 @@
 package it.rekeep.app.similarity
 
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -14,15 +15,15 @@ import kotlin.math.sqrt
  * other: so a small movement of the camera does not count.
  *
  * That is not enough for sheets, notes, receipts and screenshots, which share everything except what they say. So the
- * code also tells where there are thin marks on an even ground, whatever their colours. There the two photos have to
- * be almost equal, place by place. When in doubt a mark counts as written: a missed photo is better than two different
- * pages together.
+ * code also tells where there are thin marks on an even ground, whatever their colours, and whether the ground looks
+ * like paper. There the two photos have to be almost equal, place by place. When in doubt a mark counts as written: a
+ * missed photo is better than two different pages together.
  *
  * The limits come from synthetic images: see docs/reports/T-401.md. They are part of what the app does, so a change
  * needs new measures. A change of the numbers also needs a new [VERSION].
  */
 internal object Fingerprint {
-    const val VERSION = 2
+    const val VERSION = 3
 
     /** How much two grids agree, from -1 to 1. */
     const val LEAST_AGREEMENT = 0.80
@@ -30,17 +31,35 @@ internal object Fingerprint {
     /** From here half a point of movement can hide that two photos are similar. */
     private const val NEAR_AGREEMENT = 0.70
 
-    /** Mean squared difference between two places with marks, in steps of the grid. Zero is equal. */
-    const val MARKS_LIMIT = 0.70
-
     /**
-     * Difference between all the places with marks together, as a part of the marks themselves: zero is equal, two is
-     * unrelated. For a pencil, which is weak everywhere.
+     * How different two photos can be where at least one has marks. On paper almost nothing: two receipts on the same
+     * table differ by a few thin lines. Elsewhere the marks can be windows, stripes or the outline of somebody.
      */
-    const val ALL_MARKS_LIMIT = 0.08
+    private class Limits(
+        /** Mean squared difference in a [PLACE], in steps of the grid. Zero is equal. */
+        val place: Double,
+        /** The same after one photo was moved over the other: its points fall between those of the other. */
+        val movedPlace: Double,
+        /** Difference in all the places together, as a part of the marks: zero is equal, two is unrelated. */
+        val all: Double,
+        val movedAll: Double,
+        /** Part of the places that can be over their limit. */
+        val changed: Double = 0.0,
+    )
 
-    /** Out of [TILES] x [TILES]. With fewer the marks are details of a scene, which can move. */
-    const val LEAST_MARKS = 4
+    private val PAPER_LIMITS = Limits(place = 0.8, movedPlace = 1.2, all = 0.03, movedAll = 0.03)
+    private val LIMITS = Limits(place = 1.0, movedPlace = 3.0, all = 0.08, movedAll = 0.12)
+
+    /** Probably somebody in front of a smooth background, who can move a little. */
+    private val FEW_MARKS_LIMITS = Limits(place = 1.0, movedPlace = 3.0, all = 0.12, movedAll = 0.12, changed = 0.25)
+    private const val FEW_MARKS = 20
+
+    /** Over this, half a point of movement cannot be the reason: it makes up to 8.3. */
+    private const val FAR_PLACE = 10.0
+
+    /** Out of [TILES] x [TILES]. With fewer the marks are details of a scene. */
+    private const val LEAST_MARKS = 10
+    private const val LEAST_MARKS_ON_PAPER = 6
 
     /** Distance between the colours, out of 255, as if the photos had the same light. */
     const val COLOUR_LIMIT = 12
@@ -69,7 +88,9 @@ internal object Fingerprint {
 
     private const val COLOUR_AREAS = 3
     private const val MARKS = 2 * COLOUR_AREAS * COLOUR_AREAS
-    private const val POINTS = MARKS + TILES * TILES / 8
+    private const val PAPER = MARKS + TILES * TILES / 8
+    private const val IS_PAPER: Byte = 1
+    private const val POINTS = PAPER + 1
 
     /** Two points in each byte, from -7 to 7. */
     const val SIZE = POINTS + GRID * GRID / 2
@@ -92,7 +113,7 @@ internal object Fingerprint {
             channels[1][index] = (0.564 * (blue - light)).toFloat()
             channels[2][index] = (0.713 * (red - light)).toFloat()
         }
-        val grid = reduce(channels[0], width, height, GRID, GRID)
+        val grid = blurred(channels[0], width, height)
         val mean = grid.average()
         if (sqrt(grid.sumOf { (it - mean) * (it - mean) } / grid.size) < LEAST_LIGHT_CHANGE) return ByteArray(0)
 
@@ -103,14 +124,16 @@ internal object Fingerprint {
         for (area in 0 until COLOUR_AREAS * COLOUR_AREAS) for ((index, colour) in colours.withIndex()) {
             code[2 * area + index] = (colour[area] * exposure).roundToInt().coerceIn(-127, 127).toByte()
         }
-        val marks = Marks.find(channels, width, height, TILES)
+        val found = Marks.find(channels, width, height, TILES)
+        val marks = found.marks
+        if (found.onPaper > 0 && 2 * found.onPaper >= marks.count { it }) code[PAPER] = IS_PAPER
         for ((tile, marked) in marks.withIndex()) if (marked) {
             val place = MARKS + tile / 8
             code[place] = (code[place].toInt() or (1 shl tile % 8)).toByte()
         }
-        val soft = soften(even(grid, faint(marks.count { it })))
+        val light = even(grid, if (code[PAPER] == IS_PAPER) FAINT_WRITTEN else faint(marks.count { it }))
         for (index in 0 until GRID * GRID / 2) {
-            fun point(at: Int) = (soft[at] * STEPS).roundToInt().coerceIn(-7, 7) and 0xF
+            fun point(at: Int) = (light[at] * STEPS).roundToInt().coerceIn(-7, 7) and 0xF
             code[POINTS + index] = (point(2 * index) shl 4 or point(2 * index + 1)).toByte()
         }
         return code
@@ -126,11 +149,19 @@ internal object Fingerprint {
         /** Of each row of a grid with half the points: where it is light, and above where it is dark. */
         internal val rows = LongArray(HALF)
         internal val marks: Int
+
+        /** Most of the marks are on something like paper. */
+        internal val isPaper: Boolean
         private val strength: Int
+
+        /** The same for the whole grid: where it is light, then where it is dark. */
+        private val fine = LongArray(2 * GRID)
+        private val fineStrength: Int
 
         init {
             require(code.size == SIZE)
-            marks = (MARKS until POINTS).sumOf { Integer.bitCount(code[it].toInt() and 0xFF) }
+            isPaper = code[PAPER] == IS_PAPER
+            marks = (MARKS until PAPER).sumOf { Integer.bitCount(code[it].toInt() and 0xFF) }
             var count = 0
             for (row in 0 until HALF) {
                 var bits = 0L
@@ -143,6 +174,15 @@ internal object Fingerprint {
                 count += java.lang.Long.bitCount(bits)
             }
             strength = count
+            count = 0
+            for (row in 0 until GRID) for (column in 0 until GRID) {
+                val value = point(row * GRID + column)
+                if (abs(value) < CLEAR_POINT) continue
+                val at = if (value > 0) row else GRID + row
+                fine[at] = fine[at] or (1L shl column)
+                count++
+            }
+            fineStrength = count
         }
 
         internal fun point(at: Int): Int {
@@ -153,6 +193,20 @@ internal object Fingerprint {
         internal fun isMarked(row: Int, column: Int): Boolean {
             val tile = row / TILE * TILES + column / TILE
             return code[MARKS + tile / 8].toInt() shr tile % 8 and 1 != 0
+        }
+
+        /** The same with all the points: almost as exact as the whole comparison, and much quicker. */
+        internal fun fineAgreement(other: Photo, down: Int, right: Int): Double {
+            var sum = 0
+            for (row in maxOf(0, down) until min(GRID, GRID + down)) {
+                fun moved(bits: Long) = if (right >= 0) bits shl right else bits ushr -right
+                val light = moved(other.fine[row - down])
+                val dark = moved(other.fine[GRID + row - down])
+                sum += java.lang.Long.bitCount(fine[row] and light or (fine[GRID + row] and dark)) -
+                    java.lang.Long.bitCount(fine[row] and dark or (fine[GRID + row] and light))
+            }
+            val part = (GRID - abs(down)) * (GRID - abs(right)) / (GRID * GRID).toDouble()
+            return sum / (part * sqrt(fineStrength.toDouble() * other.fineStrength + 1))
         }
 
         /** As if what is outside the other photo were like what is inside. */
@@ -175,6 +229,9 @@ internal object Fingerprint {
 
     /** Sum of four points that is surely not noise. */
     private const val CLEAR = 3
+
+    /** The same for one point. */
+    private const val CLEAR_POINT = 2
     private const val ROW = ((1L shl HALF) - 1) or ((1L shl HALF) - 1 shl 32)
 
     /** Keep it in one thread. */
@@ -187,11 +244,20 @@ internal object Fingerprint {
         private val strengths = IntArray((GRID + 1) * (GRID + 1))
         private val counts = IntArray((GRID + 1) * (GRID + 1))
 
+        /** Whether these sums are of a place between the points. */
+        private var isBetween = false
+
+        /** The same in both orders. */
         fun distance(first: Photo, second: Photo): Int {
             if (first.code.contentEquals(second.code)) return 0
+            var at = 0
+            while (first.code[at] == second.code[at]) at++
+            return if (first.code[at] < second.code[at]) ordered(first, second) else ordered(second, first)
+        }
+
+        private fun ordered(first: Photo, second: Photo): Int {
             if (haveOtherColours(first.code, second.code)) return DIFFERENT
-            val isMuchWritten = min(first.marks, second.marks) >= MUCH_WRITTEN
-            // First on a smaller grid. Then only around the best place.
+            // First on a smaller grid. Then only around the best place, and with the exact values only if it is close.
             var best = -1.0
             var down = 0
             var right = 0
@@ -203,28 +269,36 @@ internal object Fingerprint {
                     right = 2 * column
                 }
             }
-            if (best < if (isMuchWritten) LEAST_ROUGH_AGREEMENT_WRITTEN else LEAST_ROUGH_AGREEMENT) return DIFFERENT
-            one.read(first)
-            other.read(second)
+            if (best < LEAST_ROUGH_AGREEMENT) return DIFFERENT
+            val areMuchWritten = min(first.marks, second.marks) >= MUCH_WRITTEN
+            val least = if (areMuchWritten) LEAST_FINE_AGREEMENT_WRITTEN else LEAST_FINE_AGREEMENT
             best = -1.0
             val rows = maxOf(-MOVE, down - 1)..min(MOVE, down + 1)
             val columns = maxOf(-MOVE, right - 1)..min(MOVE, right + 1)
             for (row in rows) for (column in columns) {
-                val agreement = agreement(row, column)
+                val agreement = first.fineAgreement(second, row, column)
                 if (agreement > best) {
                     best = agreement
                     down = row
                     right = column
                 }
             }
+            if (best < least) return DIFFERENT
+            one.read(first)
+            other.read(second)
+            isBetween = false
+            best = agreement(down, right)
             if (best < NEAR_AGREEMENT) return DIFFERENT
-            val hasMarks = maxOf(first.marks, second.marks) >= LEAST_MARKS
+            val marks = maxOf(first.marks, second.marks)
+            val isPaper = first.isPaper || second.isPaper
+            val hasMarks = marks >= if (isPaper) LEAST_MARKS_ON_PAPER else LEAST_MARKS
+            val limits = if (isPaper) PAPER_LIMITS else if (marks < FEW_MARKS) FEW_MARKS_LIMITS else LIMITS
             if (hasMarks || best < LEAST_AGREEMENT) {
-                // Far from equal: half a point cannot change that.
-                add(down, right, 0, 0)
-                if (hasMarks && differ(first, second, down, right, 4)) return DIFFERENT
-                best = maxOf(best, betweenPoints(down, right))
-                if (best < LEAST_AGREEMENT || hasMarks && differ(first, second, down, right, 1)) return DIFFERENT
+                val whole = add(down, right, 0, 0)
+                // Far from equal: half a point cannot change that, and it takes long.
+                if (hasMarks && differ(down, right, limits, isFar = true)) return DIFFERENT
+                best = maxOf(best, betweenPoints(down, right, whole))
+                if (best < LEAST_AGREEMENT || hasMarks && differ(down, right, limits)) return DIFFERENT
             }
             return ((1 - best) * 10_000).roundToInt().coerceAtLeast(1)
         }
@@ -243,41 +317,71 @@ internal object Fingerprint {
             return product / sqrt(first.toDouble() * second + 1)
         }
 
-        /** The best agreement up to half a point around. Leaves the sums of that place. */
-        private fun betweenPoints(down: Int, right: Int): Double {
-            var least = Int.MAX_VALUE
+        /** The best agreement up to half a point around, where [whole] is the sum without it. Leaves the sums of that place. */
+        private fun betweenPoints(down: Int, right: Int, whole: Int): Double {
+            var least = whole
             var halfDown = 0
             var halfRight = 0
-            for (row in -1..1) for (column in -1..1) {
-                val sum = add(down, right, row, column)
+            // First along one direction, then along the other.
+            for (row in intArrayOf(-1, 1)) {
+                val sum = total(down, right, row, 0)
                 if (sum < least) {
                     least = sum
                     halfDown = row
+                }
+            }
+            for (column in intArrayOf(-1, 1)) {
+                val sum = total(down, right, halfDown, column)
+                if (sum < least) {
+                    least = sum
                     halfRight = column
                 }
             }
-            add(down, right, halfDown, halfRight)
+            isBetween = halfDown != 0 || halfRight != 0
+            if (isBetween) add(down, right, halfDown, halfRight)
             return 1 - sums.last() / (2.0 * strengths.last() + 1)
         }
 
-        /** Between two points there is their mean. The edges are left out, so that every sum has as many points. */
+        /** What [add] gives, without the sums. */
+        private fun total(down: Int, right: Int, halfDown: Int, halfRight: Int): Int {
+            val mine = one.scaled(halfDown != 0, halfRight != 0)
+            val theirs = other.values
+            var sum = 0
+            for (row in inside(down)) {
+                val own = row * GRID
+                val shift = down * GRID + right
+                for (at in own + maxOf(1, 1 + right) until own + min(GRID - 1, GRID - 1 + right)) {
+                    val there = at - shift
+                    val difference = mine[at] - theirs[there] - theirs[there - halfDown * GRID] - theirs[there - halfRight] -
+                        theirs[there - halfDown * GRID - halfRight]
+                    sum += difference * difference
+                }
+            }
+            return sum
+        }
+
+        /** Without the edges, so that every sum has as many points. */
+        private fun inside(shift: Int) = maxOf(1, 1 + shift) until min(GRID - 1, GRID - 1 + shift)
+
+        /** The sums for a photo moved over the other. Between two points there is their mean. */
         private fun add(down: Int, right: Int, halfDown: Int, halfRight: Int): Int {
             sums.fill(0)
             strengths.fill(0)
             counts.fill(0)
             val side = GRID + 1
+            val mine = one.scaled(halfDown != 0, halfRight != 0)
+            val rows = inside(down)
+            val columns = inside(right)
             for (row in 0 until GRID) {
                 var sum = 0
                 var strength = 0
                 var count = 0
                 for (column in 0 until GRID) {
-                    val y = row - down
-                    val x = column - right
-                    if (y in 1 until GRID - 1 && x in 1 until GRID - 1) {
-                        val at = y * GRID + x
+                    if (row in rows && column in columns) {
+                        val at = (row - down) * GRID + column - right
                         val there = other.values[at] + other.values[at - halfDown * GRID] +
                             other.values[at - halfRight] + other.values[at - halfDown * GRID - halfRight]
-                        val here = 4 * one.values[row * GRID + column]
+                        val here = mine[row * GRID + column]
                         sum += (here - there) * (here - there)
                         strength += (here * here + there * there) / 2
                         count++
@@ -290,20 +394,30 @@ internal object Fingerprint {
             return sums.last()
         }
 
-        /** Only where at least one of the photos has marks. */
-        private fun differ(first: Photo, second: Photo, down: Int, right: Int, tolerance: Int): Boolean {
+        /** Only where at least one of the photos has marks. [isFar] is for a first look, with wider limits. */
+        private fun differ(down: Int, right: Int, limits: Limits, isFar: Boolean = false): Boolean {
+            val isMoved = isBetween || down != 0 || right != 0
+            val limit = if (isFar) FAR_PLACE else if (isMoved) limits.movedPlace else limits.place
+            var places = 0
+            var changed = 0
             var allDifferences = 0L
             var allStrengths = 1L
             for (row in 0..GRID - PLACE step PLACE / 2) for (column in 0..GRID - PLACE step PLACE / 2) {
                 val count = counts.within(row, column)
                 if (count < PLACE * PLACE / 2) continue
-                if (!hasMarks(first, row, column) && !hasMarks(second, row - down, column - right)) continue
+                if (!one.hasMarks(row, column) && !other.hasMarks(row - down, column - right)) continue
+                places++
                 val difference = sums.within(row, column)
-                if (difference > 16 * count * tolerance * MARKS_LIMIT) return true
-                allDifferences += difference
-                allStrengths += strengths.within(row, column)
+                if (difference > 16 * count * limit) {
+                    if (limits.changed == 0.0) return true
+                    changed++
+                } else {
+                    allDifferences += difference
+                    allStrengths += strengths.within(row, column)
+                }
             }
-            return allDifferences > tolerance * ALL_MARKS_LIMIT * allStrengths
+            return changed > limits.changed * places ||
+                !isFar && allDifferences > (if (isMoved) limits.movedAll else limits.all) * allStrengths
         }
 
         private fun IntArray.within(row: Int, column: Int): Int {
@@ -312,31 +426,62 @@ internal object Fingerprint {
             val bottom = (row + PLACE) * side + column
             return this[bottom + PLACE] - this[top + PLACE] - this[bottom] + this[top]
         }
-
-        /** At least a quarter of the place. */
-        private fun hasMarks(photo: Photo, row: Int, column: Int): Boolean {
-            var count = 0
-            for (y in maxOf(0, row) until min(GRID, row + PLACE)) for (x in maxOf(0, column) until min(GRID, column + PLACE)) {
-                if (photo.isMarked(y, x)) count++
-            }
-            return 4 * count >= PLACE * PLACE
-        }
     }
 
     /** Below this on the smaller grid, the whole one cannot reach its limit. */
     private const val LEAST_ROUGH_AGREEMENT = 0.50
 
-    /** Copies reach 0.94. Thousands of screenshots of the same app would otherwise take many minutes. */
-    private const val LEAST_ROUGH_AGREEMENT_WRITTEN = 0.85
+    /** Copies reach 0.97. Thousands of screenshots of the same app would otherwise take many minutes. */
+    private const val LEAST_FINE_AGREEMENT = 0.60
+    private const val LEAST_FINE_AGREEMENT_WRITTEN = 0.75
 
     private class Points {
         val values = ByteArray(GRID * GRID)
         private var photo: Photo? = null
+        private val softened = arrayOfNulls<IntArray>(4)
+
+        /** Points in the marked tiles, summed from the corner. */
+        private val marked = IntArray((GRID + 1) * (GRID + 1))
 
         fun read(photo: Photo) {
             if (this.photo === photo) return
             this.photo = photo
+            softened.fill(null)
             for (index in values.indices) values[index] = photo.point(index).toByte()
+            for (row in 0 until GRID) {
+                var sum = 0
+                for (column in 0 until GRID) {
+                    if (photo.isMarked(row, column)) sum++
+                    marked[(row + 1) * (GRID + 1) + column + 1] = marked[row * (GRID + 1) + column + 1] + sum
+                }
+            }
+        }
+
+        /** At least a quarter of the place. */
+        fun hasMarks(row: Int, column: Int): Boolean {
+            val top = maxOf(0, row) * (GRID + 1)
+            val bottom = min(GRID, row + PLACE) * (GRID + 1)
+            val left = maxOf(0, column)
+            val right = min(GRID, column + PLACE)
+            return 4 * (marked[bottom + right] - marked[top + right] - marked[bottom + left] + marked[top + left]) >= PLACE * PLACE
+        }
+
+        /**
+         * Four times each point but those at the edges, softened [down] or [right] as much as the mean of two points
+         * is. Otherwise the same photo would look sharper here than in the other one.
+         */
+        fun scaled(down: Boolean, right: Boolean): IntArray {
+            val kind = (if (down) 2 else 0) + if (right) 1 else 0
+            return softened[kind] ?: IntArray(GRID * GRID).also { result ->
+                softened[kind] = result
+                // 64 times the point.
+                fun along(at: Int) = if (right) values[at - 1] + 6 * values[at] + values[at + 1] else 8 * values[at]
+                for (row in 1 until GRID - 1) for (column in 1 until GRID - 1) {
+                    val at = row * GRID + column
+                    val sum = if (down) along(at - GRID) + 6 * along(at) + along(at + GRID) else 8 * along(at)
+                    result[at] = (sum / 16.0).roundToInt()
+                }
+            }
         }
     }
 
@@ -404,14 +549,35 @@ internal object Fingerprint {
         }
     }
 
-    /** A mean with the points around, so that a movement of half a point does not count. */
-    private fun soften(grid: DoubleArray): DoubleArray {
-        fun along(values: DoubleArray, step: Int, place: (Int) -> Int) = DoubleArray(values.size) { index ->
-            val before = if (place(index) > 0) index - step else index
-            val after = if (place(index) < GRID - 1) index + step else index
-            (values[before] + 2 * values[index] + values[after]) / 4
+    /**
+     * The grid is first [FINER] times as fine, then it is blurred by [BLUR] of its points. Otherwise lines and windows
+     * would change completely when the camera moves by less than a point.
+     */
+    private const val FINER = 4
+    private const val BLUR = 0.85
+    private const val REACH = 2 * FINER + 2
+    private val WEIGHTS = DoubleArray(2 * REACH + FINER) {
+        val distance = (it - REACH - (FINER - 1) / 2.0) / (BLUR * FINER)
+        exp(-distance * distance / 2)
+    }.let { weights -> weights.sum().let { sum -> DoubleArray(weights.size) { weights[it] / sum } } }
+
+    private fun blurred(light: FloatArray, width: Int, height: Int): DoubleArray {
+        val fine = reduce(light, width, height, GRID * FINER, GRID * FINER)
+        return blurRows(blurRows(fine, GRID * FINER), GRID)
+    }
+
+    /** Each row becomes a column of [GRID] points. */
+    private fun blurRows(values: DoubleArray, rows: Int): DoubleArray {
+        val side = GRID * FINER
+        val result = DoubleArray(GRID * rows)
+        for (row in 0 until rows) for (point in 0 until GRID) {
+            var sum = 0.0
+            for (index in WEIGHTS.indices) {
+                sum += WEIGHTS[index] * values[row * side + (point * FINER - REACH + index).coerceIn(0, side - 1)]
+            }
+            result[point * rows + row] = sum
         }
-        return along(along(grid, 1) { it % GRID }, GRID) { it / GRID }
+        return result
     }
 }
 
