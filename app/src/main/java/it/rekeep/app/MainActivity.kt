@@ -326,24 +326,7 @@ internal fun HomeScreen(
             )
             Spacer(Modifier.height(6.dp))
             dashboard()
-            InfoPanel(stringResource(R.string.build_title)) {
-                Text(
-                    text = stringResource(
-                        R.string.build_details,
-                        BuildConfig.VERSION_NAME,
-                        BuildConfig.VERSION_CODE,
-                    ),
-                    color = colors.primary,
-                    style = typography.bodyLarge,
-                    fontFamily = FontFamily.Monospace,
-                )
-                DetailText(stringResource(R.string.build_hint))
-            }
-            InfoPanel(stringResource(R.string.privacy_title)) {
-                DetailText(stringResource(R.string.privacy_status))
-                DetailText(stringResource(R.string.privacy_similar))
-                DetailText(stringResource(R.string.privacy_files))
-            }
+            // Without touch the first focus is often here, while the dashboard still loads. Lower it would scroll the page.
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = colors.surface,
@@ -363,6 +346,24 @@ internal fun HomeScreen(
                     )
                     Switch(checked = lightTheme, onCheckedChange = null)
                 }
+            }
+            InfoPanel(stringResource(R.string.build_title)) {
+                Text(
+                    text = stringResource(
+                        R.string.build_details,
+                        BuildConfig.VERSION_NAME,
+                        BuildConfig.VERSION_CODE,
+                    ),
+                    color = colors.primary,
+                    style = typography.bodyLarge,
+                    fontFamily = FontFamily.Monospace,
+                )
+                DetailText(stringResource(R.string.build_hint))
+            }
+            InfoPanel(stringResource(R.string.privacy_title)) {
+                DetailText(stringResource(R.string.privacy_status))
+                DetailText(stringResource(R.string.privacy_similar))
+                DetailText(stringResource(R.string.privacy_files))
             }
         }
     }
