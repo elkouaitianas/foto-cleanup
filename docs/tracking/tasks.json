@@ -2151,10 +2151,10 @@
     "integratedBy": null,
     "rounds": 0,
     "rejections": 0,
-    "updatedAt": "2027-01-02T02:14:26.661Z",
+    "updatedAt": "2027-01-02T02:31:58.628Z",
     "issue": 50,
     "branch": "claude/gallant-wright-vhiq9r",
-    "commit": null,
+    "commit": "5380e5c6dce46515f2fa51cd0f7c949e917f0481",
     "pr": null,
     "checkpoint": "Terza suite avviata",
     "reason": null,
@@ -2198,9 +2198,17 @@
         "from": "IN_PROGRESS",
         "to": "IN_PROGRESS",
         "checkpoint": "Terza suite avviata"
+      },
+      {
+        "at": "2027-01-02T02:31:58.628Z",
+        "agent": "claude-401-a",
+        "command": "review",
+        "from": "IN_PROGRESS",
+        "to": "IN_REVIEW",
+        "commit": "5380e5c6dce46515f2fa51cd0f7c949e917f0481"
       }
     ],
-    "status": "IN_PROGRESS",
+    "status": "IN_REVIEW",
     "gated": false,
     "id": "T-401",
     "title": "Raggruppamento foto simili",
