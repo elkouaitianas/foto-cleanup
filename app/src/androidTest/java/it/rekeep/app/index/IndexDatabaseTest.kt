@@ -201,6 +201,13 @@ class IndexDatabaseTest {
         assertEquals(listOf(1L, 2L), dao.saved())
         assertTrue(dao.finish(again.copy(lastId = 2)))
         assertEquals(listOf(2L), dao.saved())
+
+        // A scan that finds another version of it.
+        val later = first.copy(reconciliationToken = "later")
+        assertTrue(dao.begin(dao.checkpoint(first.volume, MediaKind.IMAGE), later))
+        assertTrue(dao.applyPage(later, listOf(row(later, 2, 99))))
+        assertTrue(dao.finish(later.copy(lastId = 2)))
+        assertEquals(emptyList<Long>(), dao.saved())
     }
 
     @Test

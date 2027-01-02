@@ -100,6 +100,10 @@ internal class MediaStorePhotos(context: Context) : PhotoPixels {
         /** More than the fingerprint needs, because each step of the reduction is rough. */
         const val SHORT_SIDE = 128
 
-        fun sample(width: Int, height: Int) = max(1, min(width, height) / SHORT_SIDE)
+        /** For very long photos, which would take too much memory. */
+        const val LONG_SIDE = 2_048
+
+        fun sample(width: Int, height: Int) =
+            maxOf(1, min(width, height) / SHORT_SIDE, (max(width, height) + LONG_SIDE - 1) / LONG_SIDE)
     }
 }

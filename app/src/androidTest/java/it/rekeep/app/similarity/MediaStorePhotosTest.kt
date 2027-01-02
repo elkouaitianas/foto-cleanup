@@ -87,6 +87,14 @@ class MediaStorePhotosTest {
     }
 
     @Test
+    fun aVeryLongPhotoIsReadSmallToo() {
+        save(scene(5, 250, 12_000))
+        val pixels = photos.read(Uri.fromFile(file))
+        assertTrue("${pixels.width} x ${pixels.height}", pixels.width > 30 && pixels.height <= 2_100)
+        assertTrue(Fingerprint.of(pixels.argb, pixels.width, pixels.height).isNotEmpty())
+    }
+
+    @Test
     fun aFileThatIsNotAPhotoFails() {
         for (content in listOf(ByteArray(0), ByteArray(5_000) { it.toByte() })) {
             file.writeBytes(content)
@@ -98,7 +106,7 @@ class MediaStorePhotosTest {
 
     private fun code() = photos.read(Uri.fromFile(file)).let { Fingerprint.of(it.argb, it.width, it.height) }
 
-    private fun distance(first: ByteArray, second: ByteArray) = Fingerprint.distance(first + second, 0, 1)
+    private fun distance(first: ByteArray, second: ByteArray) = Fingerprint.distance(first, second)
 
     private fun save(photo: Bitmap, format: Bitmap.CompressFormat = Bitmap.CompressFormat.JPEG, quality: Int = 90) {
         file.delete()

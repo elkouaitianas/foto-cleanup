@@ -479,7 +479,7 @@ private fun Summary(state: ReviewState, result: ReviewResult.Ready, session: Rev
         state.outcome(), stringResource(R.string.review_finished),
     ).joinToString("\n"))
     Totals(state.choices, result)
-    WholeGroups(state.wholeGroups)
+    WholeGroups(state.choices.wholeGroups)
     DetailText(stringResource(R.string.review_hint))
     if (state.choices.marked().isNotEmpty()) Action(R.string.bin_open, openBin)
     SecondaryAction(R.string.review_grid) { session.back() }

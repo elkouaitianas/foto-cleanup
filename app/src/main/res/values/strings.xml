@@ -104,8 +104,8 @@
     </plurals>
     <string name="about_similar">«Simili» non vuol dire identiche. ReKeep confronta forme, luci e colori di una versione piccola delle foto: guarda bene le differenze prima di scegliere. Un gruppo può contenere anche copie identiche.</string>
     <string name="about_similar_choice">ReKeep non sceglie per te. Puoi segnare anche tutte le foto di un gruppo: in quel caso ti avvisa, ma non lo impedisce.</string>
-    <string name="about_similar_limits">Alcune foto simili possono mancare, per esempio se sono molto ritagliate o ruotate.</string>
-    <string name="similar_working">La prima ricerca legge tutte le foto e può durare diversi minuti. Se la interrompi, la prossima continua da qui.</string>
+    <string name="about_similar_limits">Alcune foto simili possono mancare, per esempio se sono molto ritagliate, ruotate o in bianco e nero, o se hai rifotografato lo stesso foglio. A volte due foto diverse finiscono insieme, soprattutto gli scontrini: leggili prima di scegliere.</string>
+    <string name="similar_working">La prima ricerca legge tutte le foto e può durare diversi minuti. Se la interrompi, la prossima continua da qui. Alla fine confronta le foto tra loro: se sono molte, può volerci ancora qualche minuto.</string>
     <string name="similar_all_marked">Hai segnato tutte le foto di questo gruppo: non ne resta nessuna.</string>
     <plurals name="similar_groups_marked">
         <item quantity="one">In %1$,d gruppo di foto simili hai segnato tutte le foto: non ne resta nessuna.</item>

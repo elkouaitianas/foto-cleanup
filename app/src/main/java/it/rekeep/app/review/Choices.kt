@@ -32,19 +32,46 @@ class Choices private constructor(
     val unconfirmed: Set<MediaKey>,
     /** Shared by all the choices about the same groups, because it takes time to build. */
     private val groupOf: Lazy<Map<MediaKey, List<IndexedMedia>>>,
+    /**
+     * The groups of the last search of similar photos, without what moved to the bin since then. They protect no
+     * photo: the user only learns when none is left. Here because the marks last as long.
+     */
+    val similar: List<List<IndexedMedia>>,
 ) {
     constructor(
         marks: Map<MediaKey, Mark> = emptyMap(),
         groups: List<List<IndexedMedia>> = emptyList(),
         unconfirmed: Set<MediaKey> = emptySet(),
-    ) : this(marks, groups, unconfirmed, lazy { groups.flatMap { group -> group.map { it.key to group } }.toMap() })
+        similar: List<List<IndexedMedia>> = emptyList(),
+    ) : this(
+        marks, groups, unconfirmed, lazy { groups.flatMap { group -> group.map { it.key to group } }.toMap() }, similar,
+    )
+
+    /** Groups of similar photos of which every one is marked for the bin. */
+    val wholeGroups: Int by lazy { similar.count(::allMarked) }
+
+    /** Whether this was the last photo of a similar group that the user had not marked. */
+    fun endsAGroup(media: IndexedMedia): Boolean = similar.any { group -> group.any { it.key == media.key } && allMarked(group) }
+
+    /** Also if a photo changed after the search, because the group is still about it. */
+    private fun allMarked(group: List<IndexedMedia>) = group.all { marks[it.key]?.choice == Choice.BIN }
+
+    /** Uses the groups of a new search. What is left alone because the others moved to the bin is no longer in them. */
+    fun withSimilar(found: List<List<IndexedMedia>>): Choices {
+        val keys = found.flatMapTo(mutableSetOf()) { group -> group.map { it.key } }
+        val alone = similar.filter { it.size == 1 && it.single().key !in keys }
+        return Choices(marks, groups, unconfirmed, groupOf, found + alone)
+    }
 
     /** Whether other copies were found, also if they are no longer there. */
     fun hasCopies(media: IndexedMedia): Boolean = media.key in groupOf.value
 
     /** After these files moved to the bin or came back. Until a new search they protect no copy of theirs. */
     fun without(moved: Set<MediaKey>): Choices =
-        Choices(marks - moved, groups, unconfirmed + (moved intersect groupOf.value.keys), groupOf).withACopyLeft()
+        Choices(
+            marks - moved, groups, unconfirmed + (moved intersect groupOf.value.keys), groupOf,
+            similar.map { group -> group.filter { it.key !in moved } }.filter { it.isNotEmpty() },
+        ).withACopyLeft()
 
     fun of(media: IndexedMedia): Choice? = marks.choiceOf(media)
 
@@ -84,12 +111,12 @@ class Choices private constructor(
      * marked for the bin. Nor is one file of a group that was marked as a whole before it was known.
      */
     fun withGroups(found: List<List<IndexedMedia>>): Choices =
-        Choices(marks.withoutBin(left(found)), found).withCurrent(found.flatten()).withACopyLeft()
+        Choices(marks.withoutBin(left(found)), found, similar = similar).withCurrent(found.flatten()).withACopyLeft()
 
     /** Uses what a check of the known groups still found. The files keep their group, because they still exist. */
     fun withConfirmed(found: List<List<IndexedMedia>>): Choices {
         val left = left(found)
-        return Choices(marks.withoutBin(left - unconfirmed), groups, left, groupOf)
+        return Choices(marks.withoutBin(left - unconfirmed), groups, left, groupOf, similar)
             .withCurrent(found.flatten()).withACopyLeft()
     }
 
@@ -109,11 +136,11 @@ class Choices private constructor(
         filterNot { (key, mark) -> key in keys && mark.choice == Choice.BIN }
 
     override fun equals(other: Any?) = other is Choices && marks == other.marks && groups == other.groups &&
-        unconfirmed == other.unconfirmed
+        unconfirmed == other.unconfirmed && similar == other.similar
 
     override fun hashCode() = marks.hashCode()
 
-    private fun withMarks(marks: Map<MediaKey, Mark>) = Choices(marks, groups, unconfirmed, groupOf)
+    private fun withMarks(marks: Map<MediaKey, Mark>) = Choices(marks, groups, unconfirmed, groupOf, similar)
 
     private fun left(found: List<List<IndexedMedia>>): Set<MediaKey> =
         groupOf.value.keys - found.flatMapTo(mutableSetOf()) { group -> group.map { it.key } }
@@ -145,13 +172,13 @@ internal fun IndexedMedia.isSameAs(other: IndexedMedia) =
 
 /**
  * One line for each marked item and for each file of a known group, because the protection of the last copy must
- * also hold in a new process. Only the values that are already in the index are written.
+ * also hold in a new process. So must the warning about the similar photos, which have lines of their own. Only the values that are already in the index are written.
  */
 internal fun Choices.encode(epoch: String): String {
     val written = groups.flatMapTo(mutableSetOf()) { group -> group.map { it.key } }
     val lines = groups.flatMapIndexed { index, group ->
         group.map { line(index, marks[it.key], it) + if (it.key in unconfirmed) "|?" else "|" }
-    } + marks.filterKeys { it !in written }.values.map { line(null, it, it.media) + "|" }
+    } + marks.filterKeys { it !in written }.values.map { line(null, it, it.media) + "|" } + similar.flatMapIndexed { index, group -> group.map { SIMILAR + line(index, null, it) + "|" } }
     return (listOf("$FORMAT|$epoch|${lines.size}") + lines).joinToString("\n", postfix = "\n")
 }
 
@@ -162,6 +189,7 @@ internal fun decodeChoices(text: String, epoch: String): Choices? = try {
     val marks = mutableMapOf<MediaKey, Mark>()
     val unconfirmed = mutableSetOf<MediaKey>()
     val groups = sortedMapOf<Int, MutableList<IndexedMedia>>()
+    val similar = sortedMapOf<Int, MutableList<IndexedMedia>>()
     for (line in lines.drop(1)) {
         val fields = line.split('|')
         require(fields.size == 9 && fields[8] in setOf("", "?"))
@@ -170,11 +198,15 @@ internal fun decodeChoices(text: String, epoch: String): Choices? = try {
             size = fields[5].optionalLong(), dateModified = fields[6].optionalLong(),
             generation = fields[7].optionalLong(), reconciliationToken = "",
         )
+        if (fields[0].startsWith(SIMILAR)) {
+            similar.getOrPut(fields[0].removePrefix(SIMILAR).toInt()) { mutableListOf() } += media
+            continue
+        }
         if (fields[0].isNotEmpty()) groups.getOrPut(fields[0].toInt()) { mutableListOf() } += media
         if (fields[8].isNotEmpty()) unconfirmed += media.key
         if (fields[1].isNotEmpty()) marks[media.key] = Mark(media, Choice.valueOf(fields[1]))
     }
-    Choices(marks, groups.values.toList(), unconfirmed)
+    Choices(marks, groups.values.toList(), unconfirmed, similar.values.toList())
 } catch (_: IllegalArgumentException) {
     null
 }
@@ -187,3 +219,6 @@ private fun line(group: Int?, mark: Mark?, media: IndexedMedia) = (mark?.media ?
 private fun String.optionalLong(): Long? = if (isEmpty()) null else toLong()
 
 private const val FORMAT = "rekeep-choices-2"
+
+/** Before the number of the group. Earlier versions did not write such lines. */
+private const val SIMILAR = "~"

@@ -4,7 +4,10 @@ import java.util.Random
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.floor
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -18,53 +21,99 @@ class FingerprintTest {
             "darker" to { code(it, light = 0.75) },
             "lighter" to { code(it, light = 1.15) },
             "noisy" to { code(it, noise = 10) },
+            "moved by 1%" to { code(it, left = 0.01, top = 0.01, part = 0.99) },
             "moved by 2%" to { code(it, left = 0.02, top = 0.02, part = 0.98) },
+            "moved by 5%" to { code(it, left = 0.05, top = 0.0, part = 0.95) },
             "cropped by 3% on each side" to { code(it, left = 0.03, top = 0.03, part = 0.94) },
         )
         for ((name, version) in versions) for ((kind, scenes) in PHOTOS) {
             val lost = scenes.count { distance(code(it), version(it)) == Fingerprint.DIFFERENT }
-            // A crop is a question of measure: one photo in two hundred is lost here. See docs/reports/T-401.md.
-            val allowed = if ("cropped" in name) 1 else 0
-            assertTrue("$name, $kind: $lost of ${scenes.size}", lost <= allowed)
+            assertEquals("$name, $kind", 0, lost)
         }
     }
 
     @Test
     fun differentPhotosAreNotSimilar() {
         for ((kind, scenes) in PHOTOS + PAGES) {
-            val codes = scenes.map { code(it) }
+            val codes = scenes.map { code(it, 192, 256, noise = if (kind in PHOTOS) 0 else 2) }
             assertEquals(kind, emptyList<List<Int>>(), similarGroups(codes))
         }
+    }
+
+    /** In the shade and with the noise of a camera, on the same table: only what is written tells them apart. */
+    @Test
+    fun photographedSheetsAreNotSimilar() {
+        val sheets = List(40) { sheet(4_000 + it) }
+        val codes = sheets.map { smooth(it, 192, 256) }
+        assertEquals(emptyList<List<Int>>(), similarGroups(codes))
+        for ((index, sheet) in sheets.take(15).withIndex()) {
+            assertSimilar(codes[index], smooth(sheet, 160, 213, light = 0.9))
+            assertSimilar(codes[index], smooth(sheet, 256, 341))
+        }
+    }
+
+    /** Each limit from both sides, on codes made by hand. */
+    @Test
+    fun theLimitsHold() {
+        val random = Random(3)
+        fun points() = List(48 * 48) { random.nextGaussian() * 2.2 }
+        val (one, other) = points() to points()
+        fun turned(agreement: Double) = List(one.size) { one[it] * agreement + other[it] * sqrt(1 - agreement * agreement) }
+        fun code(points: List<Double>, written: Int = 0, colour: Int = 0, shape: Int = 0, other: Int = 0) = ByteArray(Fingerprint.SIZE).also { code ->
+            code[0] = colour.toByte()
+            code[18] = shape.toByte()
+            code[19] = other.toByte()
+            for (tile in 0 until written) code[18 + 63 + tile / 8] = (code[18 + 63 + tile / 8].toInt() or (1 shl tile % 8)).toByte()
+            points.chunked(2).forEachIndexed { index, (a, b) ->
+                fun four(value: Double) = value.roundToInt().coerceIn(-7, 7) and 0xF
+                code[18 + 63 + 32 + index] = (four(a) shl 4 or four(b)).toByte()
+            }
+        }
+        val first = code(one)
+        assertEquals(0, distance(first, first.copyOf()))
+        assertSimilar(first, code(turned(0.85)))
+        assertDifferent(first, code(turned(0.78)))
+        assertSimilar(first, code(one, colour = 12))
+        assertDifferent(first, code(one, colour = 13))
+        assertSimilar(first, code(one, shape = 126))
+        assertDifferent(first, code(one, shape = -127, other = 20))
+        // Something written in either of them, and only there.
+        assertSimilar(first, code(turned(0.85), written = 4))
+        assertDifferent(first, code(turned(0.85), written = 5 * 16))
+        assertDifferent(code(turned(0.91), written = 256), code(one, written = 256))
+        assertSimilar(code(turned(0.97), written = 256), code(one, written = 256))
+    }
+
+    /** What comes first is like both the others, which are not like each other. */
+    @Test
+    fun everyPhotoOfAGroupIsCompared() {
+        val scene = PHOTOS.values.first().first()
+        val codes = listOf(0.06, 0.0, 0.12).map { code(scene, left = it, top = 0.0, part = 0.8) }
+        assertSimilar(codes[0], codes[1])
+        assertSimilar(codes[0], codes[2])
+        assertDifferent(codes[1], codes[2])
+        assertEquals(1, similarGroups(codes).single().size - 1)
     }
 
     /** Pages share their colours and their layout. Only the lines tell them apart. */
     @Test
     fun theSamePageIsSimilar() {
         for ((kind, scenes) in PAGES) for (scene in scenes.take(15)) {
-            assertEquals(kind, 1, code(scene, 320, 480)[0].toInt())
             assertTrue(kind, distance(code(scene, 320, 480), code(scene, 400, 600)) != Fingerprint.DIFFERENT)
             assertTrue(kind, distance(code(scene, 320, 480), code(scene, 320, 480, noise = 2)) != Fingerprint.DIFFERENT)
         }
     }
 
-    /** A wall or a clear sky is smooth, but it never has one exact tone as a page has. */
+    /** A smooth part has little to compare, and must not hide the rest. */
     @Test
-    fun aPhotoWithASmoothWallIsNotAPage() {
+    fun aPhotoWithAWallOrANightCanMove() {
         for (photo in PHOTOS.getValue("scenes")) {
             val wall: Scene = { x, y -> if (y < 0.5) (180 + 6 * x).toInt().let { rgb(it, it, it) } else photo(x, y) }
-            val first = code(wall, noise = 2)
-            assertEquals(0, first[0].toInt())
-            assertTrue(distance(first, code(wall, left = 0.02, top = 0.02, part = 0.98, noise = 2)) != Fingerprint.DIFFERENT)
+            val night: Scene = { x, y -> if (y < 0.4) rgb(0, 0, 0) else photo(x, y) }
+            for (scene in listOf(wall, night)) {
+                assertSimilar(code(scene, noise = 2), code(scene, left = 0.02, top = 0.02, part = 0.98, noise = 2))
+            }
         }
-    }
-
-    /** A known limit: here it is taken for a page, where a small move is another text. */
-    @Test
-    fun aPhotoWithALargeBlackPartMustNotMove() {
-        val photo = PHOTOS.getValue("scenes").first()
-        val night: Scene = { x, y -> if (y < 0.4) rgb(0, 0, 0) else photo(x, y) }
-        assertTrue(distance(code(night), code(night, light = 0.9)) != Fingerprint.DIFFERENT)
-        assertEquals(Fingerprint.DIFFERENT, distance(code(night), code(night, left = 0.06, part = 0.94)))
     }
 
     /** Known limits, told in the app. */
@@ -122,19 +171,25 @@ class FingerprintTest {
     @Test
     fun aLargeGalleryIsGroupedInTime() {
         val random = Random(1)
-        fun noise() = ByteArray(Fingerprint.SIZE) { if (it == 0) 0 else (random.nextGaussian() * 16).toInt().coerceIn(-127, 127).toByte() }
+        fun noise() = ByteArray(Fingerprint.SIZE) { (random.nextGaussian() * 16).toInt().toByte() }
         val same = noise()
-        for ((name, codes) in listOf("different" to List(10_000) { noise() }, "equal" to List(5_000) { same })) {
+        for ((name, codes) in listOf("different" to List(10_000) { noise() }, "equal" to List(5_000) { same },
+            "pages" to List(1_500) { code(page(5_000 + it), 96, 128) },
+            "landscapes" to List(1_500) { code(landscape(7_000 + it), 80, 60) })) {
             val start = System.nanoTime()
             val groups = similarGroups(codes)
             val seconds = (System.nanoTime() - start) / 1e9
             println("$name: ${codes.size} photos in %.2f s".format(seconds))
-            assertEquals(if (name == "equal") 1 else 0, groups.size)
+            if (name == "different" || name == "equal") assertEquals(if (name == "equal") 1 else 0, groups.size)
             assertTrue("$name: $seconds s", seconds < 30)
         }
     }
 
-    private fun distance(first: ByteArray, second: ByteArray) = Fingerprint.distance(first + second, 0, 1)
+    private fun assertSimilar(first: ByteArray, second: ByteArray) = assertNotEquals(Fingerprint.DIFFERENT, distance(first, second))
+
+    private fun assertDifferent(first: ByteArray, second: ByteArray) = assertEquals(Fingerprint.DIFFERENT, distance(first, second))
+
+    private fun distance(first: ByteArray, second: ByteArray) = Fingerprint.distance(first, second)
 
     private companion object {
         val PHOTOS = mapOf(
@@ -157,6 +212,16 @@ class FingerprintTest {
                 rgb(channel(16), channel(8), channel(0))
             }
             return Fingerprint.of(pixels, width, height)
+        }
+
+        /** As [code], but each pixel is the mean of nine, as when a decoder makes a photo smaller. */
+        fun smooth(scene: Scene, width: Int, height: Int, light: Double = 1.0): ByteArray {
+            val random = Random(7)
+            return Fingerprint.of(IntArray(width * height) { index ->
+                val parts = List(9) { scene((index % width + (it % 3 + 0.5) / 3) / width, (index / width + (it / 3 + 0.5) / 3) / height) }
+                fun channel(shift: Int) = (parts.sumOf { it shr shift and 0xFF } / 9 * light + random.nextGaussian() * 3).toInt().coerceIn(0, 255)
+                rgb(channel(16), channel(8), channel(0))
+            }, width, height)
         }
 
         fun rgb(red: Int, green: Int, blue: Int) = (0xFF shl 24) or (red shl 16) or (green shl 8) or blue
@@ -230,6 +295,21 @@ class FingerprintTest {
                 val line = ((y - 0.04) / 0.92 * lines.size)
                 val inLine = y > 0.04 && line < lines.size && line - floor(line) < 0.45
                 if (inLine && lines[line.toInt()].any { x in it }) rgb(40, 40, 40) else rgb(250, 250, 250)
+            }
+        }
+
+        /** A page on a table, where the light is not the same everywhere. */
+        fun sheet(seed: Int): Scene {
+            val random = Random(seed.toLong())
+            val table = scene(1)
+            val page = page(seed)
+            val left = 0.12 + 0.04 * random.nextDouble()
+            val top = 0.10 + 0.04 * random.nextDouble()
+            val shade = 0.3 * random.nextDouble()
+            return { x, y ->
+                val colour = if (x - left in 0.0..0.72 && y - top in 0.0..0.76) page((x - left) / 0.72, (y - top) / 0.76) else table(x, y)
+                fun channel(shift: Int) = ((colour shr shift and 0xFF) * (0.95 - shade * x)).toInt()
+                rgb(channel(16), channel(8), channel(0))
             }
         }
 

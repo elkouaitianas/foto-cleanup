@@ -19,6 +19,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import it.rekeep.app.similarity.SimilarReport
 import org.junit.Assert.assertEquals
@@ -60,22 +61,62 @@ class ReviewSessionTest {
         assertEquals(LeftOut(changed = 2, unreadable = 3, plain = 4), ready.leftOut)
         assertTrue("Nothing is chosen in advance", state.choices.marks.isEmpty())
         session.choose(items[3], Choice.BIN)
-        assertEquals(ReviewMessage.MARKED to 0, state.message to state.wholeGroups)
+        assertEquals(ReviewMessage.MARKED to 0, state.message to state.choices.wholeGroups)
         session.choose(items[4], Choice.BIN)
-        assertEquals(ReviewMessage.MARKED_GROUP to 1, state.message to state.wholeGroups)
+        assertEquals(ReviewMessage.MARKED_GROUP to 1, state.message to state.choices.wholeGroups)
 
         // Also from another category, and until one of them is no longer marked.
         session.back()
         session.open(ReviewCategory.SCREENSHOTS)
-        assertEquals(1, state.wholeGroups)
+        assertEquals(1, state.choices.wholeGroups)
         session.undo()
-        assertEquals(0, state.wholeGroups)
+        assertEquals(0, state.choices.wholeGroups)
         session.choose(items[4], Choice.BIN)
         assertEquals(ReviewMessage.MARKED_GROUP, state.message)
 
         source.epoch = "second"
         session.checkEpoch()
-        assertEquals(emptyList<Any>() to 0, state.similar to state.wholeGroups)
+        assertEquals(emptyList<Any>() to 0, state.choices.similar to state.choices.wholeGroups)
+    }
+
+    /** The marks stay after the app is closed, so the warning must too. Also without opening the category again. */
+    @Test
+    fun aNewProcessStillWarnsAboutAWholeGroup() {
+        session.open(ReviewCategory.SIMILAR)
+        session.choose(items[3], Choice.BIN)
+        session.choose(items[4], Choice.BIN)
+        session = ReviewSession(CoroutineScope(Dispatchers.Unconfined), source, store)
+        session.checkEpoch()
+        assertEquals(1, state.choices.wholeGroups)
+        session.undo()
+        session.unmark(listOf(items[4]))
+        assertEquals(0, state.choices.wholeGroups)
+        session.choose(items[4], Choice.BIN)
+        assertEquals(ReviewMessage.MARKED_GROUP, state.message)
+    }
+
+    /** One of three photos is left alone when the others move to the bin: it is still the last one. */
+    @Test
+    fun whatIsLeftOfASimilarGroupStillWarns() {
+        source.groups = listOf(items.take(3), items.drop(3))
+        for (searched in listOf(false, true)) {
+            session = ReviewSession(CoroutineScope(Dispatchers.Unconfined), source, Store())
+            source.groups = listOf(items.take(3), items.drop(3))
+            session.open(ReviewCategory.SIMILAR)
+            session.choose(items[0], Choice.BIN)
+            session.choose(items[1], Choice.BIN)
+            assertEquals(ReviewMessage.MARKED, state.message)
+            runBlocking { session.moved(setOf(items[0].key, items[1].key)) }
+            assertEquals(0, state.choices.wholeGroups)
+            if (searched) {
+                source.groups = listOf(items.drop(3))
+                session.open(ReviewCategory.SIMILAR)
+            }
+            session.choose(items[2], Choice.BIN)
+            assertEquals(ReviewMessage.MARKED_GROUP to 1, state.message to state.choices.wholeGroups)
+            runBlocking { session.moved(setOf(items[2].key)) }
+            assertEquals(0, state.choices.wholeGroups)
+        }
     }
 
     /** Identical files stay protected, also when they are found as similar photos. */
@@ -101,7 +142,7 @@ class ReviewSessionTest {
         source.groups = listOf(listOf(items[3].copy(size = 11), items[4]))
         session.resume()
         assertEquals(listOf("similar", "similar"), source.calls)
-        assertEquals(source.groups to 0, ready.groups to state.wholeGroups)
+        assertEquals(source.groups to 0, ready.groups to state.choices.wholeGroups)
         assertEquals(ReviewMessage.RELEASED, state.message)
         source.failure = MediaReadException.AccessChanged()
         session.searchAgain()

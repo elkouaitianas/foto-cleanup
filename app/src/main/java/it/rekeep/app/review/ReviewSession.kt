@@ -75,16 +75,11 @@ data class ReviewState(
     /** The item shown alone, the number of items after the last one, or null for the grid. */
     val position: Int? = null,
     val choices: Choices = Choices(),
-    /** The groups of the last search of similar photos, also after leaving it. Nothing protects one of each. */
-    val similar: List<List<IndexedMedia>> = emptyList(),
     val canUndo: Boolean = false,
     val message: ReviewMessage? = null,
     /** How many messages there were, to tell two equal ones apart. */
     val messages: Int = 0,
-) {
-    /** Groups of similar photos of which the user has marked every one for the bin. */
-    val wholeGroups: Int by lazy { similar.count { choices.marksAll(it) } }
-}
+)
 
 /** Reads the current results. Every function can fail with a [MediaReadException]. */
 internal interface ReviewSource {
@@ -178,8 +173,7 @@ internal class ReviewSession(
         duplicates = null
         history.clear()
         shown = null
-        mutable.update { it.copy(category = null, result = ReviewResult.Working(), position = null, message = null,
-            similar = it.similar.map { group -> group.filter { media -> media.key !in files } }.filter { group -> group.size > 1 }) }
+        mutable.update { it.copy(category = null, result = ReviewResult.Working(), position = null, message = null) }
         update(state.value.choices.without(files))
     }
 
@@ -195,7 +189,7 @@ internal class ReviewSession(
         if (epoch != null && now != epoch) {
             duplicates = null
             history.clear()
-            mutable.update { it.copy(choices = Choices(), similar = emptyList(), canUndo = false) }
+            mutable.update { it.copy(choices = Choices(), canUndo = false) }
             store.save(now, Choices())
             restored = now
         }
@@ -243,11 +237,7 @@ internal class ReviewSession(
         val position = state.value.position
         val message = when (choice) {
             Choice.KEEP -> ReviewMessage.KEPT
-            Choice.BIN -> {
-                val now = state.value
-                if (now.similar.any { media in it && now.choices.marksAll(it) }) ReviewMessage.MARKED_GROUP
-                else ReviewMessage.MARKED
-            }
+            Choice.BIN -> if (state.value.choices.endsAGroup(media)) ReviewMessage.MARKED_GROUP else ReviewMessage.MARKED
             null -> ReviewMessage.CLEARED
         }
         if (position != null && choice != null) show(position + 1, message) else say(message)
@@ -379,6 +369,7 @@ internal class ReviewSession(
     private fun publish(category: ReviewCategory, result: ReviewResult.Ready, again: Boolean) {
         val before = state.value
         val choices = when {
+            category == ReviewCategory.SIMILAR -> before.choices.withCurrent(result.groups.flatten()).withSimilar(result.groups)
             category != ReviewCategory.DUPLICATES -> before.choices.withCurrent(result.items.map { it.media })
             again -> before.choices.withConfirmed(result.groups)
             else -> before.choices.withGroups(result.groups)
@@ -393,12 +384,7 @@ internal class ReviewSession(
             shown == null -> result.items.size
             else -> result.items.indexOfFirst { it.media.key == shown }.takeIf { it >= 0 }
         }
-        mutable.update {
-            it.copy(
-                result = result, position = position,
-                similar = if (category == ReviewCategory.SIMILAR) result.groups else it.similar,
-            )
-        }
+        mutable.update { it.copy(result = result, position = position) }
         if (before.position != null && position == null) say(ReviewMessage.ITEM_GONE)
     }
 

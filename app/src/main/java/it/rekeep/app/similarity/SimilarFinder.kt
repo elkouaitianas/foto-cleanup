@@ -12,6 +12,7 @@ import it.rekeep.app.media.MediaKind
 import it.rekeep.app.media.MediaReadException
 import it.rekeep.app.media.MediaSource
 import it.rekeep.app.permissions.MediaAccess
+import it.rekeep.app.review.isSameAs
 import it.rekeep.app.work.indexed
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -38,6 +39,15 @@ data class SimilarReport(
     val missing: MissingMedia,
 )
 
+/** The last groups, because the user often comes back to them and comparing many photos takes time. */
+internal class SimilarMemory {
+    @Volatile private var last: Pair<List<IndexedMedia>, List<List<IndexedMedia>>>? = null
+
+    fun groups(photos: List<IndexedMedia>, find: () -> List<List<IndexedMedia>>): List<List<IndexedMedia>> =
+        last?.takeIf { (before, _) -> before.size == photos.size && before.indices.all { before[it].isSameAs(photos[it]) } }?.second
+            ?: find().also { last = photos to it }
+}
+
 /**
  * Finds similar photos among the indexed ones of the mounted volumes. It only reads them, and keeps a fingerprint of
  * each one in the index, so that the next search reads only new and changed photos. Similar does not mean identical.
@@ -48,6 +58,7 @@ internal class SimilarFinder(
     private val dao: IndexDao,
     private val access: () -> MediaAccess,
     private val limitMs: Long = FileReads.LIMIT_MS,
+    private val memory: SimilarMemory = SimilarMemory(),
 ) {
     private val current = CurrentIndex(source, dao, access)
 
@@ -71,8 +82,10 @@ internal class SimilarFinder(
 
             val known = shown.filter { codes[it]?.isNotEmpty() == true }.sortedWith(ORDER)
             val context = currentCoroutineContext()
-            val found = similarGroups(known.map { codes.getValue(it) }) { context.ensureActive() }
-                .map { group -> group.map { known[it] } }
+            val found = memory.groups(known) {
+                similarGroups(known.map { codes.getValue(it) }) { context.ensureActive() }
+                    .map { group -> group.map { known[it] } }
+            }
             // The reading can take long.
             val kept = current.stillCurrent(view, found.flatten())
             SimilarReport(

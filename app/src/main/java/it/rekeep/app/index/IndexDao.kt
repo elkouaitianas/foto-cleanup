@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import it.rekeep.app.similarity.Fingerprint
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -217,6 +218,7 @@ abstract class IndexDao {
             completedGeneration = expected.targetGeneration.takeUnless { expected.scope == SELECTED_SCAN_SCOPE },
             pending = false,
         ))
+        if (expected.kind == MediaKind.IMAGE) deleteOldFingerprints(Fingerprint.VERSION)
         return true
     }
 

@@ -16,6 +16,7 @@ import it.rekeep.app.media.MediaStoreSource
 import it.rekeep.app.permissions.MediaPermissions
 import it.rekeep.app.similarity.MediaStorePhotos
 import it.rekeep.app.similarity.SimilarFinder
+import it.rekeep.app.similarity.SimilarMemory
 import it.rekeep.app.trash.AndroidTrashSource
 import it.rekeep.app.trash.FileTrashLog
 import it.rekeep.app.trash.Marked
@@ -57,6 +58,7 @@ class ReviewViewModel(app: Application) : AndroidViewModel(app) {
 internal class IndexReviewSource(private val context: Context) : ReviewSource {
     private val media = MediaStoreSource(context)
     private val access = ScanAccess(context)
+    private val similarMemory = SimilarMemory()
 
     override suspend fun duplicates(onProgress: suspend (done: Int, total: Int) -> Unit) =
         withIndex { finder(it).find(onProgress) }
@@ -68,7 +70,7 @@ internal class IndexReviewSource(private val context: Context) : ReviewSource {
     override suspend fun videos(order: VideoOrder) = withIndex { categories(it).videos(order) }
 
     override suspend fun similar(onProgress: suspend (done: Int, total: Int) -> Unit) =
-        withIndex { SimilarFinder(media, MediaStorePhotos(context), it, access::grants).find(onProgress) }
+        withIndex { SimilarFinder(media, MediaStorePhotos(context), it, access::grants, memory = similarMemory).find(onProgress) }
 
     override fun readsLocation() = MediaPermissions.readsLocation(context)
 
