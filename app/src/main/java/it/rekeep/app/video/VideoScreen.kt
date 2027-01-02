@@ -247,22 +247,25 @@ private fun rememberPlayer(media: IndexedMedia, info: VideoInfo, open: OpenVideo
     val context = LocalContext.current
     var player by remember(media, info) { mutableStateOf<ClipPlayer?>(null) }
     LaunchedEffect(media, info) {
-        var file: ParcelFileDescriptor? = null
-        try {
-            withContext(Dispatchers.IO) { file = open(media) }
-            player = ClipPlayer(context.applicationContext, requireNotNull(file), info)
-            file = null
-            awaitCancellation()
-        } catch (_: IOException) {
-            // The next return to the app finds out what happened to the video.
-            onFailure()
-        } catch (_: RuntimeException) {
-            // Also the access that was just taken away.
-            onFailure()
-        } finally {
-            player?.release()
-            // Left before the player took it.
-            file?.let { left -> withContext(NonCancellable + Dispatchers.IO) { left.close() } }
+        // The player belongs to the main thread, also where Compose would go on from the one that opened the file.
+        withContext(Dispatchers.Main.immediate) {
+            var file: ParcelFileDescriptor? = null
+            try {
+                withContext(Dispatchers.IO) { file = open(media) }
+                player = ClipPlayer(context.applicationContext, requireNotNull(file), info)
+                file = null
+                awaitCancellation()
+            } catch (_: IOException) {
+                // The next return to the app finds out what happened to the video.
+                onFailure()
+            } catch (_: RuntimeException) {
+                // Also the access that was just taken away.
+                onFailure()
+            } finally {
+                player?.release()
+                // Left before the player took it.
+                file?.let { left -> withContext(NonCancellable + Dispatchers.IO) { left.close() } }
+            }
         }
     }
     val playing = player?.state?.collectAsState(context = Dispatchers.Main.immediate)?.value?.playing == true
